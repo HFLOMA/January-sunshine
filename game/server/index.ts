@@ -17,7 +17,7 @@ const ROOM_IDLE_MS = 3 * 60 * 60 * 1000; // ห้องที่ไม่มี
 const MAX_MSG_BYTES = 16 * 1024;
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // ตัด I O 0 1 ที่อ่านสับสน
 const PLAYABLE_IDS = new Set(PLAYABLE.map((c) => c.id));
-const COMMAND_TYPES = new Set<Command["type"]>(["move", "attack", "attackTower", "skill", "deploy", "plantSeed", "buy", "sell", "endTurn"]);
+const COMMAND_TYPES = new Set<Command["type"]>(["move", "attack", "attackTower", "skill", "deploy", "plantSeed", "buy", "sell", "zuseShield", "endTurn"]);
 
 interface Player {
   token: string;

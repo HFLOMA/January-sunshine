@@ -46,16 +46,27 @@ export function clampPos(s: GameState, p: Pos): Pos {
   };
 }
 
+/** ช่องที่ตัวนี้กินพื้นที่ (ปกติ 1 ช่อง · zuse กว้าง 2 ช่อง) */
+export function footprint(u: Unit): Pos[] {
+  if (!u.pos) return [];
+  return u.defId === "zuse" ? [u.pos, { x: u.pos.x + 1, y: u.pos.y }] : [u.pos];
+}
+
+export function occupies(u: Unit, p: Pos): boolean {
+  return footprint(u).some((q) => q.x === p.x && q.y === p.y);
+}
+
 export function isFree(s: GameState, p: Pos): boolean {
   if (!inBounds(s, p) || !isWalkable(p)) return false;
-  if (s.units.some((u) => u.pos && u.pos.x === p.x && u.pos.y === p.y)) return false;
-  return !Object.values(s.towers).some((t) => t.pos.x === p.x && t.pos.y === p.y);
+  if (s.units.some((u) => occupies(u, p))) return false;
+  // ป้อมกินทุกช่องของแถวหลัง (เดิมเช็กแค่ช่องกลาง ทำให้สกิลพุ่งลงไปทับป้อมได้)
+  return !Object.values(s.towers).some((t) => t.tiles.some((q) => q.x === p.x && q.y === p.y));
 }
 
 /** ตัวละครที่ยังอยู่บนกระดานในพื้นที่สี่เหลี่ยมรอบ center */
 export function unitsInArea(s: GameState, center: Pos, radius: number, team?: Side): Unit[] {
   return s.units.filter(
-    (u) => u.pos && cheb(u.pos, center) <= radius && (team === undefined || u.team === team),
+    (u) => u.pos && footprint(u).some((q) => cheb(q, center) <= radius) && (team === undefined || u.team === team),
   );
 }
 
@@ -231,6 +242,16 @@ export function kill(ctx: Ctx, killer: Unit, target: Unit): void {
 
   // มอนสเตอร์ป่า: ได้เงิน ไม่นับเป็นการฆ่า
   // ⚠️ กฎบอกให้แบ่งเงินตามดาเมจที่แต่ละตัวทำ · beta ให้ทั้งก้อนกับฝั่งที่ตีตัวสุดท้าย (เงินเป็นของฝั่งอยู่แล้ว)
+  // zuse: ฝั่งที่ฆ่าได้ตัวละ 120 เหรียญ + พลังกันดาเมจป้อม (เก็บไว้ใช้ได้ 7 เทิร์น)
+  if (target.defId === "zuse") {
+    target.respawnIn = RULES.zuseSpawnTurns;
+    const n = s.units.filter((u) => u.team === team).length;
+    s.gold[team] += RULES.zuseGoldPerUnit * n;
+    s.zuseCharge[team] = s.turn + RULES.zuseChargeTurns;
+    log(ctx, `⚡ zuse ตาย · ฝั่ง ${team} +${RULES.zuseGoldPerUnit * n} เหรียญ (ตัวละ ${RULES.zuseGoldPerUnit}) + พลังกันป้อม 1 เลน ${RULES.zuseShieldTurns} เทิร์น (ใช้ได้ถึงรอบ ${s.zuseCharge[team]})`);
+    return;
+  }
+
   const bounty = CHARACTERS[target.defId].monster?.gold;
   if (bounty !== undefined) {
     target.respawnIn = RULES.monsterRespawnTurns;

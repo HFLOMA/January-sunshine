@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p server",
     "server": "tsx watch server/index.ts",
     "start": "tsx server/index.ts",
-    "test:online": "tsx server/smoke-test.ts"
+    "test:online": "tsx server/smoke-test.ts",
+    "test": "node --import tsx --test tests/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

@@ -72,11 +72,16 @@ CHARACTERS.titanKay = {
 export const MONSTERS: Record<string, CharacterDef> = {
   monsterMid: {
     id: "monsterMid", name: "มอนกลาง", roles: [], species: ["monster"],
-    hp: 8, atk: 0, def: 0, spd: 0, range: 0, color: "#d9777a", monster: { gold: 60 },
+    hp: 8, atk: 0, def: 0, spd: 0, range: 0, color: "#d9777a", monster: { gold: 80 }, // patch v0.2: 60 → 80
   },
   monsterSide: {
     id: "monsterSide", name: "มอนข้าง", roles: [], species: ["monster"],
-    hp: 6, atk: 0, def: 0, spd: 0, range: 0, color: "#8fd8ee", monster: { gold: 40 },
+    hp: 6, atk: 0, def: 0, spd: 0, range: 0, color: "#8fd8ee", monster: { gold: 50 }, // patch v0.2: 40 → 50
+  },
+  // patch v0.2: บอสกลางแมพ ขนาด 2×1 · เงิน/พลังให้ใน onKill (effects.ts)
+  zuse: {
+    id: "zuse", name: "zuse", roles: [], species: ["monster"],
+    hp: 34, atk: 0, def: 3, spd: 0, range: 0, color: "#f4a259", monster: { gold: 0 },
   },
 };
 

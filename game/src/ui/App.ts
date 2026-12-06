@@ -9,8 +9,9 @@ import {
   skillBlocked, skillTargets, towerAt, unitAt,
 } from "../core/game";
 import { ITEMS, MAX_ITEM_SLOTS } from "../data/items";
-import { inBounds, stats } from "../core/effects";
+import { hasStatus, inBounds, stats } from "../core/effects";
 import { RULES, samePos } from "../core/rules";
+import { LANE_NAMES } from "../data/map";
 import { CHARACTERS } from "../data/characters";
 import { KITS, findSkill } from "../data/skills";
 import type { Transport } from "../transport/Transport";
@@ -22,7 +23,7 @@ type Mode = "walk" | "attack" | "skill" | "plant";
 const STATUS_TEXT: Record<Status["kind"], string> = {
   stun: "💫 stun", slow: "🐌 ช้าลง", shield: "🛡️ โล่", goldStack: "🪙 god of gold",
   hiiroRapid: "⚡ ตีเร็ว ×2", pantyMark: "🩲 เครื่องหมาย", pangkoDominant: "🔆 dominant",
-  pangkoAromatic: "🌀 aromatic", mesuMark: "🐍 กลิ่นเทวา", mesuFrenzy: "🩸 อสุรา",
+  pangkoAromatic: "🌀 aromatic", mesuMark: "🐍 กลิ่นเทวา", mesuFrenzy: "🩸 อสุรา: ตีปกติแรง ×2 + ดูดเลือด 100% · S1 พุ่ง 4 ช่อง",
   tripleNext: "🍺 ตี 3 ครั้งเทิร์นหน้า", regenLost: "💚 ฟื้นฟู", alcohol: "🍾 alcoholism",
   taunted: "😡 โดนยั่วยุ", unstoppable: "🗿 unstoppable", kayRage: "🔥 ล้างบาง",
   antiHeal: "🩹 ฟื้นเลือดลด 35%",
@@ -445,6 +446,15 @@ export class App {
     }
     const left = sel ? RULES.actionsPerTurn - sel.actionsUsed.length : 0;
     $("acts").innerHTML = `Act's left: <b>${left}</b>${sel?.actionsUsed.length ? ` <small>(ใช้: ${sel.actionsUsed.join(", ")})</small>` : ""}`;
+    // พลัง zuse (patch v0.2): กดใช้ได้ในตาของเรา ไม่เสีย action
+    const charge = s.zuseCharge?.[viewer];
+    if (charge != null && this.myTurn()) {
+      $("acts").innerHTML += `<div class="zuse">⚡ พลัง zuse (ใช้ได้ถึงรอบ ${charge}) กันป้อม:
+        ${LANE_NAMES.map((n, i) => `<button data-zuse="${i}">${n}</button>`).join("")}</div>`;
+      $("acts").querySelectorAll<HTMLButtonElement>("[data-zuse]").forEach((b) => {
+        b.onclick = () => { this.send({ type: "zuseShield", lane: Number(b.dataset.zuse) as 0 | 1 | 2 }); this.render(); };
+      });
+    }
 
     $("shop").classList.toggle("on", this.shopOpen);
     $<HTMLButtonElement>("shop").disabled = !sel;
@@ -493,7 +503,7 @@ export class App {
     return `
       <h4>${this.nameOf(u)} <small>${CHARACTERS[u.defId].roles.join(", ")}</small></h4>
       <div class="stats">
-        <span>ATK ${st.atk}</span><span>DEF ${st.def}</span><span>SPD ${st.spd}</span>
+        <span>ATK ${st.atk}${hasStatus(u, "mesuFrenzy") ? ` <b class="buffed" title="อสุราเขมือบเทพ">(ตีปกติ ${st.atk * 2})</b>` : ""}</span><span>DEF ${st.def}</span><span>SPD ${st.spd}</span>
         <span>ระยะ ${st.range}</span><span>มานา ${mana}</span>
       </div>
       ${extra ? `<small>${extra}</small>` : ""}

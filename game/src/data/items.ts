@@ -63,7 +63,8 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries([
   item({ id: "royalThrone", name: "บัลลังก์มหาราชา", icon: "👑", lv: 3, price: 30, recipe: ["hunterKnife", "hunterKnife", "woodShield"], stats: { def: 2, atk: 2 }, unique: "defBonus50", desc: "+2 def, +2 atk {+50% def จากไอเทม}" }),
   item({ id: "sunCloak", name: "ผ้าคลุมสุริยัน", icon: "☀️", lv: 3, price: 90, recipe: ["indigoArmor", "soulBerry"], stats: { def: 3, maxHp: 8, regen: 1 }, unique: "sunBurn", desc: "+3 def, +8 max hp, ฟื้น 1/เทิร์น {ศัตรูติดตัวโดน 5% max hp ทุกเทิร์น}" }),
   item({ id: "moonHalberd", name: "ง้าวจันทรา", icon: "🌙", lv: 3, price: 40, recipe: ["wallBreaker"], stats: { atk: 3, pen: 1 }, unique: "antiHeal35", desc: "+3 atk, +1 เจาะเกราะ {เป้าฟื้นเลือดลด 35%}" }),
-  item({ id: "witchWings", name: "ปีกแม่มด 7 ราตรี", icon: "🦇", lv: 3, price: 60 /* ⚠️ */, recipe: [] /* ⚠️ */, stats: { atk: 2, maxHp: 5, lifesteal: 0.25 }, unique: "witchShield", desc: "+2 atk, +5 max hp, ดูดเลือด 25% {เลือดต่ำกว่า 30% ได้โล่ 4}" }),
+  // patch v0.2: ประกอบจากผู้พิทักษ์ผืนป่า + มีดนายพราน (patch เรียกว่า "ปีกแวมไพร์" ⚠️ ถือว่าเป็นชิ้นเดียวกัน)
+  item({ id: "witchWings", name: "ปีกแม่มด 7 ราตรี", icon: "🦇", lv: 3, price: 60 /* ⚠️ ราคายังไม่ระบุ */, recipe: ["forestGuard", "hunterKnife"], stats: { atk: 2, maxHp: 5, lifesteal: 0.25 }, unique: "witchShield", desc: "+2 atk, +5 max hp, ดูดเลือด 25% {เลือดต่ำกว่า 30% ได้โล่ 4}" }),
   item({ id: "clover", name: "ใบโคลเวอร์ 5 แฉก", icon: "🍀", lv: 3, price: 100, recipe: ["tycoonDice"], stats: { atk: 1, crit: 0.5, critDmg: 0.25 }, desc: "+1 dmg, +50% โอกาสคริ, +25% ดาเมจคริ" }),
 ].map((d) => [d.id, d]));
 

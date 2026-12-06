@@ -144,6 +144,33 @@ function home(error = ""): void {
   }, error);
 }
 
+// ทดลองหน้าตากระดานตอนพัฒนา: /?demo → เข้าเกมจอเดียวทันที ลงตัวละครให้แล้ว
+// /?demo&zuse → มี zuse บนกระดาน + ฝั่ง A มีพลัง zuse + ป้อม B กันเลนกลางอยู่
+async function demo(): Promise<void> {
+  const params = new URLSearchParams(location.search);
+  const view = params.get("view"); // ?demo&view=2d
+  if (view) localStorage.setItem("js-board-view", view);
+  const { freeSpawnTiles } = await import("./core/game");
+  const transport = new LocalTransport({ A: ["hiiro", "pangko"], B: ["mesu", "titanKay"] });
+  for (let i = 0; i < 4; i++) {
+    const s = transport.getState();
+    const u = s.units.find((x) => x.team === s.activeTeam && x.awaitingDeploy && !s.acted.includes(x.uid));
+    if (!u) break;
+    transport.send({ type: "deploy", uid: u.uid, at: freeSpawnTiles(s, s.activeTeam)[i % 2 ? 2 : 1] });
+    transport.send({ type: "endTurn", uid: u.uid });
+  }
+  if (params.has("zuse")) {
+    const s = transport.getState();
+    const z = s.units.find((u) => u.defId === "zuse")!;
+    z.pos = { ...z.home! };
+    s.zuseCharge.A = s.turn + 7;
+    s.laneShield.B[1] = s.turn + 3;
+  }
+  showGame(true);
+  new App(transport);
+}
+
 // รีเฟรชหน้าระหว่างเล่นออนไลน์ → กลับเข้าห้องเดิม
-if (savedSession()) playOnline(null);
+if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) void demo();
+else if (savedSession()) playOnline(null);
 else home();

@@ -9,8 +9,23 @@ export const RULES = {
   respawnTurns: 6,
   critMultiplier: 2,
   critChance: 0,
-  towerHp: 30,
+  towerHp: 45, // patch v0.2
+  /** ช่วงต้นเกม ป้อมรับดาเมจลดลง (patch v0.2: 50% ใน 15 เทิร์นแรก) */
+  towerEarlyTurns: 15,
+  towerEarlyReduction: 0.5,
+  /** ฝั่งเรายืนหน้าป้อม 2 แถวในเลนนั้น: ตีป้อมเบาลงตัวละ 30% สูงสุด 60% */
+  towerGuardReduction: 0.3,
+  towerGuardMax: 0.6,
+  /** เงินรายรอบ (patch v0.2: ทุก 4 เทิร์น ตัวละ 30) */
+  incomeEvery: 4,
+  incomePerUnit: 30,
   monsterRespawnTurns: 10, // ⚠️ ยังไม่รู้ค่าจริง
+  /** zuse: เกิดครั้งแรกหลัง 12 เทิร์น และเกิดใหม่ 12 เทิร์นหลังตาย */
+  zuseSpawnTurns: 12,
+  /** ฆ่า zuse: ฝั่งนั้นได้ตัวละ 120 เหรียญ + พลังกันดาเมจป้อม 1 เลน 4 เทิร์น เก็บไว้ได้ 7 เทิร์น */
+  zuseGoldPerUnit: 120,
+  zuseShieldTurns: 4,
+  zuseChargeTurns: 7,
   killsToWin: 5,
   startGold: 20,
   killGold: 150,

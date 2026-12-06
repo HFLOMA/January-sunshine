@@ -3,7 +3,7 @@
 // สูตรดาเมจ "−N (+X% ...)" ตีความเป็น N + X% ของ atk
 import {
   addStatus, cheb, dealDamage, getStatus, hasStatus, heal,
-  inBounds, isFree, isMonster, log, nameOf, removeStatus, stats, teleport, unitsInArea, type Ctx,
+  inBounds, isFree, isMonster, log, occupies, nameOf, removeStatus, stats, teleport, unitsInArea, type Ctx,
 } from "../core/effects";
 import { RULES } from "../core/rules";
 import type { Pos, TeamId, Unit, Zone } from "../core/types";
@@ -131,7 +131,7 @@ function line(ctx: SkillCtx, to: Pos): Pos[] {
 }
 
 const unitOn = (ctx: SkillCtx, p: Pos) =>
-  ctx.state.units.find((u) => u.pos && u.pos.x === p.x && u.pos.y === p.y);
+  ctx.state.units.find((u) => occupies(u, p));
 
 /** ช่องว่างข้าง ๆ เป้าที่ใกล้ตัวเราที่สุด */
 function landingNear(ctx: SkillCtx, target: Pos): Pos | undefined {
@@ -308,7 +308,7 @@ export const mesu: Kit = {
     {
       id: "mesu.s1", name: "อสรพิษกระหายเลือด", mana: 0, cooldown: 3, moves: true,
       area: (ctx, t) => (t ? line(ctx, t) : []),
-      desc: "พุ่ง 3 ช่อง (ทแยงได้) ดาเมจ 2 (+25% atk) ใส่ทุกตัวที่พุ่งผ่าน ถ้าผ่านศัตรูได้ตีปกติฟรี 1 ครั้ง",
+      desc: "พุ่ง 3 ช่อง (ทแยงได้) ดาเมจ 2 (+25% atk) ใส่ทุกตัวที่พุ่งผ่าน ถ้าผ่านศัตรูได้ตีปกติฟรี 1 ครั้งทันที",
       targets(ctx) {
         const reach = hasStatus(ctx.unit, "mesuFrenzy") ? 4 : 3;
         const me = ctx.unit.pos!;
@@ -341,15 +341,16 @@ export const mesu: Kit = {
       },
     },
     {
-      id: "mesu.s2", name: "กลิ่นเทวา", mana: 0, cooldown: 1,
-      desc: "ตีเป้าเดี่ยวในระยะ 5×5 ดาเมจ 2 (+25% atk) ถ้าเป้าตายใน 2 เทิร์น รีเซ็ต cd ของ S1",
+      // patch v0.2: ชื่อ กลิ่นเทวา → กลืนเทวา · +25% → +40%
+      id: "mesu.s2", name: "กลืนเทวา", mana: 0, cooldown: 1,
+      desc: "ตีเป้าเดี่ยวในระยะ 5×5 ดาเมจ 2 (+40% atk) ถ้าเป้าตายใน 2 เทิร์น รีเซ็ต cd ของ S1 · มอนสเตอร์ป่าโดน ×2",
       targets: (ctx) => enemyTiles(ctx, 2),
       cast(ctx, target) {
         const enemy = unitOn(ctx, target!)!;
         addStatus(ctx, enemy, "mesuMark", 2, { source: ctx.unit.uid });
         // ทำดาเมจ ×2 กับมอนสเตอร์ป่า
         const mult = isMonster(enemy) ? 2 : 1;
-        dealDamage(ctx, ctx.unit, enemy, (2 + stats(ctx.unit).atk * 0.25) * mult);
+        dealDamage(ctx, ctx.unit, enemy, (2 + stats(ctx.unit).atk * 0.4) * mult);
       },
     },
     {

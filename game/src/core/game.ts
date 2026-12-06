@@ -3,12 +3,15 @@
 import { CHARACTERS } from "../data/characters";
 import { FLOWER_TURNS, KITS, MAX_WAR, findSkill, flowerTick, plantSeed, stormTick, type SkillCtx, type SkillDef } from "../data/skills";
 import {
-  cheb, dealDamage, declareWinner, getStatus, hasStatus, hasUnique, heal, log, nameOf, random,
+  cheb, dealDamage, declareWinner, footprint, getStatus, hasStatus, hasUnique, heal, log, nameOf, occupies, random,
   removeStatus, stats, type Ctx,
 } from "./effects";
 import { RULES, calcDamage, distance, samePos } from "./rules";
 import { ITEMS, MAX_ITEM_SLOTS } from "../data/items";
-import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable, spawnTiles, towerPos, towerTiles } from "../data/map";
+import {
+  LANE_NAMES, MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, ZUSE_POS, isGuardTile, isWalkable, laneOf, spawnTiles, towerPos, towerTiles,
+  type Lane,
+} from "../data/map";
 import type {
   ActionKind, Command, CommandResult, GameState, Pos, Side, TeamId, Tower, Unit,
 } from "./types";
@@ -44,6 +47,10 @@ export function createGame(teams: Teams, seed = Date.now()): GameState {
     teams[team].forEach((defId, i) => units.push(makeUnit(`${team}-${defId}-${i}`, defId, team, null)));
   });
   MONSTER_SPAWNS.forEach((m, i) => units.push(makeUnit(`N-${m.defId}-${i}`, m.defId, "N", m.pos)));
+  // zuse ยังไม่อยู่บนกระดาน: เกิดหลัง 12 เทิร์น
+  const zuse = makeUnit("N-zuse", "zuse", "N", null);
+  Object.assign(zuse, { home: { ...ZUSE_POS }, awaitingDeploy: false, respawnIn: RULES.zuseSpawnTurns });
+  units.push(zuse);
 
   return {
     width, height, turn: 1, activeTeam: "A", activeUid: null, acted: [], units,
@@ -54,13 +61,15 @@ export function createGame(teams: Teams, seed = Date.now()): GameState {
     rng: seed | 0,
     winner: null,
     log: ["เริ่มเกม: ฝั่ง A เล่นก่อน"],
+    zuseCharge: { A: null, B: null },
+    laneShield: { A: [0, 0, 0], B: [0, 0, 0] },
   };
 }
 
 // ---------- ตัวช่วยถามสถานะ (UI ใช้ไฮไลต์ช่อง) ----------
 
 export function unitAt(state: GameState, pos: Pos): Unit | undefined {
-  return state.units.find((u) => u.pos && samePos(u.pos, pos));
+  return state.units.find((u) => occupies(u, pos));
 }
 
 export function towerAt(state: GameState, pos: Pos): Tower | undefined {
@@ -146,7 +155,7 @@ export function attackableTargets(state: GameState, unit: Unit): Unit[] {
   if (!unit.pos) return [];
   const range = stats(unit).range;
   const inRange = state.units.filter(
-    (t) => t.team !== unit.team && t.pos && distance(unit.pos!, t.pos) <= range,
+    (t) => t.team !== unit.team && t.pos && Math.min(...footprint(t).map((q) => distance(unit.pos!, q))) <= range,
   );
   // โดนยั่วยุ: ถ้าเก่อยู่ในระยะ ต้องตีเก่เท่านั้น
   const kay = tauntSource(state, unit);
@@ -287,11 +296,12 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       const tower = attackableTower(state, unit);
       if (!tower || tower.team !== cmd.tower) return { ok: false, reason: "ป้อมอยู่นอกระยะ" };
       state.activeUid = unit.uid;
-      const dmg = calcDamage(stats(unit).atk, 0); // ⚠️ ป้อมมี def ไหม ยังไม่รู้
+      const { mult, why } = towerDamageMult(state, tower.team, unit.pos!);
+      const dmg = Math.round(calcDamage(stats(unit).atk, 0) * mult * 10) / 10; // ⚠️ ป้อมมี def ไหม ยังไม่รู้
       tower.hp = Math.max(0, Math.round((tower.hp - dmg) * 10) / 10);
       unit.actionsUsed.push("attack");
       ctx.events.push({ type: "towerDamaged", team: tower.team, amount: dmg, by: unit.uid });
-      log(ctx, `${nameOf(unit)} ตีป้อมฝั่ง ${tower.team} −${dmg} (เหลือ ${tower.hp})`);
+      log(ctx, `${nameOf(unit)} ตีป้อมฝั่ง ${tower.team} −${dmg} (เหลือ ${tower.hp})${why.length ? ` · ${why.join(", ")}` : ""}`);
       if (tower.hp <= 0) declareWinner(ctx, unit.team as TeamId, "ตีป้อมแตก");
       break;
     }
@@ -380,6 +390,18 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       break;
     }
 
+    case "zuseShield": {
+      const team = state.activeTeam;
+      const until = state.zuseCharge[team];
+      if (until === null || state.turn > until) return { ok: false, reason: "ไม่มีพลัง zuse" };
+      if (![0, 1, 2].includes(cmd.lane)) return { ok: false, reason: "เลือกเลนไม่ถูกต้อง" };
+      state.zuseCharge[team] = null;
+      // กัน "4 เทิร์น" = รอบนี้ + อีก 3 รอบ
+      state.laneShield[team][cmd.lane] = state.turn + RULES.zuseShieldTurns - 1;
+      log(ctx, `⚡ ฝั่ง ${team} ใช้พลัง zuse: ป้อม${LANE_NAMES[cmd.lane]}ไม่รับดาเมจถึงรอบ ${state.laneShield[team][cmd.lane]}`);
+      break;
+    }
+
     case "endTurn": {
       // ตัวที่จบตา = ตัวที่กำลังเล่น หรือตัวที่เลือกไว้ (ยังไม่ได้ทำอะไร = ข้ามตา)
       const pending = pendingOf(state, state.activeTeam);
@@ -400,6 +422,25 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
   }
 
   return { ok: true, state, events: ctx.events };
+}
+
+/** ตัวคูณดาเมจที่ป้อมฝั่ง team รับ เมื่อโดนตีจากช่อง from (patch v0.2) */
+export function towerDamageMult(state: GameState, team: TeamId, from: Pos): { mult: number; why: string[] } {
+  const lane: Lane = laneOf(from.x);
+  const why: string[] = [];
+  if (state.laneShield[team][lane] >= state.turn) return { mult: 0, why: [`พลัง zuse กัน${LANE_NAMES[lane]}`] };
+  let mult = 1;
+  if (state.turn <= RULES.towerEarlyTurns) {
+    mult *= 1 - RULES.towerEarlyReduction;
+    why.push(`ต้นเกมลด ${RULES.towerEarlyReduction * 100}%`);
+  }
+  const guards = state.units.filter((u) => u.team === team && u.pos && isGuardTile(team, u.pos) && laneOf(u.pos.x) === lane).length;
+  const guard = Math.min(RULES.towerGuardMax, guards * RULES.towerGuardReduction);
+  if (guard > 0) {
+    mult *= 1 - guard;
+    why.push(`มีคนเฝ้า ${guards} ตัว ลด ${Math.round(guard * 100)}%`);
+  }
+  return { mult, why };
 }
 
 /** จบตาของตัวนี้: passive ตอนจบตา + นับถอยหลังคูลดาวน์/สถานะของตัวนี้ */
@@ -441,13 +482,21 @@ function startRound(ctx: Ctx): void {
   state.acted = [];
   state.activeUid = null;
   log(ctx, `═══ รอบที่ ${state.turn} ═══`);
+  for (const t of ["A", "B"] as TeamId[]) {
+    const until = state.zuseCharge[t];
+    if (until !== null && state.turn > until) {
+      state.zuseCharge[t] = null;
+      log(ctx, `⚡ พลัง zuse ของฝั่ง ${t} หมดเวลา`);
+    }
+  }
 
-  // ทุก 3 รอบ ทุกตัวละครได้ 10 เหรียญ (เงินเป็นของฝั่ง)
-  if (state.turn % 3 === 0) {
+  // ทุก 4 รอบ ทุกตัวละครได้ 30 เหรียญ (patch v0.2 · เงินเป็นของฝั่ง)
+  // "ผ่านไป 4 เทิร์น" = ตอนขึ้นรอบที่ 5, 9, 13, ...
+  if ((state.turn - 1) % RULES.incomeEvery === 0) {
     for (const t of ["A", "B"] as TeamId[]) {
       const n = state.units.filter((u) => u.team === t).length;
-      state.gold[t] += 10 * n;
-      log(ctx, `💰 ฝั่ง ${t} +${10 * n} เหรียญ (ตัวละละ 10)`);
+      state.gold[t] += RULES.incomePerUnit * n;
+      log(ctx, `💰 ฝั่ง ${t} +${RULES.incomePerUnit * n} เหรียญ (ตัวละ ${RULES.incomePerUnit})`);
     }
   }
 
@@ -480,10 +529,12 @@ function startRound(ctx: Ctx): void {
   {
     for (const m of state.units.filter((x) => x.team === "N" && !x.pos && x.respawnIn > 0)) {
       m.respawnIn -= 1;
-      if (m.respawnIn === 0 && m.home && !unitAt(state, m.home)) {
-        m.pos = m.home;
+      // ต้องว่างทุกช่องที่ตัวนี้จะกิน (zuse กว้าง 2 ช่อง) ไม่ว่างก็รอรอบหน้า
+      const need = m.home ? footprint({ ...m, pos: m.home }) : [];
+      if (m.respawnIn === 0 && m.home && need.every((p) => !unitAt(state, p))) {
+        m.pos = { ...m.home };
         m.hp = m.maxHp;
-        log(ctx, `🐾 ${nameOf(m)} เกิดใหม่`);
+        log(ctx, m.defId === "zuse" ? `⚡ zuse ปรากฏกลางแมพ! (เลือด ${m.maxHp}, def ${m.def})` : `🐾 ${nameOf(m)} เกิดใหม่`);
       } else if (m.respawnIn === 0) m.respawnIn = 1;
     }
   }

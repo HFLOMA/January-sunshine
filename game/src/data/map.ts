@@ -33,18 +33,45 @@ export const MONSTER_SPAWNS: { defId: string; pos: Pos }[] = [
   { defId: "monsterSide", pos: { x: 15, y: 14 } },
 ];
 
-/** ป้อม: กว้าง 1×4 เต็มแถวสุดท้ายของเลนกลาง (คอลัมน์ 6–9) */
+// ---------- ป้อม (patch v0.2: ป้อมยาวเต็มแถวหลัง เกิดจากเลนไหนก็ได้) ----------
+// ⚠️ patch note เขียน "15×1" แต่แผนที่จากเลนซ้ายถึงเลนขวากว้าง 14 ช่อง (คอลัมน์ 1–14) → ใช้ 14 รอเพื่อนยืนยัน
+
+/** คอลัมน์ทั้งหมดที่ป้อมกินพื้นที่ (เลนซ้ายถึงเลนขวา รวมแม่น้ำ) */
+const TOWER_COLS = Array.from({ length: LANES[2][1] - LANES[0][0] + 1 }, (_, i) => LANES[0][0] + i);
+
 export function towerTiles(team: TeamId): Pos[] {
   const y = team === "A" ? MAP_HEIGHT - 1 : 0;
-  return [6, 7, 8, 9].map((x) => ({ x, y }));
+  return TOWER_COLS.map((x) => ({ x, y }));
 }
 
+/** ตำแหน่งที่ใช้แสดงตัวเลขของป้อม (กลางเลนกลาง) */
 export function towerPos(team: TeamId): Pos {
-  return towerTiles(team)[1];
+  return { x: 7, y: team === "A" ? MAP_HEIGHT - 1 : 0 };
 }
 
-/** ช่องเกิด = 4 ช่องหน้าป้อม (ผู้เล่นเลือกเองตอนเริ่มเกมและตอนเกิดใหม่) */
+/** ช่องเกิด = แถวหน้าป้อมของทุกเลน (เลือกเองตอนเริ่มเกมและตอนเกิดใหม่) */
 export function spawnTiles(team: TeamId): Pos[] {
   const y = team === "A" ? MAP_HEIGHT - 2 : 1;
-  return [6, 7, 8, 9].map((x) => ({ x, y }));
+  return TOWER_COLS.filter((x) => isWalkable({ x, y })).map((x) => ({ x, y }));
 }
+
+export type Lane = 0 | 1 | 2;
+export const LANE_NAMES = ["เลนซ้าย", "เลนกลาง", "เลนขวา"] as const;
+
+/** เลนของคอลัมน์นี้ (ช่องแม่น้ำ/นอกเลน = เลนที่ใกล้ที่สุด) */
+export function laneOf(x: number): Lane {
+  if (x <= 4) return 0;
+  if (x >= 11) return 2;
+  return 1;
+}
+
+/** ช่องหน้าป้อม 2 แถวของเลนนี้ (ยืนตรงนี้ = ช่วยป้องกันป้อม) */
+export function isGuardTile(team: TeamId, p: Pos): boolean {
+  const back = team === "A" ? MAP_HEIGHT - 1 : 0;
+  const d = Math.abs(p.y - back);
+  return d >= 1 && d <= 2 && isWalkable(p);
+}
+
+// ---------- zuse (patch v0.2) ----------
+/** zuse ขนาด 2×1 กลางแผนที่: ช่องซ้ายของตัว */
+export const ZUSE_POS: Pos = { x: 7, y: 9 };

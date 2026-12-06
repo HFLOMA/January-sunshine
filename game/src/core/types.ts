@@ -138,6 +138,10 @@ export interface GameState {
   rng: number;
   winner: TeamId | null;
   log: string[];
+  /** พลัง zuse ที่เก็บไว้: ใช้ได้ถึงรอบที่ (null = ไม่มี) */
+  zuseCharge: Record<TeamId, number | null>;
+  /** ป้อมฝั่งนี้กันดาเมจเลน 0/1/2 ได้ถึงรอบที่ (0 = ไม่ได้กัน) */
+  laneShield: Record<TeamId, [number, number, number]>;
 }
 
 export type Command =
@@ -149,6 +153,8 @@ export type Command =
   | { type: "plantSeed"; uid: string; at: Pos }
   | { type: "buy"; uid: string; itemId: string }
   | { type: "sell"; uid: string; index: number }
+  /** ใช้พลัง zuse ที่เก็บไว้ กันดาเมจป้อมของเลนนี้ (ไม่ใช้ action) */
+  | { type: "zuseShield"; lane: 0 | 1 | 2 }
   /** จบตาของตัวที่เล่นอยู่ (uid = ตัวที่เลือกไว้ ถ้ายังไม่ได้ทำอะไรเลย = ข้ามตาตัวนี้) */
   | { type: "endTurn"; uid?: string };
 

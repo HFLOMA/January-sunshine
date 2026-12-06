@@ -4,7 +4,7 @@
 import { CHARACTERS } from "../data/characters";
 import { spawnTiles } from "../core/game";
 import { hasStatus } from "../core/effects";
-import { isWalkable } from "../data/map";
+import { isWalkable, laneOf } from "../data/map";
 import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 
 const TILE = 44;
@@ -289,7 +289,19 @@ export class BoardView {
       ctx.font = "bold 14px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(`🏰 ${t.hp}/${t.maxHp}`, x + w / 2, y + TILE / 2 + 1);
+      // เลขเลือดป้อมแสดงทุกเลน (ป้อมยาวเต็มแถว กล้องเห็นทีละเลน)
+      for (const lane of [0, 1, 2]) {
+        const cols = t.tiles.filter((p) => laneOf(p.x) === lane && isWalkable(p)).map((p) => this.toScreen(p).x);
+        if (cols.length) ctx.fillText(`🏰 ${t.hp}/${t.maxHp}`, ((Math.min(...cols) + Math.max(...cols) + 1) / 2) * TILE, y + TILE / 2 + 1);
+      }
+      // เลนที่พลัง zuse กันอยู่: กรอบเหลือง
+      state.laneShield?.[t.team]?.forEach((until, lane) => {
+        if (until < state.turn) return;
+        const cols = t.tiles.filter((p) => laneOf(p.x) === lane).map((p) => this.toScreen(p).x);
+        ctx.strokeStyle = "#ffd60a";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(Math.min(...cols) * TILE + 2, y + 2, (Math.max(...cols) - Math.min(...cols) + 1) * TILE - 4, TILE - 4);
+      });
       if (hl.tower === t.team) {
         ctx.strokeStyle = "#ff3b30";
         ctx.lineWidth = 3;
@@ -314,6 +326,25 @@ export class BoardView {
     const cy = s.y * TILE + TILE / 2;
     const r = TILE / 2 - 6;
     const targeted = hl.targets.some((t) => t.uid === u.uid);
+
+    if (u.defId === "zuse") {
+      // zuse กว้าง 2 ช่อง: วาดเป็นก้อนยาว (ช่องที่ 2 อยู่ขวาในเกม = ซ้ายบนจอฝั่ง B)
+      const s2 = this.toScreen({ x: u.pos!.x + 1, y: u.pos!.y });
+      const x0 = Math.min(s.x, s2.x) * TILE;
+      ctx.fillStyle = def.color;
+      ctx.beginPath();
+      ctx.roundRect(x0 + 4, s.y * TILE + 5, TILE * 2 - 8, TILE - 10, 12);
+      ctx.fill();
+      ctx.lineWidth = targeted ? 4 : 2;
+      ctx.strokeStyle = targeted ? "#ff3b30" : "#fff";
+      ctx.stroke();
+      ctx.fillStyle = "#1d1d1f";
+      ctx.font = "bold 14px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`⚡ zuse ${u.hp}`, x0 + TILE, cy);
+      return;
+    }
 
     if (def.monster) {
       ctx.beginPath();
