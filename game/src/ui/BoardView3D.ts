@@ -1,0 +1,719 @@
+// กระดานแบบ 3D voxel (Three.js) · ใช้ข้อมูลเดียวกับ BoardView 2D (Highlights)
+// ธีม: ทางเดินหินกลางทุ่งหญ้า · ระหว่างเลนเป็นแม่น้ำ มีสะพานไม้ · มอนกลางอยู่บนเกาะหิน · แดดเช้าอุ่น ๆ
+// ตัวละครยังเป็นรูป 2D ตั้งบนกระดาน (ทำโมเดล voxel ทีหลัง)
+// กล้องมองจากหลังป้อมฝั่งเราไปตามเลน (ฝั่งเราอยู่ล่างจอเสมอ) เอียงข้างนิดเดียวให้เห็นด้านข้างบล็อก
+import * as THREE from "three";
+import { CHARACTERS } from "../data/characters";
+import { spawnTiles } from "../core/game";
+import { hasStatus } from "../core/effects";
+import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable } from "../data/map";
+import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
+import type { Highlights } from "./BoardView";
+
+/** ความสูงผิวช่องที่เดินได้ */
+const TOP = 0.5;
+/** ขอบตกแต่งรอบแผนที่ (ช่อง) */
+const MARGIN = 5;
+const TEAM_COLOR: Record<Side, string> = { A: "#3a86ff", B: "#ff006e", N: "#9a8c98" };
+const YAW = 0.28;
+const PITCH = 1.07;
+const MIN_PPU = 24;
+const MAX_PPU = 72;
+
+const RIVER_COLS = [4, 5, 10, 11];
+const BRIDGE_COLS = RIVER_COLS;
+const CAMPS = new Set(MONSTER_SPAWNS.map((m) => `${m.pos.x},${m.pos.y}`));
+
+/** สุ่มแบบคงที่ตามตำแหน่ง (แผนที่หน้าตาเหมือนเดิมทุกครั้ง) */
+function hash(x: number, y: number, k = 0): number {
+  let h = (x * 374761393 + y * 668265263 + k * 2246822519) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function shade(hex: string, amt: number): THREE.Color {
+  const c = new THREE.Color(hex);
+  const hsl = { h: 0, s: 0, l: 0 };
+  c.getHSL(hsl);
+  return c.setHSL(hsl.h, hsl.s, Math.min(1, Math.max(0, hsl.l + amt)));
+}
+
+interface Box { x: number; y: number; z: number; sx: number; sy: number; sz: number; color: THREE.Color }
+
+type Fx =
+  | { kind: "flash"; tiles: Pos[]; color: string; t0: number; dur: number; obj?: THREE.Group }
+  | { kind: "text"; at: Pos; text: string; color: string; size: number; t0: number; dur: number; obj?: THREE.Sprite };
+
+interface UnitObj {
+  group: THREE.Group;
+  sprite: THREE.Sprite;
+  key: string;
+  /** ตำแหน่งที่แสดงอยู่ (เลื่อนไปหาตำแหน่งจริงแบบนุ่ม ๆ) */
+  shown: THREE.Vector3;
+  target: THREE.Vector3;
+}
+
+export class BoardView3D {
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+  private camTarget = new THREE.Vector3(7.5, TOP, 9);
+  private camShown = new THREE.Vector3(7.5, TOP, 9);
+  private ppu = 38;
+  private yaw = YAW;
+  private yawShown = YAW;
+
+  private dynamic = new THREE.Group(); // ไฮไลต์ + พื้นที่สกิล (สร้างใหม่ทุกครั้ง)
+  private towersGroup = new THREE.Group();
+  private units = new Map<string, UnitObj>();
+  private images = new Map<string, HTMLImageElement>();
+  private texCache = new Map<string, THREE.CanvasTexture>();
+  private matCache = new Map<string, THREE.Material>();
+  private quad = new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2);
+  private fx: Fx[] = [];
+  private raf = 0;
+  private raycaster = new THREE.Raycaster();
+  private towerKey = "";
+
+  constructor(private canvas: HTMLCanvasElement, onReady: () => void) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.scene.background = new THREE.Color("#fdf1d6");
+
+    this.setupLights();
+    this.buildTerrain();
+    this.scene.add(this.dynamic, this.towersGroup);
+
+    for (const def of Object.values(CHARACTERS)) {
+      if (!def.art) continue;
+      const img = new Image();
+      img.onload = () => { this.units.forEach((u) => (u.key = "")); onReady(); };
+      img.src = def.art;
+      this.images.set(def.id, img);
+    }
+
+    // ซูมด้วยล้อเมาส์
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      this.ppu = Math.min(MAX_PPU, Math.max(MIN_PPU, this.ppu * (e.deltaY > 0 ? 0.9 : 1.1)));
+      this.updateCamera();
+      this.draw();
+    }, { passive: false });
+  }
+
+  // ---------- ฉาก ----------
+
+  private setupLights(): void {
+    this.scene.add(new THREE.HemisphereLight("#fff6e0", "#7a9a5a", 1.6));
+    const sun = new THREE.DirectionalLight("#ffe2b0", 2.4);
+    sun.position.set(-10, 22, 6);
+    sun.target.position.set(7.5, 0, 9);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const s = sun.shadow.camera;
+    s.left = -20; s.right = 20; s.top = 22; s.bottom = -22; s.near = 1; s.far = 70;
+    sun.shadow.bias = -0.0008;
+    sun.shadow.normalBias = 0.02;
+    this.scene.add(sun, sun.target);
+  }
+
+  /** พื้นทั้งหมดเป็นกล่อง voxel รวมเป็น InstancedMesh เดียว */
+  private buildTerrain(): void {
+    const boxes: Box[] = [];
+    const add = (x: number, y: number, z: number, sx: number, sy: number, sz: number, color: THREE.Color | string) =>
+      boxes.push({ x, y, z, sx, sy, sz, color: typeof color === "string" ? new THREE.Color(color) : color });
+    /** คอลัมน์พื้นจาก -1 ถึงความสูง top */
+    const column = (x: number, z: number, top: number, color: THREE.Color | string, side?: string) => {
+      add(x, (top - 1.2) / 2, z, 1, top + 1.2, 1, side ?? "#8a6f4e");
+      add(x, top - 0.06, z, 1, 0.12, 1, color);
+    };
+
+    const spawn = new Map<string, TeamId>();
+    for (const t of ["A", "B"] as TeamId[]) for (const p of spawnTiles(t)) spawn.set(`${p.x},${p.y}`, t);
+
+    for (let y = -MARGIN; y < MAP_HEIGHT + MARGIN; y++)
+      for (let x = -MARGIN; x < MAP_WIDTH + MARGIN; x++) {
+        const inMap = x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT;
+        const r = hash(x, y);
+        const p = { x, y };
+
+        if (inMap && isWalkable(p)) {
+          const bridge = BRIDGE_COLS.includes(x);
+          if (bridge) {
+            // สะพานไม้: แผ่นไม้ขวางทาง + เสา
+            add(x, TOP - 0.55, y, 1, 0.1, 1, "#3e6f8a");
+            for (let i = 0; i < 4; i++) add(x, TOP - 0.08, y - 0.375 + i * 0.25, 0.98, 0.14, 0.22, shade("#b9854f", (hash(x, y, i) - 0.5) * 0.08));
+            add(x, TOP - 0.3, y - 0.48, 0.12, 0.5, 0.08, "#7a5230");
+            add(x, TOP - 0.3, y + 0.48, 0.12, 0.5, 0.08, "#7a5230");
+            continue;
+          }
+          // ทางเดินหิน: ฐานเข้ม + แผ่นหินเล็กกว่าช่องนิดหน่อย (เห็นเส้นช่องชัด)
+          const team = spawn.get(`${x},${y}`);
+          add(x, (TOP - 0.1 - 1.2) / 2, y, 1, TOP - 0.1 + 1.2, 1, "#9c8a6c");
+          const base = team ? shade(TEAM_COLOR[team], 0.28) : new THREE.Color((x + y) % 2 ? "#f6efdc" : "#ece2c8");
+          add(x, TOP - 0.07, y, 0.92, 0.14, 0.92, base.clone().offsetHSL(0, 0, (r - 0.5) * 0.04));
+          // รายละเอียดเล็ก ๆ บนหิน: รอยแตก/ตะไคร่ (เตี้ยมาก ไม่บังอะไร)
+          if (!team && r < 0.16) add(x + (hash(x, y, 1) - 0.5) * 0.5, TOP + 0.005, y + (hash(x, y, 2) - 0.5) * 0.5, 0.18, 0.02, 0.12, r < 0.08 ? "#b9c98f" : "#d8ccae");
+          continue;
+        }
+
+        if (inMap && CAMPS.has(`${x},${y}`)) {
+          // ค่ายมอนสเตอร์: เกาะหินกลางน้ำ (มอนกลาง) / ลานหญ้ามีหินล้อม (มอนข้าง)
+          const river = RIVER_COLS.includes(x);
+          column(x, y, TOP, river ? "#a7b0a4" : "#7fb069", river ? "#7d8a80" : undefined);
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2 + r;
+            add(x + Math.cos(a) * 0.42, TOP + 0.05, y + Math.sin(a) * 0.42, 0.14, 0.1, 0.14, river ? "#d8d2c2" : "#c9c3b0");
+          }
+          continue;
+        }
+
+        if (inMap && RIVER_COLS.includes(x)) {
+          // แม่น้ำ
+          add(x, -0.4, y, 1, 0.6, 1, "#3e6f8a");
+          add(x, 0.02, y, 1, 0.12, 1, shade("#6fc0dc", (r - 0.5) * 0.06 + (y % 3 === 0 ? 0.02 : 0)));
+          if (r < 0.12) add(x + (r - 0.06) * 4, 0.1, y, 0.22, 0.08, 0.1, "#e8f7fb"); // คลื่นเล็ก ๆ
+          continue;
+        }
+
+        // ทุ่งหญ้า (ในแผนที่ = คอลัมน์ 0/15, นอกแผนที่ = ขอบตกแต่ง)
+        const dist = inMap ? 0 : Math.max(-x, x - (MAP_WIDTH - 1), -y, y - (MAP_HEIGHT - 1), 0);
+        const edge = dist >= MARGIN - 1;
+        const top = TOP - 0.1 + (dist >= 2 && r > 0.7 ? 0.25 : 0) - (edge ? 0.35 : 0);
+        const grass = shade((x + y) % 2 ? "#8cc26a" : "#82b862", (r - 0.5) * 0.06);
+        column(x, y, top, grass);
+
+        // ของตกแต่ง: อยู่ห่างเลนอย่างน้อย 2 ช่อง จะได้ไม่บังตัวละคร
+        if (dist >= 2 && !edge) {
+          if (r < 0.22) this.tree(add, x, top, y, r);
+          else if (r < 0.3) add(x + 0.15, top + 0.12, y - 0.1, 0.35, 0.24, 0.3, "#a9a49a"); // หิน
+        }
+        if (r > 0.82 && (dist >= 1 || inMap)) {
+          // ดอกไม้
+          const colors = ["#ffd166", "#ffffff", "#ef476f", "#f4a259"];
+          for (let i = 0; i < 3; i++) {
+            const fx = (hash(x, y, i + 3) - 0.5) * 0.7;
+            const fz = (hash(x, y, i + 7) - 0.5) * 0.7;
+            add(x + fx, top + 0.05, y + fz, 0.1, 0.1, 0.1, colors[Math.floor(hash(x, y, i) * colors.length)]);
+          }
+        }
+      }
+
+    // ลานหลังป้อม: ธงสีทีม
+    for (const team of ["A", "B"] as TeamId[]) {
+      const z = team === "A" ? MAP_HEIGHT + 0.5 : -1.5;
+      for (const x of [5, 10]) {
+        add(x, TOP + 0.7, z, 0.08, 1.6, 0.08, "#6b4f35");
+        add(x + 0.22, TOP + 1.3, z, 0.4, 0.3, 0.04, TEAM_COLOR[team]);
+      }
+    }
+
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    const mat = new THREE.MeshLambertMaterial();
+    const mesh = new THREE.InstancedMesh(geo, mat, boxes.length);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    boxes.forEach((b, i) => {
+      m.compose(new THREE.Vector3(b.x, b.y, b.z), q, new THREE.Vector3(b.sx, b.sy, b.sz));
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i, b.color);
+    });
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    this.scene.add(mesh);
+  }
+
+  private tree(add: (x: number, y: number, z: number, sx: number, sy: number, sz: number, c: THREE.Color | string) => void, x: number, top: number, z: number, r: number): void {
+    const h = 0.5 + r * 2;
+    add(x, top + h / 2, z, 0.2, h, 0.2, "#7a5230");
+    const green = r < 0.1 ? "#4f8f3a" : "#5fa044";
+    add(x, top + h + 0.25, z, 0.8, 0.5, 0.8, green);
+    add(x, top + h + 0.6, z, 0.55, 0.35, 0.55, shade(green, 0.06));
+    add(x + 0.2, top + h + 0.05, z + 0.2, 0.3, 0.25, 0.3, shade(green, -0.05));
+  }
+
+  // ---------- ช่วยแปลงตำแหน่ง ----------
+
+  private world(p: Pos, h = TOP): THREE.Vector3 {
+    return new THREE.Vector3(p.x, h, p.y);
+  }
+
+  private updateCamera(): void {
+    const w = this.canvas.clientWidth || 352;
+    const h = this.canvas.clientHeight || 572;
+    const hw = w / 2 / this.ppu;
+    const hh = h / 2 / this.ppu;
+    Object.assign(this.cam, { left: -hw, right: hw, top: hh, bottom: -hh });
+    this.cam.updateProjectionMatrix();
+    const d = 40;
+    const t = this.camShown;
+    this.cam.position.set(
+      t.x + Math.sin(this.yawShown) * Math.cos(PITCH) * d,
+      t.y + Math.sin(PITCH) * d,
+      t.z + Math.cos(this.yawShown) * Math.cos(PITCH) * d,
+    );
+    this.cam.lookAt(t);
+  }
+
+  private resize(): void {
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    const size = this.renderer.getSize(new THREE.Vector2());
+    if (w && h && (size.x !== w || size.y !== h)) this.renderer.setSize(w, h, false);
+  }
+
+  // ---------- ใช้จาก App (ชื่อเดียวกับ BoardView) ----------
+
+  pickTile(clientX: number, clientY: number): Pos | null {
+    const rect = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.cam);
+    // คลิกโดนรูปตัวละคร = ช่องของตัวนั้น
+    const sprites = [...this.units.values()].map((u) => u.sprite);
+    const hitUnit = this.raycaster.intersectObjects(sprites, false)[0];
+    if (hitUnit) {
+      const p = hitUnit.object.userData.pos as Pos | undefined;
+      if (p) return { ...p };
+    }
+    const hit = this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP), new THREE.Vector3());
+    if (!hit) return null;
+    const x = Math.round(hit.x);
+    const y = Math.round(hit.z);
+    if (x < 0 || y < 0 || x >= MAP_WIDTH || y >= MAP_HEIGHT) return null;
+    return { x, y };
+  }
+
+  flash(tiles: Pos[], color: string): void {
+    this.fx.push({ kind: "flash", tiles, color, t0: performance.now(), dur: 750 });
+    this.loop();
+  }
+
+  floatText(at: Pos, text: string, color: string, size = 16): void {
+    const same = this.fx.filter((f) => f.kind === "text" && f.at.x === at.x && f.at.y === at.y).length;
+    this.fx.push({ kind: "text", at, text, color, size, t0: performance.now() + same * 120, dur: 1000 });
+    this.loop();
+  }
+
+  render(state: GameState, viewer: TeamId, hl: Highlights, camera: Pos): void {
+
+    this.yaw = viewer === "A" ? YAW : YAW + Math.PI;
+    // กล้อง: ไม่ให้เลยขอบแผนที่มากเกินไป
+    // มองล้ำหน้าตัวที่เลือกไปทางศัตรูนิดหน่อย จะได้เห็นทางข้างหน้า
+    const ahead = viewer === "A" ? -2 : 2;
+    this.camTarget.set(
+      Math.max(2.5, Math.min(MAP_WIDTH - 3.5, camera.x)),
+      TOP,
+      Math.max(4, Math.min(MAP_HEIGHT - 5, camera.y + ahead)),
+    );
+    this.buildTowers(state, hl);
+    this.buildUnits(state, hl);
+    this.buildHighlights(state, hl);
+    this.loop();
+  }
+
+  // ---------- ของที่เปลี่ยนตามเกม ----------
+
+  private mat(color: string, opacity: number): THREE.Material {
+    const key = `${color}|${opacity}`;
+    let m = this.matCache.get(key);
+    if (!m) {
+      m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
+      this.matCache.set(key, m);
+    }
+    return m;
+  }
+
+  private mark(p: Pos, color: string, opacity: number, h = TOP + 0.02, size = 1): THREE.Mesh {
+    const mesh = new THREE.Mesh(this.quad, this.mat(color, opacity));
+    mesh.position.copy(this.world(p, h));
+    mesh.scale.setScalar(size);
+    mesh.renderOrder = 2;
+    this.dynamic.add(mesh);
+    return mesh;
+  }
+
+  private outline(p: Pos, color: string): void {
+    const geo = new THREE.EdgesGeometry(this.quad);
+    const line = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color }));
+    line.position.copy(this.world(p, TOP + 0.03));
+    this.dynamic.add(line);
+  }
+
+  private icon(p: Pos, text: string, h = TOP + 0.45, scale = 0.45): void {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.textTex(text, "#1d1d1f", 64, false), depthWrite: false }));
+    s.position.copy(this.world(p, h));
+    s.scale.set(scale, scale, 1);
+    s.renderOrder = 3;
+    this.dynamic.add(s);
+  }
+
+  private buildHighlights(state: GameState, hl: Highlights): void {
+    this.dynamic.traverse((o) => { if (o instanceof THREE.LineSegments) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
+    this.dynamic.clear();
+
+    for (const z of state.zones) {
+      if (z.kind === "seed") {
+        this.icon(z.center, "🌱", TOP + 0.3, 0.4);
+        this.icon(z.center, String(z.growIn), TOP + 0.75, 0.3);
+        continue;
+      }
+      const color = z.kind === "storm" ? "#9b5de5" : "#6a994e";
+      for (let dy = -z.radius; dy <= z.radius; dy++)
+        for (let dx = -z.radius; dx <= z.radius; dx++) {
+          const p = { x: z.center.x + dx, y: z.center.y + dy };
+          if (p.x >= 0 && p.y >= 0 && p.x < state.width && p.y < state.height) this.mark(p, color, 0.32);
+        }
+    }
+
+    for (const p of hl.moves) this.mark(p, "#3a86ff", 0.5, TOP + 0.02, 0.88);
+    for (const p of hl.attackRange ?? []) this.mark(p, "#ff3b30", 0.2);
+    for (const p of hl.plantPick ?? []) { this.mark(p, "#6a994e", 0.5); this.icon(p, "🌱"); }
+    for (const p of hl.spawnPick ?? []) { this.mark(p, "#2ecc71", 0.6); this.icon(p, "📍"); }
+    for (const p of hl.skillTiles) this.mark(p, "#ff9f1c", 0.5, TOP + 0.02, 0.88);
+    for (const p of hl.preview) {
+      this.mark(p, hl.previewColor ?? "#ff3b30", 0.55, TOP + 0.03);
+      this.outline(p, hl.previewColor ?? "#ff3b30");
+    }
+  }
+
+  private buildTowers(state: GameState, hl: Highlights): void {
+    const key = Object.values(state.towers).map((t) => `${t.team}${t.hp}`).join("|") + `|${hl.tower ?? ""}`;
+    if (key === this.towerKey) return;
+    this.towerKey = key;
+    this.towersGroup.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); } });
+    this.towersGroup.clear();
+    const box = (g: THREE.Group, x: number, y: number, z: number, sx: number, sy: number, sz: number, color: THREE.ColorRepresentation) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshLambertMaterial({ color }));
+      m.position.set(x, y, z);
+      m.castShadow = m.receiveShadow = true;
+      g.add(m);
+    };
+
+    for (const t of Object.values(state.towers)) {
+      const g = new THREE.Group();
+      const alive = t.hp > 0;
+      const main = alive ? TEAM_COLOR[t.team] : "#8a8a8a";
+      const stone = alive ? "#e9e4da" : "#9a9a9a";
+      const xs = t.tiles.map((p) => p.x);
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+      const w = Math.max(...xs) - Math.min(...xs) + 1;
+      const z = t.tiles[0].y;
+      const h = alive ? 0.55 : 0.25;
+      // กำแพง + ใบเสมา
+      box(g, cx, TOP + h / 2, z, w - 0.1, h, 0.8, stone);
+      box(g, cx, TOP + h - 0.08, z, w - 0.05, 0.16, 0.86, shade(main, 0.1));
+      if (alive) {
+        for (let i = 0; i < w * 2; i++) {
+          const x = cx - w / 2 + 0.25 + i * 0.5;
+          box(g, x, TOP + h + 0.12, z - 0.32, 0.22, 0.24, 0.16, stone);
+          box(g, x, TOP + h + 0.12, z + 0.32, 0.22, 0.24, 0.16, stone);
+        }
+        // หอกลาง + หลังคาสีทีม + ธง
+        box(g, cx, TOP + h + 0.35, z, 1.2, 0.7, 0.7, stone);
+        box(g, cx, TOP + h + 0.8, z, 1.35, 0.22, 0.85, main);
+        box(g, cx, TOP + h + 1.0, z, 0.9, 0.2, 0.6, shade(main, -0.08));
+        box(g, cx, TOP + h + 1.45, z, 0.06, 0.7, 0.06, "#6b4f35");
+        box(g, cx + 0.2, TOP + h + 1.65, z, 0.36, 0.24, 0.04, main);
+        // ประตู + หน้าต่าง
+        const front = t.team === "A" ? -0.41 : 0.41;
+        box(g, cx, TOP + 0.2, z + front, 0.45, 0.4, 0.04, "#5a4030");
+        box(g, cx - 1.2, TOP + 0.35, z + front, 0.18, 0.18, 0.04, "#3d3d5c");
+        box(g, cx + 1.2, TOP + 0.35, z + front, 0.18, 0.18, 0.04, "#3d3d5c");
+      }
+      // ป้ายเลือดป้อม
+      // ป้ายเลือดป้อมอยู่ด้านนอกแผนที่ (ไม่ทับตัวละครที่ยืนหน้าป้อม)
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.barTex(`🏰 ${t.hp}/${t.maxHp}`, t.hp / t.maxHp, hl.tower === t.team), depthTest: false }));
+      label.position.set(cx, TOP + 0.2, z + (t.team === "A" ? 1.1 : -1.1));
+      label.scale.set(2.1, 0.66, 1);
+      label.center.set(0.5, 0.5);
+      label.renderOrder = 5;
+      g.add(label);
+      if (hl.tower === t.team) {
+        const ring = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.06, 1.05), new THREE.MeshBasicMaterial({ color: "#ff3b30", transparent: true, opacity: 0.7 }));
+        ring.position.set(cx, TOP + 0.04, z);
+        g.add(ring);
+      }
+      this.towersGroup.add(g);
+    }
+  }
+
+  private buildUnits(state: GameState, hl: Highlights): void {
+    const seen = new Set<string>();
+    for (const u of state.units) {
+      if (!u.pos) continue;
+      seen.add(u.uid);
+      const selected = hl.selected?.uid === u.uid;
+      const targeted = hl.targets.some((t) => t.uid === u.uid);
+      const icons = [hasStatus(u, "stun") && "💫", hasStatus(u, "slow") && "🐌", hasStatus(u, "shield") && "🛡️", hasStatus(u, "taunted") && "😡"]
+        .filter(Boolean).join("");
+      const key = `${u.defId}|${u.team}|${u.hp}|${u.maxHp}|${icons}|${selected}|${targeted}`;
+      let obj = this.units.get(u.uid);
+      const target = this.world(u.pos, TOP);
+      if (!obj) {
+        obj = this.makeUnit(u);
+        obj.shown.copy(target);
+        this.units.set(u.uid, obj);
+        this.scene.add(obj.group);
+      }
+      obj.target.copy(target);
+      obj.sprite.userData.pos = { ...u.pos };
+      if (obj.key !== key) {
+        obj.key = key;
+        const old = obj.sprite.material.map;
+        obj.sprite.material.map = this.unitTex(u, icons, selected, targeted);
+        obj.sprite.material.needsUpdate = true;
+        old?.dispose();
+        // วงใต้เท้า: เหลือง = เลือกอยู่ · แดง = ตีได้
+        const ring = obj.group.getObjectByName("ring") as THREE.Mesh;
+        ring.visible = selected || targeted;
+        (ring.material as THREE.MeshBasicMaterial).color.set(targeted ? "#ff3b30" : "#ffd60a");
+      }
+    }
+    for (const [uid, obj] of this.units) {
+      if (seen.has(uid)) continue;
+      this.scene.remove(obj.group);
+      obj.sprite.material.map?.dispose();
+      obj.sprite.material.dispose();
+      this.units.delete(uid);
+    }
+  }
+
+  private makeUnit(u: Unit): UnitObj {
+    const def = CHARACTERS[u.defId];
+    const group = new THREE.Group();
+    // เงาใต้ตัว
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20).rotateX(-Math.PI / 2), this.mat("#000000", 0.22));
+    shadow.position.y = 0.015;
+    group.add(shadow);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.46, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ffd60a", transparent: true, opacity: 0.95 }));
+    ring.position.y = 0.025;
+    ring.name = "ring";
+    ring.visible = false;
+    group.add(ring);
+
+    if (def.monster) {
+      // มอนสเตอร์ป่า: ก้อน voxel มีตา
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.5), new THREE.MeshLambertMaterial({ color: def.color }));
+      body.position.y = 0.21;
+      body.castShadow = true;
+      group.add(body);
+      for (const sx of [-0.11, 0.11]) {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.02), new THREE.MeshBasicMaterial({ color: "#1d1d1f" }));
+        eye.position.set(sx, 0.27, 0.26);
+        group.add(eye);
+        const eye2 = eye.clone();
+        eye2.position.z = -0.26;
+        group.add(eye2);
+      }
+      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), new THREE.MeshLambertMaterial({ color: shade(def.color, -0.12) }));
+      ear.position.set(-0.17, 0.48, 0);
+      group.add(ear, ear.clone().translateX(0.34));
+    }
+
+    // รูปตัวละครวาดทับทุกอย่าง: ไม่โดนป้อม/ต้นไม้บัง (เกมวางแผนต้องเห็นตัวเสมอ)
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false }));
+    sprite.center.set(0.5, 0);
+    if (def.monster) {
+      sprite.scale.set(0.5, 0.3, 1);
+      sprite.position.y = 0.62;
+    } else {
+      sprite.scale.set(1.15, 1.4, 1);
+      sprite.position.y = 0.04;
+    }
+    sprite.renderOrder = 6;
+    group.add(sprite);
+    return { group, sprite, key: "", shown: new THREE.Vector3(), target: new THREE.Vector3() };
+  }
+
+  // ---------- รูปบน canvas ----------
+
+  private unitTex(u: Unit, icons: string, selected: boolean, targeted: boolean): THREE.CanvasTexture {
+    const def = CHARACTERS[u.defId];
+    const c = document.createElement("canvas");
+    const ctx = c.getContext("2d")!;
+    if (def.monster) {
+      c.width = 100; c.height = 60;
+      ctx.font = "bold 40px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = "#fff";
+      ctx.strokeText(String(u.hp), 50, 32);
+      ctx.fillStyle = targeted ? "#d62828" : "#1d1d1f";
+      ctx.fillText(String(u.hp), 50, 32);
+    } else {
+      c.width = 164; c.height = 200;
+      const cx = 82, cy = 82, r = 66;
+      // ป้ายตั้งบนฐาน: วงกลมรูปตัวละคร + กรอบสีทีม
+      ctx.fillStyle = "rgba(0,0,0,.25)";
+      ctx.fillRect(cx - 5, cy + r, 10, 30);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 9, 0, Math.PI * 2);
+      ctx.fillStyle = selected ? "#ffd60a" : targeted ? "#ff3b30" : TEAM_COLOR[u.team];
+      ctx.fill();
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.clip();
+      const img = this.images.get(def.id);
+      if (img?.complete && img.naturalWidth > 0) ctx.drawImage(img, cx - r, cy - r, r * 2, r * 2);
+      else {
+        ctx.fillStyle = def.color;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 44px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(def.name.slice(0, 2), cx, cy);
+      }
+      ctx.restore();
+      // แถบเลือด
+      const bw = 130, bx = cx - bw / 2, by = 172;
+      ctx.fillStyle = "#1d1d1f";
+      ctx.fillRect(bx - 3, by - 3, bw + 6, 20);
+      ctx.fillStyle = "#555";
+      ctx.fillRect(bx, by, bw, 14);
+      ctx.fillStyle = u.hp / u.maxHp > 0.3 ? "#2ecc71" : "#ff9f1c";
+      ctx.fillRect(bx, by, bw * Math.max(0, u.hp / u.maxHp), 14);
+      if (icons) {
+        ctx.font = "30px sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillText(icons, 0, 0);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  private textTex(text: string, color: string, size: number, stroke = true): THREE.CanvasTexture {
+    const key = `${text}|${color}|${size}|${stroke}`;
+    const hit = this.texCache.get(key);
+    if (hit) return hit;
+    const c = document.createElement("canvas");
+    c.width = size * 2;
+    c.height = size * 1.3;
+    const ctx = c.getContext("2d")!;
+    ctx.font = `bold ${size}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    if (stroke) {
+      ctx.lineWidth = size / 6;
+      ctx.strokeStyle = "#fff";
+      ctx.strokeText(text, c.width / 2, c.height / 2);
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(text, c.width / 2, c.height / 2);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    if (this.texCache.size > 200) this.texCache.clear();
+    this.texCache.set(key, tex);
+    return tex;
+  }
+
+  private barTex(text: string, frac: number, danger: boolean): THREE.CanvasTexture {
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 80;
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = danger ? "rgba(214,40,40,.9)" : "rgba(29,29,31,.8)";
+    ctx.beginPath();
+    ctx.roundRect(8, 4, 240, 72, 16);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 30px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 128, 30);
+    ctx.fillStyle = "#555";
+    ctx.fillRect(28, 54, 200, 10);
+    ctx.fillStyle = "#2ecc71";
+    ctx.fillRect(28, 54, 200 * Math.max(0, frac), 10);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // ---------- วาด / แอนิเมชัน ----------
+
+  private loop(): void {
+    if (this.raf) return;
+    let last = performance.now();
+    const tick = () => {
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const moving = this.step(dt);
+      this.drawFx(now);
+      this.draw();
+      this.raf = moving || this.fx.length ? requestAnimationFrame(tick) : 0;
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+
+  /** เลื่อนกล้อง/ตัวละครเข้าหาเป้าแบบนุ่ม ๆ · คืน true ถ้ายังขยับอยู่ */
+  private step(dt: number): boolean {
+    const k = 1 - Math.exp(-dt * 10);
+    let moving = false;
+    if (this.camShown.distanceToSquared(this.camTarget) > 1e-4) { this.camShown.lerp(this.camTarget, k); moving = true; }
+    else this.camShown.copy(this.camTarget);
+    const dy = this.yaw - this.yawShown;
+    if (Math.abs(dy) > 1e-3) { this.yawShown += dy * k; moving = true; } else this.yawShown = this.yaw;
+    for (const u of this.units.values()) {
+      if (u.shown.distanceToSquared(u.target) > 1e-4) {
+        u.shown.lerp(u.target, 1 - Math.exp(-dt * 12));
+        moving = true;
+      } else u.shown.copy(u.target);
+      const hop = Math.min(0.15, u.shown.distanceTo(u.target) * 0.3); // กระโดดนิดนึงตอนเดิน
+      u.group.position.set(u.shown.x, u.shown.y + hop, u.shown.z);
+    }
+    return moving;
+  }
+
+  private drawFx(now: number): void {
+    this.fx = this.fx.filter((f) => {
+      const t = (now - f.t0) / f.dur;
+      if (t >= 1) {
+        if (f.obj) this.scene.remove(f.obj);
+        if (f.kind === "text") f.obj?.material.dispose();
+        return false;
+      }
+      if (t < 0) return true;
+      if (f.kind === "flash") {
+        if (!f.obj) {
+          f.obj = new THREE.Group();
+          for (const p of f.tiles) {
+            const m = new THREE.Mesh(this.quad, new THREE.MeshBasicMaterial({ color: f.color, transparent: true, depthWrite: false }));
+            m.position.copy(this.world(p, TOP + 0.05));
+            f.obj.add(m);
+          }
+          this.scene.add(f.obj);
+        }
+        const a = Math.max(0, 0.8 * (1 - t)) * (0.6 + 0.4 * Math.sin(t * Math.PI * 4));
+        f.obj.position.y = t * 0.3;
+        f.obj.children.forEach((m) => ((m as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = a);
+        if (t > 0.97) f.obj.children.forEach((m) => ((m as THREE.Mesh).material as THREE.Material).dispose());
+      } else {
+        if (!f.obj) {
+          f.obj = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.textTex(f.text, f.color, 64), depthTest: false, transparent: true }));
+          const s = f.size / 40;
+          f.obj.scale.set(s * 2, s * 1.3, 1);
+          f.obj.renderOrder = 10;
+          this.scene.add(f.obj);
+        }
+        f.obj.position.copy(this.world(f.at, TOP + 1.2 + t * 0.7));
+        f.obj.material.opacity = 1 - t;
+      }
+      return true;
+    });
+  }
+
+  private draw(): void {
+    this.resize();
+    this.updateCamera();
+    this.renderer.render(this.scene, this.cam);
+  }
+}

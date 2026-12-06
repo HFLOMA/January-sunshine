@@ -122,3 +122,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 #turn .warn { color: #d62828; font-weight: 600; }
 #turn button { padding: 2px 10px; margin-left: 4px; }
 .pick-actions.center { justify-content: center; }
+
+/* ---------- กระดาน 3D ---------- */
+#board-wrap { position: relative; }
+#board3d { width: min(520px, 44vw); height: 600px; display: block; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.15); cursor: pointer; touch-action: none; }
+#view-toggle { position: absolute; top: 8px; right: 8px; padding: 2px 8px; font-size: 12px; opacity: .85; }
+#board-wrap canvas[hidden] { display: none; }
