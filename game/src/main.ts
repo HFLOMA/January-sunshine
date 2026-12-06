@@ -1,16 +1,149 @@
 import "./style.css";
-import { LocalTransport } from "./transport/Transport";
+import { LocalTransport, NetworkTransport } from "./transport/Transport";
 import { App } from "./ui/App";
 import { PickScreen } from "./ui/PickScreen";
+import { renderFatal, renderHome, renderWaiting } from "./ui/Lobby";
+import { OnlineClient, clearSession, savedSession } from "./net/OnlineClient";
+import type { ClientMsg, RoomInfo } from "./net/protocol";
+import type { TeamId } from "./core/types";
 
 const pickRoot = document.getElementById("pick")!;
 const gameRoot = document.getElementById("game")!;
 
-let started = false;
-new PickScreen(pickRoot, (teams) => {
-  if (started) return; // กันกดเริ่มเกมซ้ำแล้วได้ 2 เกมซ้อน
-  started = true;
-  pickRoot.hidden = true;
-  gameRoot.hidden = false;
-  new App(new LocalTransport(teams));
-});
+function showGame(show: boolean): void {
+  pickRoot.hidden = show;
+  gameRoot.hidden = !show;
+}
+
+// ---------- เล่นจอเดียว ----------
+
+function playLocal(): void {
+  let started = false;
+  new PickScreen(pickRoot, (teams) => {
+    if (started) return; // กันกดเริ่มเกมซ้ำแล้วได้ 2 เกมซ้อน
+    started = true;
+    showGame(true);
+    new App(new LocalTransport(teams));
+  });
+}
+
+// ---------- เล่นออนไลน์ ----------
+
+function playOnline(first: ClientMsg | null): void {
+  const client = new OnlineClient();
+  if (first) client.send(first);
+
+  let team: TeamId | null = null;
+  let room: RoomInfo | null = null;
+  let app: App | null = null;
+  /** หน้าเลือกตัวที่เปิดอยู่ (กันสร้างซ้ำตอนได้ข้อมูลห้องใหม่ระหว่างเลือก) */
+  let picking = false;
+  let fatal = false;
+  /** เริ่มเกมใหม่หลังกดเล่นอีกตา → ล้างการเลือก/กล้องของเกมก่อน */
+  let newGame = false;
+
+  const leave = () => {
+    client.leave();
+    client.close();
+    location.href = location.pathname;
+  };
+
+  const notice = (): string => {
+    if (!room || !team) return "";
+    const other: TeamId = team === "A" ? "B" : "A";
+    const parts = [`<small class="muted">ห้อง ${room.code} · คุณคือฝั่ง ${team}</small>`];
+    if (client.status !== "online") parts.push(`<span class="warn">⚠️ เน็ตหลุด กำลังต่อใหม่...</span>`);
+    else if (!room.players[other].connected) parts.push(`<span class="warn">⚠️ ฝั่ง ${other} หลุด รอกลับเข้ามา</span>`);
+    const s = app && client.status === "online" ? (app as App).currentWinner() : null;
+    if (s) {
+      parts.push(room.players[team].rematch
+        ? `<small>รอฝั่ง ${other} กดเล่นอีกตา...</small>`
+        : `<button data-rematch class="primary">เล่นอีกตา</button>`);
+      parts.push(`<button data-leave>ออก</button>`);
+    }
+    return " " + parts.join(" ");
+  };
+
+  const update = () => {
+    if (fatal) return;
+    if (!room || !team) {
+      showGame(false);
+      return renderWaiting(pickRoot, null, null, client.status === "offline" ? "ต่อเซิร์ฟเวอร์ไม่ได้ กำลังลองใหม่..." : "กำลังเข้าห้อง...", leave);
+    }
+    const me = room.players[team];
+    if (room.phase === "play" && app) {
+      picking = false;
+      showGame(true);
+      return app.setNotice(notice());
+    }
+    showGame(false);
+    if (room.phase === "waiting") return renderWaiting(pickRoot, room, team, "รอเพื่อนเข้าห้อง · ส่งรหัสหรือลิงก์ให้เพื่อน", leave);
+    if (room.phase === "pick" && !me.picked) {
+      if (picking) return;
+      picking = true;
+      const myTeam = team;
+      new PickScreen(pickRoot, (teams) => client.send({ t: "pick", defIds: teams[myTeam] }), { team: myTeam, size: room.size, onBack: leave });
+      return;
+    }
+    picking = false;
+    renderWaiting(pickRoot, room, team, room.phase === "pick" ? "รอเพื่อนเลือกตัว..." : "กำลังเริ่มเกม...", leave);
+  };
+
+  client.on((msg) => {
+    switch (msg.t) {
+      case "session":
+        team = msg.team;
+        history.replaceState(null, "", `${location.pathname}?room=${msg.code}`);
+        break;
+      case "room":
+        if (room?.phase === "play" && msg.room.phase === "pick") newGame = true;
+        room = msg.room;
+        break;
+      case "state":
+        if (!app) app = new App(new NetworkTransport(client, team!, msg.state));
+        else if (newGame) { newGame = false; queueMicrotask(() => app!.resetView()); }
+        break;
+      case "error":
+        if (msg.fatal) {
+          fatal = true;
+          client.close();
+          showGame(false);
+          history.replaceState(null, "", location.pathname);
+          return renderFatal(pickRoot, msg.reason);
+        }
+        if (!app || room?.phase !== "play") {
+          // error ก่อนเข้าห้อง (เช่น รหัสผิด) → กลับหน้าแรกพร้อมข้อความ
+          if (!room) { client.close(); clearSession(); return home(msg.reason); }
+          picking = false;
+        }
+        break;
+    }
+    // รอให้ NetworkTransport รับ state ใหม่ก่อน (listener ของมันทำงานต่อจากอันนี้) แล้วค่อยวาดหัวจอ
+    queueMicrotask(update);
+  });
+  client.onStatus(() => update());
+
+  // ปุ่มบนหัวจอเกม (เล่นอีกตา / ออก)
+  document.addEventListener("click", (e) => {
+    const el = e.target as HTMLElement;
+    if (el.closest("[data-rematch]")) client.send({ t: "rematch" });
+    if (el.closest("[data-leave]")) leave();
+  });
+
+  update();
+}
+
+// ---------- หน้าแรก ----------
+
+function home(error = ""): void {
+  showGame(false);
+  renderHome(pickRoot, {
+    onLocal: playLocal,
+    onCreate: (size) => playOnline({ t: "create", size }),
+    onJoin: (code) => playOnline({ t: "join", code }),
+  }, error);
+}
+
+// รีเฟรชหน้าระหว่างเล่นออนไลน์ → กลับเข้าห้องเดิม
+if (savedSession()) playOnline(null);
+else home();

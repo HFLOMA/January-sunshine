@@ -24,3 +24,22 @@ cd game
 npm install      # ครั้งแรกครั้งเดียว
 npm run dev      # แล้วเปิดลิงก์ที่ขึ้นใน terminal (ปกติ http://localhost:5173)
 ```
+
+### เล่นออนไลน์ (ตอนพัฒนา)
+เปิด terminal 2 อัน ใน `game/`
+```bash
+npm run server   # เซิร์ฟเวอร์ห้องเกม (พอร์ต 8787)
+npm run dev      # หน้าเว็บ (5173) ต่อ /ws ไปที่เซิร์ฟเวอร์ให้เอง
+```
+ทดลองเล่นคนเดียว: เปิด 2 แท็บ แท็บแรกสร้างห้อง แท็บสองใส่รหัส
+
+### ตัวจริง (พอร์ตเดียว)
+```bash
+npm run build && npm start   # เปิด http://localhost:8787 (ตั้งพอร์ตด้วย PORT)
+```
+
+### เทสต์
+```bash
+npm run typecheck
+npm run test:online
+```

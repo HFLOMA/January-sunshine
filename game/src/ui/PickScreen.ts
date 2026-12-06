@@ -1,17 +1,26 @@
 // หน้าเลือกตัวละครก่อนเริ่มเกม (1v1)
 // 1) เลือกจำนวนตัวต่อฝั่ง 1–4  2) ฝั่ง A เลือก  3) ฝั่ง B เลือก  4) เริ่มเกม
 // เลือกตัวซ้ำได้ (เพื่อนยืนยัน 2569-11-28)
+// ออนไลน์: แต่ละคนเลือกเฉพาะฝั่งตัวเอง พร้อมกัน ไม่เห็นของอีกฝั่งจนเริ่มเกม
 import { CHARACTERS, PLAYABLE } from "../data/characters";
 import { KITS } from "../data/skills";
 import type { Teams } from "../core/game";
 import type { TeamId } from "../core/types";
+
+export interface OnlinePick {
+  team: TeamId;
+  size: number;
+  /** ปุ่มย้อนกลับ = ออกจากห้อง */
+  onBack: () => void;
+}
 
 export class PickScreen {
   private size = 3;
   private step: "size" | TeamId = "size";
   private picks: Teams = { A: [], B: [] };
 
-  constructor(private root: HTMLElement, private onDone: (teams: Teams) => void) {
+  constructor(private root: HTMLElement, private onDone: (teams: Teams) => void, private online?: OnlinePick) {
+    if (online) { this.size = online.size; this.step = online.team; }
     this.render();
   }
 
@@ -36,7 +45,7 @@ export class PickScreen {
             ? `<button class="slot filled" data-remove="${i}" title="เอาออก">${this.portrait(mine[i], "portrait sm")}<small>${CHARACTERS[mine[i]].name} ✕</small></button>`
             : `<div class="slot empty">ว่าง</div>`).join("")}
         </div>
-        ${team === "B" ? `<p class="mini">ฝั่ง A เลือก: ${this.picks.A.map((id) => CHARACTERS[id].name).join(", ")}</p>` : ""}
+        ${team === "B" && !this.online ? `<p class="mini">ฝั่ง A เลือก: ${this.picks.A.map((id) => CHARACTERS[id].name).join(", ")}</p>` : ""}
         <div class="cards">
           ${PLAYABLE.map((c) => {
             const kit = KITS[c.id];
@@ -53,9 +62,9 @@ export class PickScreen {
           }).join("")}
         </div>
         <div class="pick-actions">
-          <button id="back">ย้อนกลับ</button>
+          <button id="back">${this.online ? "ออกจากห้อง" : "ย้อนกลับ"}</button>
           <button id="next" class="primary" ${mine.length === this.size ? "" : "disabled"}>
-            ${team === "A" ? "ยืนยัน → ให้ฝั่ง B เลือก" : "เริ่มเกม"}
+            ${this.online ? "ยืนยันทีม" : team === "A" ? "ยืนยัน → ให้ฝั่ง B เลือก" : "เริ่มเกม"}
           </button>
         </div>
       </div>`;
@@ -73,12 +82,14 @@ export class PickScreen {
       };
     });
     this.root.querySelector<HTMLButtonElement>("#back")!.onclick = () => {
+      if (this.online) return this.online.onBack();
       if (team === "B") { this.picks.B = []; this.step = "A"; }
       else { this.picks.A = []; this.step = "size"; }
       this.render();
     };
     this.root.querySelector<HTMLButtonElement>("#next")!.onclick = () => {
-      if (team === "A") { this.step = "B"; this.render(); }
+      if (this.online) this.onDone(this.picks);
+      else if (team === "A") { this.step = "B"; this.render(); }
       else this.onDone(this.picks);
     };
   }

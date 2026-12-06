@@ -105,3 +105,20 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .status.deploy { background: #d8f3dc; font-size: 13px; }
 
 .hp-row.done { opacity: .6; }
+
+/* ---------- หน้าแรก / ออนไลน์ ---------- */
+.lobby { text-align: center; }
+.lobby-grid { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+.lobby-card { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 16px 20px; min-width: 260px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.lobby-card hr { width: 100%; border: none; border-top: 1px solid #eee; }
+.join-row { display: flex; gap: 8px; justify-content: center; }
+.join-row input { font-size: 18px; padding: 6px 10px; border: 1px solid #ccc; border-radius: 8px; width: 9em; text-transform: uppercase; letter-spacing: 3px; text-align: center; }
+.join-row input#link { font-size: 13px; letter-spacing: 0; text-transform: none; width: 22em; }
+.room-code { font-size: 48px; font-weight: 700; letter-spacing: 10px; margin: 4px 0 10px; }
+.lobby-error { color: #d62828; min-height: 1.2em; }
+.waiting { margin-top: 18px; }
+.spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid #ccc; border-top-color: #1d1d1f; border-radius: 50%; animation: spin 1s linear infinite; vertical-align: middle; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#turn .warn { color: #d62828; font-weight: 600; }
+#turn button { padding: 2px 10px; margin-left: 4px; }
+.pick-actions.center { justify-content: center; }

@@ -49,6 +49,10 @@ export class App {
   private hoverTile: Pos | null = null;
   private hoverSkill: string | null = null;
   private shopOpen = false;
+  /** ทำหลังได้ผลคำสั่งที่ส่งไป (ออนไลน์ผลมาทีหลัง จอเดียวมาทันที) */
+  private afterResult: (() => void) | null = null;
+  /** ข้อความเพิ่มบนหัวจอ เช่น อีกฝั่งหลุด (ออนไลน์) */
+  private notice = "";
 
   constructor(private transport: Transport) {
     const canvas = $<HTMLCanvasElement>("board");
@@ -89,7 +93,14 @@ export class App {
       if ((e.target as HTMLElement).closest("#game button")) (document.activeElement as HTMLElement | null)?.blur();
     });
 
-    transport.subscribe((_, events) => { this.playFx(events); this.render(); });
+    transport.subscribe((_, events) => {
+      this.playFx(events);
+      const after = this.afterResult;
+      this.afterResult = null;
+      after?.();
+      this.render();
+    });
+    transport.onError((reason) => { this.afterResult = null; this.message = reason; this.render(); });
     this.render();
   }
 
@@ -113,8 +124,43 @@ export class App {
   private selected() { return this.unit(this.selectedUid); }
   private nameOf(u: Unit) { return CHARACTERS[u.defId].name; }
 
-  private send(cmd: Parameters<Transport["send"]>[0]): void {
-    this.message = this.transport.send(cmd) ?? "";
+  /** ส่งคำสั่ง · after = ทำต่อเมื่อคำสั่งสำเร็จ (ตอนได้ state ใหม่) */
+  private send(cmd: Parameters<Transport["send"]>[0], after?: () => void): void {
+    this.message = "";
+    this.afterResult = after ?? null;
+    const err = this.transport.send(cmd);
+    if (err) { this.afterResult = null; this.message = err; }
+  }
+
+  /** ส่งคำสั่งที่เป็น action แล้วปรับโหมดเมื่อได้ผล */
+  private sendAction(cmd: Parameters<Transport["send"]>[0]): void {
+    this.send(cmd, () => this.adjustMode());
+    this.render();
+  }
+
+  /** หน้าจอนี้สั่งได้ไหม (จอเดียว = ได้เสมอ · ออนไลน์ = เฉพาะตาของเรา) */
+  private myTurn(): boolean {
+    const s = this.state();
+    return !s.winner && s.activeTeam === this.viewer();
+  }
+
+  currentWinner(): TeamId | null {
+    return this.state().winner;
+  }
+
+  /** เกมใหม่ในห้องเดิม: ล้างสิ่งที่ค้างจากเกมก่อน */
+  resetView(): void {
+    this.lastTurnKey = "";
+    this.selectedUid = this.inspectUid = this.aimingSkill = null;
+    this.aimTarget = this.camera = null;
+    this.shopOpen = false;
+    this.message = "";
+    this.render();
+  }
+
+  setNotice(html: string): void {
+    this.notice = html;
+    this.render();
   }
 
   private select(u: Unit): void {
@@ -144,6 +190,7 @@ export class App {
     const s = this.state();
     this.lastTurnKey = this.turnKey();
     this.inspectUid = null;
+    if (!this.myTurn()) { this.selectedUid = null; this.camera = null; this.aimingSkill = null; this.shopOpen = false; return; }
     const first = this.nextToDeploy() ?? s.units.find((u) => isPending(s, u) && u.pos) ?? s.units.find((u) => isPending(s, u));
     if (first) this.select(first);
     else { this.selectedUid = null; this.camera = null; }
@@ -200,7 +247,9 @@ export class App {
       preview,
       previewColor: sel ? CHARACTERS[sel.defId].color : undefined,
     };
-    this.board.render(s, this.viewer(), hl, this.camera ?? sel?.pos ?? s.towers[this.viewer()].pos);
+    // ตาอีกฝั่ง: กล้องตามตัวที่อีกฝั่งกำลังเล่น
+    const watch = this.myTurn() ? undefined : this.unit(s.activeUid)?.pos ?? undefined;
+    this.board.render(s, this.viewer(), hl, this.camera ?? sel?.pos ?? watch ?? s.towers[this.viewer()].pos);
   }
 
   // ---------- อินพุต ----------
@@ -212,6 +261,13 @@ export class App {
     const clicked = unitAt(s, tile);
     const sel = this.selected();
     this.message = "";
+
+    if (!this.myTurn()) {
+      // ไม่ใช่ตาเรา (ออนไลน์): คลิกได้แค่ดูข้อมูล
+      if (clicked) this.inspectUid = clicked.uid;
+      else if (!s.winner) this.message = `รอฝั่ง ${s.activeTeam} เล่น`;
+      return this.render();
+    }
 
     if (sel && this.aimingSkill) {
       // ยังไม่ใช้สกิล: แค่เลือกเป้า แล้วรอกดยืนยัน
@@ -226,34 +282,31 @@ export class App {
     }
     if (sel?.awaitingDeploy && isPending(s, sel)) {
       if (freeSpawnTiles(s, s.activeTeam).some((p) => samePos(p, tile))) {
-        this.send({ type: "deploy", uid: sel.uid, at: tile });
-        this.select(this.unit(sel.uid)!);
+        this.send({ type: "deploy", uid: sel.uid, at: tile }, () => this.select(this.unit(sel.uid)!));
       } else this.message = "เลือกช่องสีเขียวหน้าป้อม";
       return this.render();
     }
     if (sel && this.mode === "plant") {
       if (plantTiles(s, sel).some((p) => samePos(p, tile))) {
-        this.send({ type: "plantSeed", uid: sel.uid, at: tile });
-        return this.afterAction();
+        return this.sendAction({ type: "plantSeed", uid: sel.uid, at: tile });
       }
     }
-    if (clicked && clicked.team === s.activeTeam) { this.select(clicked); return this.render(); }
+    if (clicked && clicked.team === s.activeTeam && this.myTurn()) { this.select(clicked); return this.render(); }
 
     if (sel && this.mode === "walk" && !clicked && reachableTiles(s, sel).some((p) => samePos(p, tile))) {
-      this.send({ type: "move", uid: sel.uid, to: tile });
-      return this.afterAction();
+      return this.sendAction({ type: "move", uid: sel.uid, to: tile });
     }
     if (sel && this.mode === "attack") {
       const tower = towerAt(s, tile);
-      if (tower && tower.team !== sel.team) { this.send({ type: "attackTower", uid: sel.uid, tower: tower.team }); return this.afterAction(); }
-      if (clicked && attackableTargets(s, sel).includes(clicked)) { this.send({ type: "attack", uid: sel.uid, targetUid: clicked.uid }); return this.afterAction(); }
+      if (tower && tower.team !== sel.team) return this.sendAction({ type: "attackTower", uid: sel.uid, tower: tower.team });
+      if (clicked && attackableTargets(s, sel).includes(clicked)) return this.sendAction({ type: "attack", uid: sel.uid, targetUid: clicked.uid });
     }
     if (clicked) this.inspectUid = clicked.uid; // คลิกตัวอื่น = ดูข้อมูล
     this.render();
   }
 
   /** หลังทำ action: ถ้าโหมดเดิมทำต่อไม่ได้แล้ว เปลี่ยนไปโหมดที่ยังทำได้ */
-  private afterAction(): void {
+  private adjustMode(): void {
     const s = this.state();
     const sel = this.selected();
     if (sel && sel.pos && !this.message) {
@@ -262,7 +315,6 @@ export class App {
       // God:Generator เดินเสร็จ → เปิดโหมดวางเมล็ดให้เลย
       if (sel.defId === "godGenerator" && plantTiles(s, sel).length) this.mode = "plant";
     }
-    this.render();
   }
 
   private setMode(m: Mode): void {
@@ -290,10 +342,10 @@ export class App {
     const skill = sel && this.aimingSkill ? findSkill(sel.defId, this.aimingSkill) : undefined;
     if (!sel || !skill) return;
     if (skill.targets && !this.aimTarget) { this.message = "ยังไม่ได้เลือกเป้า"; return this.render(); }
-    this.send({ type: "skill", uid: sel.uid, skillId: skill.id, target: this.aimTarget ?? undefined });
+    const cmd = { type: "skill" as const, uid: sel.uid, skillId: skill.id, target: this.aimTarget ?? undefined };
     this.aimingSkill = null;
     this.aimTarget = null;
-    this.afterAction();
+    this.sendAction(cmd);
   }
 
   private cancelSkill(): void {
@@ -305,6 +357,7 @@ export class App {
   }
 
   private endTurn(): void {
+    if (!this.myTurn()) return;
     this.aimingSkill = null;
     this.aimTarget = null;
     this.send({ type: "endTurn", uid: this.actingUnit()?.uid });
@@ -344,6 +397,7 @@ export class App {
       : `<b>รอบที่ ${s.turn}</b> · <span class="team-tag team-${s.activeTeam}">ตาฝั่ง ${s.activeTeam}</span>
          ${this.actingUnit() ? `<small>▶ ${this.nameOf(this.actingUnit()!)}</small>` : ""}
          <small>ฆ่า ${s.kills[viewer]}/${RULES.killsToWin} · 💰${s.gold[viewer]}</small>`;
+    $("turn").innerHTML += this.notice;
 
     $("team").innerHTML = `<h4>ทีมเรา (ฝั่ง ${viewer}) · ป้อม ${s.towers[viewer].hp}</h4>` +
       s.units.filter((u) => u.team === viewer).map((u) => this.hpRow(u, u.uid === this.selectedUid)).join("");
@@ -351,7 +405,7 @@ export class App {
       s.units.filter((u) => u.team === enemy).map((u) => this.hpRow(u, u.uid === this.inspectUid)).join("") +
       this.inspectCard();
     $("team").querySelectorAll<HTMLElement>("[data-uid]").forEach((el) => {
-      el.onclick = () => { const u = this.unit(el.dataset.uid!); if (u && (u.pos || u.awaitingDeploy) && u.team === s.activeTeam) { this.select(u); this.render(); } };
+      el.onclick = () => { const u = this.unit(el.dataset.uid!); if (u && (u.pos || u.awaitingDeploy) && u.team === s.activeTeam && this.myTurn()) { this.select(u); this.render(); } };
     });
     $("enemy").querySelectorAll<HTMLElement>("[data-uid]").forEach((el) => {
       el.onclick = () => { this.inspectUid = el.dataset.uid!; const u = this.unit(this.inspectUid); if (u?.pos) this.camera = u.pos; this.render(); };
@@ -407,7 +461,8 @@ export class App {
       b.onclick = () => { this.send({ type: "sell", uid: sel!.uid, index: Number(b.dataset.sell) }); this.render(); };
     });
     $("msg").textContent = this.message;
-    $<HTMLButtonElement>("end-turn").disabled = !!s.winner;
+    $<HTMLButtonElement>("end-turn").disabled = !this.myTurn();
+    if (!this.myTurn() && !s.winner) $("end-turn").textContent = `ตาฝั่ง ${s.activeTeam}...`;
 
     $("log").innerHTML = s.log.slice(-8).map((l) => `<div>${l}</div>`).join("");
   }

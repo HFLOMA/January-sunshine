@@ -1,0 +1,147 @@
+// ทดสอบเซิร์ฟเวอร์ออนไลน์แบบเล่นจริง: เปิดเซิร์ฟเวอร์ แล้วให้ผู้เล่นปลอม 2-3 คนต่อเข้ามา
+// รัน: npm run test:online
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import WebSocket from "ws";
+import { freeSpawnTiles } from "../src/core/game";
+import type { ClientMsg, ServerMsg } from "../src/net/protocol";
+
+const PORT = 8799;
+const URL_WS = `ws://localhost:${PORT}/ws`;
+let failed = 0;
+
+function check(ok: unknown, label: string): void {
+  console.log(`${ok ? "✅" : "❌"} ${label}`);
+  if (!ok) failed++;
+}
+
+class Bot {
+  ws!: WebSocket;
+  inbox: ServerMsg[] = [];
+  private waiters: { pred: (m: ServerMsg) => boolean; res: (m: ServerMsg) => void }[] = [];
+
+  async open(): Promise<this> {
+    this.ws = new WebSocket(URL_WS);
+    this.ws.on("message", (d) => {
+      const m = JSON.parse(String(d)) as ServerMsg;
+      const w = this.waiters.findIndex((x) => x.pred(m));
+      if (w >= 0) this.waiters.splice(w, 1)[0].res(m);
+      else this.inbox.push(m);
+    });
+    await new Promise((r) => this.ws.once("open", r));
+    return this;
+  }
+
+  send(m: ClientMsg): void {
+    this.ws.send(JSON.stringify(m));
+  }
+
+  /** รอข้อความที่ตรงเงื่อนไข (ดูในกล่องที่ค้างก่อน) */
+  wait<T extends ServerMsg["t"]>(t: T, pred: (m: Extract<ServerMsg, { t: T }>) => boolean = () => true, ms = 3000): Promise<Extract<ServerMsg, { t: T }>> {
+    const match = (m: ServerMsg) => m.t === t && pred(m as Extract<ServerMsg, { t: T }>);
+    const i = this.inbox.findIndex(match);
+    if (i >= 0) return Promise.resolve(this.inbox.splice(i, 1)[0] as Extract<ServerMsg, { t: T }>);
+    return new Promise((res, rej) => {
+      const timer = setTimeout(() => rej(new Error(`รอ ${t} ไม่มา`)), ms);
+      this.waiters.push({ pred: match, res: (m) => { clearTimeout(timer); res(m as Extract<ServerMsg, { t: T }>); } });
+    });
+  }
+
+  clear(): void {
+    this.inbox = [];
+  }
+}
+
+async function main(): Promise<void> {
+  const server = spawn(process.execPath, ["--import", "tsx", fileURLToPath(new URL("./index.ts", import.meta.url))], {
+    env: { ...process.env, PORT: String(PORT) },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  await new Promise<void>((res) => server.stdout!.on("data", (d) => { if (String(d).includes("server")) res(); }));
+
+  try {
+    const a = await new Bot().open();
+    a.send({ t: "create", size: 2 });
+    const sa = await a.wait("session");
+    check(sa.team === "A" && /^[A-Z2-9]{4}$/.test(sa.code), `สร้างห้องได้รหัส ${sa.code} เป็นฝั่ง A`);
+
+    const lost = await new Bot().open();
+    lost.send({ t: "join", code: "ZZZZ" });
+    check((await lost.wait("error")).reason === "ไม่พบห้องนี้", "รหัสห้องผิด → ไม่พบห้อง");
+
+    const b = await new Bot().open();
+    b.send({ t: "join", code: sa.code.toLowerCase() });
+    const sb = await b.wait("session");
+    check(sb.team === "B", "เพื่อนเข้าห้องได้ (พิมพ์ตัวเล็กก็ได้) เป็นฝั่ง B");
+    check((await a.wait("room", (m) => m.room.phase === "pick")).room.players.B.joined, "ฝั่ง A เห็นว่าเพื่อนเข้าแล้ว → เข้าหน้าเลือกตัว");
+
+    lost.send({ t: "join", code: sa.code });
+    check((await lost.wait("error")).reason === "ห้องเต็มแล้ว", "คนที่ 3 เข้าไม่ได้ (ห้องเต็ม)");
+
+    b.send({ t: "pick", defIds: ["hiiro"] });
+    check((await b.wait("error")).reason.includes("2 ตัว"), "เลือกไม่ครบ → ไม่รับ");
+    b.send({ t: "pick", defIds: ["hiiro", "monsterMid"] });
+    check(!!(await b.wait("error")), "เลือกมอนสเตอร์ป่ามาเล่น → ไม่รับ");
+
+    a.send({ t: "pick", defIds: ["hiiro", "pangko"] });
+    const afterA = await b.wait("room", (m) => m.room.players.A.picked);
+    check(afterA.room.phase === "pick", "A เลือกแล้ว B ยังเห็นแค่ว่าเลือกเสร็จ (ไม่เห็นว่าตัวไหน)");
+    b.send({ t: "pick", defIds: ["mesu", "mesu"] });
+
+    const stA = await a.wait("state");
+    const stB = await b.wait("state");
+    check(stA.state.units.filter((u) => u.team !== "N").length === 4, "เริ่มเกม: มีตัวละคร 4 ตัว");
+    check(stB.state.units.filter((u) => u.team === "A").every((u) => u.mana === -1), "B มองไม่เห็นมานาของ A");
+    check(stB.state.units.filter((u) => u.team === "B").every((u) => u.mana >= 0), "B เห็นมานาของตัวเอง");
+    check(stA.state.rng === 0 && stB.state.rng === 0, "ไม่ส่งค่าสุ่มให้เครื่องผู้เล่น");
+
+    b.send({ t: "cmd", cmd: { type: "endTurn" } });
+    check((await b.wait("error")).reason === "ยังไม่ถึงตาของคุณ", "B กดจบตาตอนตา A → ไม่รับ");
+
+    const bUnit = stA.state.units.find((u) => u.team === "B")!;
+    a.send({ t: "cmd", cmd: { type: "deploy", uid: bUnit.uid, at: { x: 0, y: 0 } } });
+    check((await a.wait("error")).reason === "สั่งได้เฉพาะตัวละครของตัวเอง", "A สั่งตัวของ B → ไม่รับ");
+
+    const aUnit = stA.state.units.find((u) => u.team === "A")!;
+    const tile = freeSpawnTiles(stA.state, "A")[0];
+    a.send({ t: "cmd", cmd: { type: "deploy", uid: aUnit.uid, at: tile } });
+    const dA = await a.wait("state");
+    const dB = await b.wait("state");
+    check(dA.state.units.find((u) => u.uid === aUnit.uid)?.pos && dB.state.units.find((u) => u.uid === aUnit.uid)?.pos,
+      "A ลงกระดาน → ทั้งสองฝั่งเห็นตรงกัน");
+
+    // เน็ตหลุดแล้วกลับเข้าห้องเดิม
+    a.ws.close();
+    check((await b.wait("room", (m) => !m.room.players.A.connected)).room.players.A.joined, "A หลุด → B เห็นว่าอีกฝั่งหลุด");
+    const a2 = await new Bot().open();
+    a2.send({ t: "rejoin", code: sa.code, token: sa.token });
+    check((await a2.wait("session")).team === "A", "A กลับเข้าห้องเดิมด้วย token");
+    const back = await a2.wait("state");
+    check(back.state.units.find((u) => u.uid === aUnit.uid)?.pos, "กลับมาแล้วเกมยังอยู่ที่เดิม");
+
+    const thief = await new Bot().open();
+    thief.send({ t: "rejoin", code: sa.code, token: "nope" });
+    check((await thief.wait("error")).fatal, "token ปลอม → เข้าไม่ได้");
+
+    a2.send({ t: "cmd", cmd: { type: "endTurn", uid: aUnit.uid } });
+    const e1 = await b.wait("state");
+    check(e1.state.activeTeam === "B", "A จบตา → ถึงตา B");
+
+    // ส่งของแปลก ๆ เซิร์ฟเวอร์ต้องไม่ล่ม
+    b.ws.send("not json");
+    b.send({ t: "cmd", cmd: { type: "hack" } as never });
+    check((await b.wait("error")).reason === "คำสั่งไม่ถูกต้อง", "คำสั่งแปลก → ไม่รับ และเซิร์ฟเวอร์ไม่ล่ม");
+
+    b.send({ t: "leave" });
+    check((await a2.wait("error")).fatal, "B ออกกลางเกม → A ได้รับแจ้งว่าห้องปิด");
+
+    for (const bot of [a2, b, lost, thief]) bot.ws.close();
+  } finally {
+    server.kill();
+  }
+
+  console.log(failed ? `\n❌ ไม่ผ่าน ${failed} ข้อ` : "\n✅ ผ่านทุกข้อ");
+  process.exit(failed ? 1 : 0);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });
