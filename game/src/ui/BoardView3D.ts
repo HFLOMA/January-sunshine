@@ -452,7 +452,7 @@ export class BoardView3D {
       const h = alive ? 0.55 : 0.25;
       // กำแพง + ใบเสมา
       box(g, cx, TOP + h / 2, z, w - 0.1, h, 0.8, stone);
-      box(g, cx, TOP + h - 0.08, z, w - 0.05, 0.16, 0.86, shade(main, 0.1));
+      box(g, cx, TOP + h - 0.07, z, w - 0.05, 0.16, 0.86, shade(main, 0.1)); // สูงกว่ากำแพงนิด กันผิวซ้อนระดับเดียวกัน (กะพริบตอนเลื่อนกล้อง)
       if (alive) {
         for (let i = 0; i < w * 2; i++) {
           const x = cx - w / 2 + 0.25 + i * 0.5;

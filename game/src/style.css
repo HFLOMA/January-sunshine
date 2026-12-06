@@ -136,12 +136,12 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 #actions .tips { font-size: 13px; line-height: 1.7; padding: 8px 10px; background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
 .radial { position: fixed; z-index: 50; width: 0; height: 0; pointer-events: none; }
 /* ปุ่มเพชร: พื้นหลังหมุน 45° ด้วย ::before ตัวหนังสือตั้งตรง */
-.radial > button { --r: 60px; --bg: #888; isolation: isolate; pointer-events: auto; position: absolute; width: 66px; height: 66px; margin: -33px 0 0 -33px;
-  background: none; border: 0; padding: 0; color: #fff; font-weight: 700; font-size: 18px; line-height: 1.1;
+.radial > button { --r: 82px; --bg: #888; isolation: isolate; pointer-events: auto; position: absolute; width: 92px; height: 92px; margin: -46px 0 0 -46px;
+  background: none; border: 0; padding: 0; color: #fff; font-weight: 700; font-size: 26px; line-height: 1.1;
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
-.radial > button::before { content: ""; position: absolute; inset: 9px; z-index: -1; transform: rotate(45deg); border-radius: 10px;
+.radial > button::before { content: ""; position: absolute; inset: 13px; z-index: -1; transform: rotate(45deg); border-radius: 10px;
   background: var(--bg); border: 3px solid #fff3d6; box-shadow: 0 3px 10px rgba(0,0,0,.35); }
-.radial > button span { font-size: 12px; }
+.radial > button span { font-size: 15px; }
 .radial .r-top { left: 0; top: calc(-1 * var(--r)); --bg: #e0457b; }
 .radial .r-left { left: calc(-1 * var(--r)); top: 0; --bg: #2a9d8f; }
 .radial .r-right { left: var(--r); top: 0; --bg: #f4a259; }
@@ -231,7 +231,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   #game #actions .tips { display: none; }
   #game #minimap { bottom: 76px; right: 60px; width: 120px; }
   #game #log { bottom: 76px; }
-  .radial > button { --r: 64px; width: 72px; height: 72px; margin: -36px 0 0 -36px; }
+  .radial > button { --r: 74px; width: 84px; height: 84px; margin: -42px 0 0 -42px; }
   .radial.list { width: min(280px, 90vw); }
 }
 #game [hidden] { display: none !important; }
