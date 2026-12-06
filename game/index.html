@@ -2,42 +2,48 @@
 <html lang="th">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>January sunshine (beta)</title>
   </head>
   <body>
     <div id="app">
       <section id="pick"></section>
 
-      <!-- เลย์เอาต์ตาม "UI game" บน Miro -->
+      <!-- UI v2: แมพเต็มจอ ของอื่นลอยทับ (ใช้ได้ทั้งคอมและมือถือ) -->
       <section id="game" hidden>
-        <div class="hud">
-          <aside id="left">
-            <div id="team" class="box"></div>
-            <div id="unit" class="box"></div>
-            <canvas id="minimap" title="คลิกเพื่อเลื่อนกล้อง"></canvas>
-            <div id="actions"></div>
-          </aside>
-          <main id="center">
-            <div id="turn"></div>
-            <div id="board-wrap">
-              <canvas id="board"></canvas>
-              <canvas id="board3d" hidden></canvas>
-              <button id="view-toggle" title="สลับมุมมองกระดาน"></button>
-            </div>
-            <div id="confirm" hidden></div>
-            <div id="buffs"></div>
-            <div id="acts"></div>
-          </main>
-          <aside id="right">
-            <div id="enemy" class="box"></div>
-            <button id="shop" title="ซื้อ/ขายไอเทมได้ทุกที่ในเทิร์นของตัวเอง">Shop</button>
-            <div id="skills"></div>
-            <p id="msg"></p>
-            <button id="end-turn">End turn</button>
-          </aside>
+        <div id="board-wrap">
+          <canvas id="board"></canvas>
+          <canvas id="board3d" hidden></canvas>
         </div>
-        <footer id="log"></footer>
+        <div id="hud-top">
+          <div id="turn"></div>
+          <div id="acts"></div>
+        </div>
+        <div id="enemy" class="box"></div>
+        <div id="toolbar">
+          <button id="view-toggle" title="สลับมุมมองกระดาน"></button>
+          <button id="btn-map" title="แผนที่ย่อ">🗺</button>
+          <button id="btn-log" title="บันทึกเกม">📜</button>
+          <button id="btn-info" title="ข้อมูลตัวละคร / สกิล / ร้านค้า">ℹ️</button>
+        </div>
+        <canvas id="minimap" title="คลิกเพื่อเลื่อนกล้อง" hidden></canvas>
+        <footer id="log" hidden></footer>
+        <aside id="drawer" hidden>
+          <button id="drawer-close" title="ปิด">✕</button>
+          <div id="unit" class="box"></div>
+          <div id="buffs"></div>
+          <button id="shop" title="ซื้อ/ขายไอเทมได้ทุกที่ในเทิร์นของตัวเอง">🛒 Shop</button>
+          <div id="skills"></div>
+        </aside>
+        <div id="bottom">
+          <div id="team" class="box"></div>
+          <div id="bottom-mid">
+            <p id="msg"></p>
+            <div id="actions"></div>
+            <div id="confirm" hidden></div>
+          </div>
+          <button id="end-turn">End turn</button>
+        </div>
       </section>
     </div>
     <script type="module" src="/src/main.ts"></script>

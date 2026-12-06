@@ -74,30 +74,71 @@ export class App {
     $("view-toggle").onclick = () => this.setView(!this.use3d);
     this.setView(this.use3d);
 
-    // คลิก = ทำ action · กดค้าง = ดูข้อมูลตัวละคร (ใช้กับกระดานทั้ง 2D และ 3D)
+    // คลิก/แตะ = ทำ action · กดค้าง = การ์ดข้อมูลตัวละคร · ลาก = เลื่อนกล้อง (3D) · 2 นิ้ว = ซูม
+    const pointers = new Map<number, { x: number; y: number }>();
+    let drag: { x: number; y: number; moved: boolean } | null = null;
+    let pinch = 0;
     for (const canvas of [$<HTMLCanvasElement>("board"), $<HTMLCanvasElement>("board3d")]) {
-    canvas.addEventListener("pointerdown", (e) => {
-      this.held = false;
-      this.holdTimer = window.setTimeout(() => {
-        this.held = true;
-        const tile = this.view().pickTile(e.clientX, e.clientY);
-        const u = tile && unitAt(this.transport.getState(), tile);
-        if (u) { this.inspectUid = u.uid; this.render(); }
-      }, 450);
-    });
-    canvas.addEventListener("pointerup", (e) => {
-      clearTimeout(this.holdTimer);
-      if (!this.held) this.onClick(e.clientX, e.clientY);
-    });
-    canvas.addEventListener("pointerleave", () => { clearTimeout(this.holdTimer); this.hoverTile = null; this.showHoverCard(null); this.renderBoard(); });
-    canvas.addEventListener("pointermove", (e) => {
-      const t = this.view().pickTile(e.clientX, e.clientY);
-      if (e.pointerType === "mouse") this.showHoverCard(t && unitAt(this.state(), t) ? unitAt(this.state(), t)!.uid : null, e.clientX, e.clientY);
-      if (t?.x === this.hoverTile?.x && t?.y === this.hoverTile?.y) return;
-      this.hoverTile = t;
-      if (this.aimingSkill) this.renderBoard();
-    });
-    canvas.addEventListener("contextmenu", (e) => { e.preventDefault(); this.back(); });
+      canvas.addEventListener("pointerdown", (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 2) {
+          // เริ่มซูม 2 นิ้ว: ยกเลิกการแตะ/ลาก
+          clearTimeout(this.holdTimer);
+          const [p, q] = [...pointers.values()];
+          pinch = Math.hypot(p.x - q.x, p.y - q.y);
+          drag = null;
+          return;
+        }
+        drag = { x: e.clientX, y: e.clientY, moved: false };
+        this.held = false;
+        if (e.pointerType !== "mouse") this.showHoverCard(null);
+        this.holdTimer = window.setTimeout(() => {
+          if (drag?.moved) return;
+          this.held = true;
+          const tile = this.view().pickTile(e.clientX, e.clientY);
+          const u = tile && unitAt(this.transport.getState(), tile);
+          if (u) { this.inspectUid = u.uid; this.showHoverCard(u.uid, e.clientX, e.clientY); this.render(); }
+        }, 450);
+      });
+      const release = (e: PointerEvent, click: boolean) => {
+        pointers.delete(e.pointerId);
+        clearTimeout(this.holdTimer);
+        if (pointers.size > 0) return;
+        if (pinch) { pinch = 0; drag = null; return; }
+        if (click && drag && !drag.moved && !this.held) this.onClick(e.clientX, e.clientY);
+        drag = null;
+      };
+      canvas.addEventListener("pointerup", (e) => release(e, true));
+      canvas.addEventListener("pointercancel", (e) => release(e, false));
+      canvas.addEventListener("pointerleave", (e) => {
+        if (e.pointerType === "mouse" && !pointers.size) { this.hoverTile = null; this.showHoverCard(null); this.renderBoard(); }
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        if (pointers.has(e.pointerId)) {
+          const prev = pointers.get(e.pointerId)!;
+          pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (pointers.size === 2 && pinch && this.board3d && this.use3d) {
+            const [p, q] = [...pointers.values()];
+            const d = Math.hypot(p.x - q.x, p.y - q.y);
+            this.board3d.zoomBy(d / pinch);
+            pinch = d;
+            return;
+          }
+          if (drag && (drag.moved || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 10)) {
+            drag.moved = true;
+            clearTimeout(this.holdTimer);
+            this.panCamera(prev, { x: e.clientX, y: e.clientY });
+            return;
+          }
+        }
+        const t = this.view().pickTile(e.clientX, e.clientY);
+        if (e.pointerType === "mouse") this.showHoverCard(t && unitAt(this.state(), t) ? unitAt(this.state(), t)!.uid : null, e.clientX, e.clientY);
+        if (t?.x === this.hoverTile?.x && t?.y === this.hoverTile?.y) return;
+        this.hoverTile = t;
+        if (this.aimingSkill) this.renderBoard();
+      });
+      canvas.addEventListener("contextmenu", (e) => { e.preventDefault(); this.back(); });
     }
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") this.back(); });
 
@@ -107,6 +148,14 @@ export class App {
     });
     $("end-turn").onclick = this.guard(() => this.endTurn());
     $("shop").onclick = this.guard(() => { this.shopOpen = !this.shopOpen; this.render(); });
+    // ปุ่มเครื่องมือมุมจอ: แผนที่ย่อ / บันทึก / ลิ้นชักข้อมูล
+    const toggle = (btn: string, panel: string, after?: () => void) => {
+      $(btn).onclick = () => { $(panel).hidden = !$(panel).hidden; $(btn).classList.toggle("on", !$(panel).hidden); after?.(); this.render(); };
+    };
+    toggle("btn-map", "minimap");
+    toggle("btn-log", "log");
+    toggle("btn-info", "drawer", () => { if ($("drawer").hidden) this.shopOpen = false; });
+    $("drawer-close").onclick = () => { $("drawer").hidden = true; $("btn-info").classList.remove("on"); this.shopOpen = false; this.render(); };
     // ปุ่มที่กดแล้วไม่ค้างโฟกัส (กัน Enter/Space ค้างแล้วกดซ้ำรัว ๆ)
     document.addEventListener("click", (e) => {
       if ((e.target as HTMLElement).closest("#game button")) (document.activeElement as HTMLElement | null)?.blur();
@@ -294,8 +343,7 @@ export class App {
       previewColor: "#ff6b00", // พื้นที่ที่จะโดน: ส้มแดง (ไม่ปนกับช่องเล็งสีม่วง)
     };
     // ตาอีกฝั่ง: กล้องตามตัวที่อีกฝั่งกำลังเล่น
-    const watch = this.myTurn() ? undefined : this.unit(s.activeUid)?.pos ?? undefined;
-    const cam = this.camera ?? sel?.pos ?? watch ?? s.towers[this.viewer()].pos;
+    const cam = this.currentCam();
     this.board.render(s, this.viewer(), hl, cam);
     if (this.use3d) this.board3d?.render(s, this.viewer(), hl, cam);
   }
@@ -372,6 +420,30 @@ export class App {
       // God:Generator เดินเสร็จ → เปิดโหมดวางเมล็ดให้เลย
       if (sel.defId === "godGenerator" && plantTiles(s, sel).length) this.mode = "plant";
     }
+  }
+
+  /** จุดที่กล้องมองอยู่ตอนนี้ */
+  private currentCam(): Pos {
+    const s = this.state();
+    const watch = this.myTurn() ? undefined : this.unit(s.activeUid)?.pos ?? undefined;
+    return this.camera ?? this.selected()?.pos ?? watch ?? s.towers[this.viewer()].pos;
+  }
+
+  /** ลากนิ้ว/เมาส์บนกระดาน 3D = เลื่อนกล้อง */
+  private panCamera(from: { x: number; y: number }, to: { x: number; y: number }): void {
+    if (!this.use3d || !this.board3d) return;
+    const a = this.board3d.groundAt(from.x, from.y);
+    const b = this.board3d.groundAt(to.x, to.y);
+    if (!a || !b) return;
+    const s = this.state();
+    const cam = this.currentCam();
+    const ahead = this.viewer() === "A" ? -2 : 2; // ต้องตรงกับ BoardView3D.render
+    this.camera = {
+      x: Math.max(2.5, Math.min(s.width - 3.5, cam.x + a.x - b.x)),
+      y: Math.max(4 - ahead, Math.min(s.height - 5 - ahead, cam.y + a.y - b.y)),
+    };
+    this.renderBoard();
+    this.board3d.snapCamera();
   }
 
   /** เปิด/ปิดเมนูรอบตัว (ตามตำแหน่งตัวละครทุกเฟรม เพราะกล้องเลื่อนนุ่ม ๆ) */
@@ -575,7 +647,7 @@ export class App {
       b.onclick = this.guard(() => {
         const m = b.dataset.m;
         if (m === "skills") { this.setMenu("skills"); this.render(); }
-        else if (m === "item") { this.setMenu(null); this.shopOpen = true; this.render(); }
+        else if (m === "item") { this.setMenu(null); this.shopOpen = true; $("drawer").hidden = false; $("btn-info").classList.add("on"); this.render(); }
         else if (m === "end") this.endTurn();
         else if (m === "plant") { this.setMenu(null); this.mode = "plant"; this.render(); }
         else this.back();

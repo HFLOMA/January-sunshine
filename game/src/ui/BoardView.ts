@@ -141,16 +141,18 @@ export class BoardView {
   screenOf(p: Pos): { x: number; y: number } | null {
     const rect = this.canvas.getBoundingClientRect();
     const s = this.toScreen(p);
-    const x = rect.left + (s.x - this.origin.x + 0.5) * TILE;
-    const y = rect.top + (s.y - this.origin.y + 0.5) * TILE;
+    const k = rect.width / this.canvas.width; // กระดานถูกย่อ/ขยายให้พอดีจอ
+    const x = rect.left + (s.x - this.origin.x + 0.5) * TILE * k;
+    const y = rect.top + (s.y - this.origin.y + 0.5) * TILE * k;
     return x < rect.left || x > rect.right || y < rect.top || y > rect.bottom ? null : { x, y };
   }
 
   /** คลิกบนกระดานหลัก → ช่องในเกม */
   pickTile(clientX: number, clientY: number): Pos | null {
     const rect = this.canvas.getBoundingClientRect();
-    const sx = Math.floor((clientX - rect.left) / TILE) + this.origin.x;
-    const sy = Math.floor((clientY - rect.top) / TILE) + this.origin.y;
+    const k = this.canvas.width / rect.width;
+    const sx = Math.floor(((clientX - rect.left) * k) / TILE) + this.origin.x;
+    const sy = Math.floor(((clientY - rect.top) * k) / TILE) + this.origin.y;
     if (sx < 0 || sy < 0 || sx >= this.width || sy >= this.height) return null;
     return this.fromScreen({ x: sx, y: sy });
   }
@@ -180,13 +182,11 @@ export class BoardView {
     this.drawFx();
 
     // กล้อง: ให้ช่อง camera อยู่กลางจอ แต่ไม่เลยขอบแผนที่
-    const c = this.toScreen(camera);
-    this.origin = {
-      x: Math.max(0, Math.min(state.width - VIEW_COLS, c.x - Math.floor(VIEW_COLS / 2))),
-      y: Math.max(0, Math.min(state.height - VIEW_ROWS, c.y - Math.floor(VIEW_ROWS / 2))),
-    };
-    this.canvas.width = VIEW_COLS * TILE;
-    this.canvas.height = VIEW_ROWS * TILE;
+    // เต็มจอ (UI v2): โชว์ทั้งแผนที่ แล้วให้ CSS ย่อให้พอดีจอ · camera ไม่ใช้แล้ว
+    void camera;
+    this.origin = { x: 0, y: 0 };
+    if (this.canvas.width !== state.width * TILE) this.canvas.width = state.width * TILE;
+    if (this.canvas.height !== state.height * TILE) this.canvas.height = state.height * TILE;
     this.ctx.drawImage(
       this.full, this.origin.x * TILE, this.origin.y * TILE, this.canvas.width, this.canvas.height,
       0, 0, this.canvas.width, this.canvas.height,
@@ -199,7 +199,7 @@ export class BoardView {
     this.mctx.drawImage(this.full, 0, 0, m.width, m.height);
     this.mctx.strokeStyle = "#ff9f1c";
     this.mctx.lineWidth = 2;
-    this.mctx.strokeRect(this.origin.x * 10 + 1, this.origin.y * 10 + 1, VIEW_COLS * 10 - 2, VIEW_ROWS * 10 - 2);
+    this.mctx.strokeRect(this.origin.x * 10 + 1, this.origin.y * 10 + 1, this.width * 10 - 2, this.height * 10 - 2);
   }
 
   private drawFull(state: GameState, hl: Highlights): void {

@@ -172,3 +172,66 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .radial.list > button::before { display: none; }
 .radial.list > button { text-shadow: none; line-height: 1.3; align-items: stretch; }
 #radial[hidden], #hovercard[hidden] { display: none !important; }
+
+/* ================= UI v2: แมพเต็มจอ ================= */
+#game { position: fixed; inset: 0; overflow: hidden; background: #3f6b35; padding: 0; margin: 0; max-width: none; }
+#game #board-wrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+#game #board3d { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+#game #board { max-width: 100%; max-height: 100%; width: auto; height: 100%; object-fit: contain; border-radius: 0; box-shadow: none; }
+#game .box { background: rgba(255,253,247,.94); border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+
+/* บนซ้าย: รอบ / ตาใคร / เงิน / ฆ่า (สไตล์ป้ายไม้) */
+#hud-top { position: absolute; top: 10px; left: 10px; display: flex; flex-direction: column; gap: 6px; z-index: 20; max-width: min(460px, 60vw); }
+#game #turn { background: linear-gradient(#7a2333, #5b1626); color: #fff3d6; border: 2px solid #e9c46a; border-radius: 12px; box-shadow: 0 3px 10px rgba(0,0,0,.35);
+  padding: 6px 14px; font-size: 15px; flex-wrap: wrap; }
+#game #turn small { color: #f4d9a6; }
+#game #acts { background: rgba(43,33,64,.85); color: #fff; border-radius: 10px; padding: 4px 10px; font-size: 13px; width: fit-content; }
+#game #acts:empty { display: none; }
+
+/* บนขวา: ศัตรู + ปุ่มเครื่องมือ */
+#game #enemy { position: absolute; top: 10px; right: 10px; width: 220px; max-height: 40vh; overflow: auto; padding: 8px 10px; z-index: 20; font-size: 13px; }
+#toolbar { position: absolute; top: 10px; right: 244px; display: flex; gap: 6px; z-index: 21; }
+#toolbar button, #game #view-toggle { position: static; width: 40px; height: 40px; padding: 0; font-size: 18px; border-radius: 10px; opacity: 1;
+  background: rgba(255,253,247,.94); border: 1px solid #c9b48a; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+#game #view-toggle { font-size: 12px; width: auto; padding: 0 8px; }
+#toolbar button.on { background: #f4d9a6; }
+
+/* แผนที่ย่อ / บันทึก: เปิดจากปุ่ม */
+#game #minimap { position: absolute; right: 10px; bottom: 90px; width: 150px; z-index: 22; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+#game #log { position: absolute; left: 10px; bottom: 90px; width: min(420px, calc(100vw - 20px)); max-height: 40vh; margin: 0; z-index: 22;
+  background: rgba(255,253,247,.95); box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+
+/* ลิ้นชักข้อมูล (ข้อมูลตัว / สกิลเต็ม / ร้านค้า) */
+#drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(360px, 100vw); background: #f6f1e7; z-index: 40; overflow: auto;
+  padding: 48px 12px 12px; box-shadow: -4px 0 16px rgba(0,0,0,.3); display: flex; flex-direction: column; gap: 8px; }
+#drawer-close { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; padding: 0; border-radius: 10px; }
+
+/* ล่าง: ทีมเรา (ซ้าย) · ข้อความ/ยืนยันสกิล (กลาง) · จบตา (ขวา) */
+#bottom { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; align-items: flex-end; gap: 10px; z-index: 20; pointer-events: none; }
+#bottom > * { pointer-events: auto; }
+#game #team { padding: 6px 10px; width: 230px; font-size: 13px; }
+#game #team h4, #game #enemy h4 { margin: 0 0 4px; font-size: 13px; }
+#bottom-mid { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+#bottom-mid > * { pointer-events: auto; }
+#game #msg { margin: 0; background: rgba(214,40,40,.9); color: #fff; border-radius: 10px; padding: 4px 12px; font-size: 13px; }
+#game #msg:empty { display: none; }
+#game #actions .tips { background: rgba(43,33,64,.82); color: #fff; box-shadow: none; font-size: 12px; line-height: 1.6; }
+#game #confirm { margin: 0; }
+#game #end-turn { width: 170px; height: 56px; border-radius: 14px; font-size: 16px; box-shadow: 0 3px 10px rgba(0,0,0,.35); }
+
+/* มือถือ / จอแคบ */
+@media (max-width: 760px) {
+  #hud-top { max-width: calc(100vw - 20px); }
+  #game #turn { font-size: 13px; padding: 4px 10px; gap: 6px; }
+  #toolbar { top: auto; right: 10px; bottom: 76px; flex-direction: column; }
+  #game #enemy { top: auto; bottom: auto; top: 62px; width: 150px; font-size: 11px; padding: 6px 8px; }
+  #game #enemy .inspect { display: none; }
+  #game #team { width: 140px; font-size: 11px; }
+  #game #end-turn { width: 104px; height: 52px; font-size: 13px; }
+  #game #actions .tips { display: none; }
+  #game #minimap { bottom: 76px; right: 60px; width: 120px; }
+  #game #log { bottom: 76px; }
+  .radial > button { --r: 64px; width: 72px; height: 72px; margin: -36px 0 0 -36px; }
+  .radial.list { width: min(280px, 90vw); }
+}
+#game [hidden] { display: none !important; }

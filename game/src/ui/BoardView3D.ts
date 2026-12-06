@@ -60,6 +60,8 @@ export class BoardView3D {
   private camTarget = new THREE.Vector3(7.5, TOP, 9);
   private camShown = new THREE.Vector3(7.5, TOP, 9);
   private ppu = 38;
+  /** ผู้เล่นซูมเองแล้ว: ไม่ปรับซูมตามขนาดจออีก */
+  private userZoomed = false;
   private yaw = YAW;
   private yawShown = YAW;
 
@@ -97,6 +99,7 @@ export class BoardView3D {
     // ซูมด้วยล้อเมาส์
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
+      this.userZoomed = true;
       this.ppu = Math.min(MAX_PPU, Math.max(MIN_PPU, this.ppu * (e.deltaY > 0 ? 0.9 : 1.1)));
       this.updateCamera();
       this.draw();
@@ -261,10 +264,36 @@ export class BoardView3D {
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
     const size = this.renderer.getSize(new THREE.Vector2());
-    if (w && h && (size.x !== w || size.y !== h)) this.renderer.setSize(w, h, false);
+    if (w && h && (size.x !== w || size.y !== h)) {
+      this.renderer.setSize(w, h, false);
+      // ซูมเริ่มต้นตามขนาดจอ: จอใหญ่เห็นตัวละครใหญ่ขึ้น · มือถือเห็นเลนกว้างพอ
+      if (!this.userZoomed) this.ppu = Math.min(MAX_PPU, Math.max(MIN_PPU, Math.min(h / 14, w / 8)));
+    }
   }
 
   // ---------- ใช้จาก App (ชื่อเดียวกับ BoardView) ----------
+
+  /** จุดบนพื้น (ทศนิยม) ใต้ตำแหน่งนี้บนจอ · ใช้ลากเลื่อนกล้อง */
+  groundAt(clientX: number, clientY: number): { x: number; y: number } | null {
+    const rect = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.cam);
+    const hit = this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP), new THREE.Vector3());
+    return hit ? { x: hit.x, y: hit.z } : null;
+  }
+
+  /** ซูม (นิ้วถ่าง/หุบบนมือถือ) */
+  zoomBy(factor: number): void {
+    this.userZoomed = true;
+    this.ppu = Math.min(MAX_PPU, Math.max(MIN_PPU, this.ppu * factor));
+    this.updateCamera();
+    this.draw();
+  }
+
+  /** ลากเลื่อนกล้อง: ขยับทันทีไม่ต้องค่อย ๆ เลื่อน */
+  snapCamera(): void {
+    this.camShown.copy(this.camTarget);
+  }
 
   /** ช่องในเกม → ตำแหน่งบนจอ (ระดับหัวตัวละคร) ใช้วางเมนูรอบตัว */
   screenOf(p: Pos): { x: number; y: number } | null {
