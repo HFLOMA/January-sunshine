@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>January sunshine (beta)</title>
+  </head>
+  <body>
+    <div id="app">
+      <section id="pick"></section>
+
+      <!-- เลย์เอาต์ตาม "UI game" บน Miro -->
+      <section id="game" hidden>
+        <div class="hud">
+          <aside id="left">
+            <div id="team" class="box"></div>
+            <div id="unit" class="box"></div>
+            <canvas id="minimap" title="คลิกเพื่อเลื่อนกล้อง"></canvas>
+            <div id="actions"></div>
+          </aside>
+          <main id="center">
+            <div id="turn"></div>
+            <canvas id="board"></canvas>
+            <div id="confirm" hidden></div>
+            <div id="buffs"></div>
+            <div id="acts"></div>
+          </main>
+          <aside id="right">
+            <div id="enemy" class="box"></div>
+            <button id="shop" title="ซื้อ/ขายไอเทมได้ทุกที่ในเทิร์นของตัวเอง">Shop</button>
+            <div id="skills"></div>
+            <p id="msg"></p>
+            <button id="end-turn">End turn</button>
+          </aside>
+        </div>
+        <footer id="log"></footer>
+      </section>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

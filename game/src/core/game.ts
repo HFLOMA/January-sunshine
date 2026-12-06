@@ -1,0 +1,599 @@
+// ตัวตัดสินกฎ: รับ state + command แล้วคืน state ใหม่ (ไม่แก้ของเดิม)
+// ไฟล์นี้จะย้ายไปรันบนเซิร์ฟเวอร์ได้ทั้งไฟล์ตอนทำออนไลน์
+import { CHARACTERS } from "../data/characters";
+import { FLOWER_TURNS, KITS, MAX_WAR, findSkill, flowerTick, plantSeed, stormTick, type SkillCtx, type SkillDef } from "../data/skills";
+import {
+  cheb, dealDamage, declareWinner, getStatus, hasStatus, hasUnique, heal, log, nameOf, random,
+  removeStatus, stats, type Ctx,
+} from "./effects";
+import { RULES, calcDamage, distance, samePos } from "./rules";
+import { ITEMS, MAX_ITEM_SLOTS } from "../data/items";
+import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable, spawnTiles, towerPos, towerTiles } from "../data/map";
+import type {
+  ActionKind, Command, CommandResult, GameState, Pos, Side, TeamId, Tower, Unit,
+} from "./types";
+
+export { spawnTiles, towerPos };
+export type Teams = Record<TeamId, string[]>;
+
+// ---------- สร้างเกม ----------
+
+function makeTower(team: TeamId): Tower {
+  return { team, pos: towerPos(team), tiles: towerTiles(team), hp: RULES.towerHp, maxHp: RULES.towerHp };
+}
+
+function makeUnit(uid: string, defId: string, team: Side, pos: Pos | null): Unit {
+  const def = CHARACTERS[defId];
+  return {
+    uid, defId, team, pos, home: pos ?? undefined, awaitingDeploy: pos === null,
+    hp: def.hp, maxHp: def.hp, atk: def.atk, def: def.def, spd: def.spd, range: def.range,
+    mana: RULES.startMana, respawnIn: 0, actionsUsed: [],
+    statuses: [], cooldowns: {}, stacks: {}, items: [], walked: [],
+  };
+}
+
+export function createGame(teams: Teams, seed = Date.now()): GameState {
+  const width = MAP_WIDTH;
+  const height = MAP_HEIGHT;
+  const units: Unit[] = [];
+
+  (Object.keys(teams) as TeamId[]).forEach((team) => {
+    // ตัวละครยังไม่อยู่บนกระดาน: ผู้เล่นเลือกช่องเกิดเองในเทิร์นของตัวเอง
+    // (กฎข้อ 8: ฝั่งที่เริ่มทีหลังยังไม่ต้องเลือกจนกว่าจะถึงเทิร์น)
+    // เลือกตัวซ้ำได้ → uid ต้องมีลำดับกำกับ
+    teams[team].forEach((defId, i) => units.push(makeUnit(`${team}-${defId}-${i}`, defId, team, null)));
+  });
+  MONSTER_SPAWNS.forEach((m, i) => units.push(makeUnit(`N-${m.defId}-${i}`, m.defId, "N", m.pos)));
+
+  return {
+    width, height, turn: 1, activeTeam: "A", activeUid: null, acted: [], units,
+    towers: { A: makeTower("A"), B: makeTower("B") },
+    zones: [], nextZoneId: 1,
+    kills: { A: 0, B: 0 },
+    gold: { A: RULES.startGold, B: RULES.startGold },
+    rng: seed | 0,
+    winner: null,
+    log: ["เริ่มเกม: ฝั่ง A เล่นก่อน"],
+  };
+}
+
+// ---------- ตัวช่วยถามสถานะ (UI ใช้ไฮไลต์ช่อง) ----------
+
+export function unitAt(state: GameState, pos: Pos): Unit | undefined {
+  return state.units.find((u) => u.pos && samePos(u.pos, pos));
+}
+
+export function towerAt(state: GameState, pos: Pos): Tower | undefined {
+  return Object.values(state.towers).find((t) => t.tiles.some((p) => samePos(p, pos)));
+}
+
+/** ระยะจากตัวละครถึงป้อม = ช่องที่ใกล้สุดของป้อม */
+function towerDistance(t: Tower, p: Pos): number {
+  return Math.min(...t.tiles.map((q) => distance(q, p)));
+}
+
+/** ช่องเกิดที่ยังว่าง */
+export function freeSpawnTiles(state: GameState, team: TeamId): Pos[] {
+  return spawnTiles(team).filter((p) => !unitAt(state, p));
+}
+
+/** ตัวนี้ยังไม่ได้เล่นในรอบนี้ และเลือกมาเล่นได้ (ฝั่งที่ถึงตา + ไม่มีตัวอื่นกำลังเล่นอยู่) */
+export function isPending(state: GameState, unit: Unit): boolean {
+  return (
+    state.winner === null &&
+    unit.team === state.activeTeam &&
+    !state.acted.includes(unit.uid) &&
+    (unit.pos !== null || unit.awaitingDeploy) &&
+    (state.activeUid === null || state.activeUid === unit.uid)
+  );
+}
+
+/** ตัวนี้ทำ action ได้: ถึงตา อยู่บนกระดาน และไม่โดน stun */
+function canAct(state: GameState, unit: Unit): boolean {
+  return isPending(state, unit) && unit.pos !== null && !hasStatus(unit, "stun");
+}
+
+/** ตัวในฝั่งนี้ที่ยังไม่ได้เล่นรอบนี้ */
+function pendingOf(state: GameState, team: TeamId): Unit[] {
+  return state.units.filter((u) => u.team === team && !state.acted.includes(u.uid) && (u.pos !== null || u.awaitingDeploy));
+}
+
+export function canDoAction(state: GameState, unit: Unit, kind: ActionKind): boolean {
+  // Titan Kay ult: เดินหรือตีปกติซ้ำในเทิร์นเดียวได้
+  const repeatOk = hasStatus(unit, "kayRage") && (kind === "move" || kind === "attack");
+  return (
+    canAct(state, unit) &&
+    unit.actionsUsed.length < RULES.actionsPerTurn &&
+    (repeatOk || !unit.actionsUsed.includes(kind))
+  );
+}
+
+/** Titan Kay ที่ยั่วยุตัวนี้อยู่ (ถ้ายังอยู่บนกระดาน) */
+export function tauntSource(state: GameState, unit: Unit): Unit | undefined {
+  const t = getStatus(unit, "taunted");
+  const src = t && state.units.find((u) => u.uid === t.source);
+  return src?.pos ? src : undefined;
+}
+
+/** ช่องที่เดินไปได้: เดินทีละช่อง ขึ้นลงซ้ายขวา ไม่เกิน spd และห้ามทะลุตัวอื่น (BFS) */
+export function reachableTiles(state: GameState, unit: Unit): Pos[] {
+  if (!unit.pos) return [];
+  const seen = new Set([`${unit.pos.x},${unit.pos.y}`]);
+  const result: Pos[] = [];
+  let frontier: Pos[] = [unit.pos];
+  for (let step = 0; step < stats(unit).spd; step++) {
+    const next: Pos[] = [];
+    for (const p of frontier) {
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const q = { x: p.x + dx, y: p.y + dy };
+        const key = `${q.x},${q.y}`;
+        if (!isWalkable(q)) continue;
+        if (seen.has(key) || unitAt(state, q) || towerAt(state, q)) continue;
+        seen.add(key);
+        result.push(q);
+        next.push(q);
+      }
+    }
+    frontier = next;
+  }
+  // โดนยั่วยุ: เดินห่างจากเก่ไม่ได้
+  const kay = tauntSource(state, unit);
+  if (kay) return result.filter((p) => distance(p, kay.pos!) <= distance(unit.pos!, kay.pos!));
+  return result;
+}
+
+export function attackableTargets(state: GameState, unit: Unit): Unit[] {
+  if (!unit.pos) return [];
+  const range = stats(unit).range;
+  const inRange = state.units.filter(
+    (t) => t.team !== unit.team && t.pos && distance(unit.pos!, t.pos) <= range,
+  );
+  // โดนยั่วยุ: ถ้าเก่อยู่ในระยะ ต้องตีเก่เท่านั้น
+  const kay = tauntSource(state, unit);
+  return kay && inRange.includes(kay) ? [kay] : inRange;
+}
+
+export function attackableTower(state: GameState, unit: Unit): Tower | undefined {
+  if (!unit.pos) return undefined;
+  const enemy = state.towers[unit.team === "A" ? "B" : "A"];
+  return enemy.hp > 0 && towerDistance(enemy, unit.pos) <= stats(unit).range ? enemy : undefined;
+}
+
+// ---------- สกิล: ใช้ได้ไหม / เล็งช่องไหนได้ ----------
+
+function skillCtx(ctx: Ctx, unit: Unit): SkillCtx {
+  return { ...ctx, unit, basicAttack: (target, opts) => basicAttack(ctx, unit, target, opts?.free) };
+}
+
+/** คืนข้อความ error ถ้าใช้สกิลไม่ได้ */
+export function skillBlocked(state: GameState, unit: Unit, skill: SkillDef): string | null {
+  if ((skill.actions ?? 1) === 0) {
+    if (!canAct(state, unit)) return "ใช้สกิลไม่ได้ในตอนนี้";
+  } else {
+    if (!canDoAction(state, unit, "skill")) return "ใช้สกิลไม่ได้ในตอนนี้";
+    if ((skill.actions ?? 1) > RULES.actionsPerTurn - unit.actionsUsed.length) return "action ไม่พอ";
+  }
+  if (skill.moves && tauntSource(state, unit)) return "โดนยั่วยุ ใช้สกิลเคลื่อนที่ไม่ได้";
+  const cd = unit.cooldowns[skill.id] ?? 0;
+  if (cd > 0) return `ติดคูลดาวน์อีก ${cd} เทิร์น`;
+  if (unit.mana < skill.mana) return `มานาไม่พอ (ต้องใช้ ${skill.mana})`;
+  const ctx = skillCtx({ state, events: [] }, unit);
+  const custom = skill.canUse?.(ctx);
+  if (custom) return custom;
+  if (skill.targets && skill.targets(ctx).length === 0) return "ไม่มีเป้าในระยะ";
+  return null;
+}
+
+export function skillTargets(state: GameState, unit: Unit, skill: SkillDef): Pos[] {
+  return skill.targets?.(skillCtx({ state, events: [] }, unit)) ?? [];
+}
+
+// ---------- ตีปกติ (ใช้ทั้งจาก command และจากสกิลที่ให้ตีฟรี) ----------
+
+function basicAttack(ctx: Ctx, unit: Unit, target: Unit, free = false): void {
+  const s = ctx.state;
+  const kit = KITS[unit.defId];
+  const sctx = skillCtx(ctx, unit);
+  if (!free) unit.actionsUsed.push("attack");
+
+  let hits = 1;
+  let mult = 1;
+  let lifesteal = 0;
+  if (hasStatus(unit, "hiiroRapid")) { hits = 2; mult = 0.5; }
+  if (hasStatus(unit, "mesuFrenzy")) { mult += 1; lifesteal = 1; }
+  const triple = getStatus(unit, "tripleNext");
+  if (triple && s.turn > (triple.value ?? 0)) { hits = 3; removeStatus(unit, "tripleNext"); }
+
+  // Titan Kay: ตีปกติแบบ aoe = โดนทุกตัวในระยะ
+  const targets = unit.defId === "titanKay"
+    ? [target, ...attackableTargets(s, unit).filter((t) => t !== target)]
+    : [target];
+  const rage = hasStatus(unit, "kayRage");
+  if (rage) lifesteal = 0.3 + 0.2 * targets.length;
+  const st = stats(unit);
+  lifesteal += st.lifesteal;
+
+  log(ctx, `${nameOf(unit)} ตี ${targets.map(nameOf).join(", ")}${hits > 1 ? ` ×${hits}` : ""}`);
+  for (const t of targets) {
+    for (let i = 0; i < hits && t.pos; i++) {
+      const crit = st.crit > 0 && random(s) < st.crit;
+      const critMult = crit ? RULES.critMultiplier + st.critDmg : 1;
+      dealDamage(ctx, unit, t, stats(unit).atk * mult * critMult, { lifesteal, crit });
+      if (rage && t.pos) dealDamage(ctx, unit, t, 1, { trueDamage: true });
+      if (t.pos) kit?.passive.afterBasicHit?.(sctx, t);
+    }
+  }
+  if (unit.defId === "titanKay") {
+    unit.stacks.war = Math.min(MAX_WAR, (unit.stacks.war ?? 0) + 1);
+    unit.stacks.lastAtk = s.turn;
+    log(ctx, `  warmonger ${unit.stacks.war} stack`);
+  }
+
+  // Yellowscape passive: มีโอกาสตีซ้ำ (ซ้ำต่อได้จนกว่าจะพลาด สูงสุด 5 ครั้ง)
+  if (unit.defId === "yellowscape") {
+    const chance = Math.min(0.55, 0.09 * stats(unit).atk);
+    for (let n = 0; n < 5 && target.pos && random(s) < chance; n++) {
+      log(ctx, `  🍺 เมาแอ๋ ตีซ้ำ!`);
+      dealDamage(ctx, unit, target, stats(unit).atk);
+      if (target.pos) kit?.passive.afterBasicHit?.(sctx, target);
+    }
+  }
+}
+
+// ---------- ทำ Command ----------
+
+export function applyCommand(prev: GameState, cmd: Command): CommandResult {
+  const state = structuredClone(prev);
+  const ctx: Ctx = { state, events: [] };
+
+  if (state.winner) return { ok: false, reason: "เกมจบแล้ว" };
+
+  switch (cmd.type) {
+    case "move": {
+      const unit = state.units.find((u) => u.uid === cmd.uid);
+      if (!unit || !unit.pos) return { ok: false, reason: "ไม่พบตัวละคร" };
+      if (!canDoAction(state, unit, "move")) return { ok: false, reason: "เดินไม่ได้ในตอนนี้" };
+      if (!reachableTiles(state, unit).some((p) => samePos(p, cmd.to))) {
+        return { ok: false, reason: "ช่องนี้ไกลเกินไปหรือมีตัวอื่นอยู่" };
+      }
+      const from = unit.pos;
+      state.activeUid = unit.uid;
+      unit.walked.push(...walkPath(state, unit, cmd.to));
+      unit.pos = cmd.to;
+      unit.actionsUsed.push("move");
+      ctx.events.push({ type: "moved", uid: unit.uid, from, to: cmd.to });
+      log(ctx, `${nameOf(unit)} เดินไป (${cmd.to.x},${cmd.to.y})`);
+      KITS[unit.defId]?.passive.onSelfMoved?.(skillCtx(ctx, unit), from);
+      for (const other of state.units)
+        if (other !== unit) KITS[other.defId]?.passive.onAnyMoved?.(skillCtx(ctx, other), unit);
+      break;
+    }
+
+    case "attack": {
+      const unit = state.units.find((u) => u.uid === cmd.uid);
+      const target = state.units.find((u) => u.uid === cmd.targetUid);
+      if (!unit || !target) return { ok: false, reason: "ไม่พบตัวละคร" };
+      if (!canDoAction(state, unit, "attack")) return { ok: false, reason: "โจมตีไม่ได้ในตอนนี้" };
+      if (!attackableTargets(state, unit).includes(target)) return { ok: false, reason: "เป้าอยู่นอกระยะ" };
+      state.activeUid = unit.uid;
+      basicAttack(ctx, unit, target);
+      break;
+    }
+
+    case "attackTower": {
+      const unit = state.units.find((u) => u.uid === cmd.uid);
+      if (!unit) return { ok: false, reason: "ไม่พบตัวละคร" };
+      if (!canDoAction(state, unit, "attack")) return { ok: false, reason: "โจมตีไม่ได้ในตอนนี้" };
+      const tower = attackableTower(state, unit);
+      if (!tower || tower.team !== cmd.tower) return { ok: false, reason: "ป้อมอยู่นอกระยะ" };
+      state.activeUid = unit.uid;
+      const dmg = calcDamage(stats(unit).atk, 0); // ⚠️ ป้อมมี def ไหม ยังไม่รู้
+      tower.hp = Math.max(0, Math.round((tower.hp - dmg) * 10) / 10);
+      unit.actionsUsed.push("attack");
+      ctx.events.push({ type: "towerDamaged", team: tower.team, amount: dmg, by: unit.uid });
+      log(ctx, `${nameOf(unit)} ตีป้อมฝั่ง ${tower.team} −${dmg} (เหลือ ${tower.hp})`);
+      if (tower.hp <= 0) declareWinner(ctx, unit.team as TeamId, "ตีป้อมแตก");
+      break;
+    }
+
+    case "skill": {
+      const unit = state.units.find((u) => u.uid === cmd.uid);
+      const skill = unit && findSkill(unit.defId, cmd.skillId);
+      if (!unit || !skill) return { ok: false, reason: "ไม่พบสกิล" };
+      const blocked = skillBlocked(state, unit, skill);
+      if (blocked) return { ok: false, reason: blocked };
+      if (skill.targets) {
+        if (!cmd.target || !skillTargets(state, unit, skill).some((p) => samePos(p, cmd.target!)))
+          return { ok: false, reason: "เลือกเป้าไม่ถูกต้อง" };
+      }
+      state.activeUid = unit.uid;
+      unit.mana -= skill.mana;
+      unit.cooldowns[skill.id] = skill.cooldown;
+      if (skill.cooldown > 0) unit.cooldowns[`${skill.id}#fresh`] = 1; // เทิร์นนี้ยังไม่นับ
+      if (skill.actions !== 0) unit.actionsUsed.push("skill");
+      if (skill.actions === 2) unit.actionsUsed.push("move");
+      const sctx = skillCtx(ctx, unit);
+      const tiles = skillArea(state, unit, skill, cmd.target);
+      ctx.events.push({ type: "skillCast", uid: unit.uid, skillId: skill.id, tiles });
+      log(ctx, `✨ ${nameOf(unit)} ใช้ ${skill.name}`);
+      skill.cast(sctx, cmd.target);
+      KITS[unit.defId]?.passive.afterSkill?.(sctx);
+      break;
+    }
+
+    case "deploy": {
+      const unit = state.units.find((u) => u.uid === cmd.uid);
+      if (!unit || !unit.awaitingDeploy) return { ok: false, reason: "ตัวนี้ไม่ต้องเลือกช่องเกิด" };
+      if (!isPending(state, unit)) return { ok: false, reason: "ยังไม่ถึงตาของตัวนี้" };
+      if (!freeSpawnTiles(state, unit.team as TeamId).some((p) => samePos(p, cmd.at))) return { ok: false, reason: "ต้องเลือกช่องว่างหน้าป้อม" };
+      state.activeUid = unit.uid;
+      unit.pos = cmd.at;
+      unit.awaitingDeploy = false;
+      unit.hp = unit.maxHp;
+      ctx.events.push({ type: "respawned", uid: unit.uid, at: cmd.at });
+      log(ctx, `${nameOf(unit)} ลงกระดานที่ (${cmd.at.x},${cmd.at.y})`);
+      break;
+    }
+
+    case "buy": {
+      const unit = state.units.find((u) => u.uid === cmd.uid);
+      const item = ITEMS[cmd.itemId];
+      if (!unit || !item) return { ok: false, reason: "ไม่พบไอเทม" };
+      const why = shopBlocked(state, unit);
+      if (why) return { ok: false, reason: why };
+      const plan = buyPlan(unit, cmd.itemId);
+      if (plan.slotsAfter > MAX_ITEM_SLOTS) return { ok: false, reason: `ช่องไอเทมเต็ม (${MAX_ITEM_SLOTS} ช่อง)` };
+      const team = unit.team as TeamId;
+      if (state.gold[team] < plan.cost) return { ok: false, reason: `เงินไม่พอ (ต้องใช้ ${plan.cost})` };
+      state.gold[team] -= plan.cost;
+      const hpBefore = itemMaxHp(unit);
+      unit.items = [...plan.keep, cmd.itemId];
+      applyMaxHp(unit, hpBefore);
+      log(ctx, `🛒 ${nameOf(unit)} ซื้อ ${item.name} −${plan.cost} เหรียญ${plan.used.length ? ` (ใช้ ${plan.used.map((id) => ITEMS[id].name).join(", ")} ประกอบ)` : ""}`);
+      break;
+    }
+
+    case "sell": {
+      const unit = state.units.find((u) => u.uid === cmd.uid);
+      const id = unit?.items[cmd.index];
+      if (!unit || !id) return { ok: false, reason: "ไม่พบไอเทม" };
+      const why = shopBlocked(state, unit);
+      if (why) return { ok: false, reason: why };
+      const refund = Math.floor(ITEMS[id].price * 0.5);
+      const hpBefore = itemMaxHp(unit);
+      unit.items = unit.items.filter((_, i) => i !== cmd.index);
+      applyMaxHp(unit, hpBefore);
+      state.gold[unit.team as TeamId] += refund;
+      log(ctx, `💱 ${nameOf(unit)} ขาย ${ITEMS[id].name} +${refund} เหรียญ`);
+      break;
+    }
+
+    case "plantSeed": {
+      const unit = state.units.find((u) => u.uid === cmd.uid);
+      if (!unit || unit.defId !== "godGenerator") return { ok: false, reason: "วางเมล็ดได้เฉพาะ God:Generator" };
+      if (!canAct(state, unit)) return { ok: false, reason: "ยังไม่ถึงตาของตัวนี้" };
+      if (!plantTiles(state, unit).some((p) => samePos(p, cmd.at))) return { ok: false, reason: "วางได้เฉพาะช่องที่เดินผ่านในตานี้" };
+      state.activeUid = unit.uid;
+      plantSeed(skillCtx(ctx, unit), cmd.at);
+      unit.stacks.seeds = (unit.stacks.seeds ?? 1) - 1;
+      log(ctx, `🌱 ${nameOf(unit)} วางเมล็ดที่ (${cmd.at.x},${cmd.at.y})`);
+      break;
+    }
+
+    case "endTurn": {
+      // ตัวที่จบตา = ตัวที่กำลังเล่น หรือตัวที่เลือกไว้ (ยังไม่ได้ทำอะไร = ข้ามตา)
+      const pending = pendingOf(state, state.activeTeam);
+      // ตัวที่ล็อกไว้ไม่อยู่ในรายชื่อที่เล่นได้แล้ว → ปลดล็อกและนับว่าเล่นแล้ว กันตาค้างวนไม่จบรอบ
+      if (state.activeUid && !pending.some((u) => u.uid === state.activeUid)) {
+        state.acted.push(state.activeUid);
+        state.activeUid = null;
+      }
+      const unit = state.units.find((u) => u.uid === (state.activeUid ?? cmd.uid)) ?? pending[0];
+      if (unit && pending.includes(unit)) {
+        if (unit.awaitingDeploy && freeSpawnTiles(state, state.activeTeam).length)
+          return { ok: false, reason: `ยังไม่ได้เลือกช่องเกิดให้ ${nameOf(unit)}` };
+        endActivation(ctx, unit);
+      }
+      nextActivation(ctx);
+      break;
+    }
+  }
+
+  return { ok: true, state, events: ctx.events };
+}
+
+/** จบตาของตัวนี้: passive ตอนจบตา + นับถอยหลังคูลดาวน์/สถานะของตัวนี้ */
+function endActivation(ctx: Ctx, unit: Unit): void {
+  const state = ctx.state;
+  state.acted.push(unit.uid);
+  state.activeUid = null;
+  for (const u of [unit]) {
+    KITS[u.defId]?.passive.onTeamTurnEnd?.(skillCtx(ctx, u));
+    u.walked = [];
+    u.stacks.seeds = 0;
+    // คูลดาวน์: เริ่มนับจากเทิร์นหน้า (เทิร์นที่ใช้สกิลไม่นับ)
+    for (const k of Object.keys(u.cooldowns)) {
+      if (k.endsWith("#fresh")) continue;
+      if (u.cooldowns[`${k}#fresh`]) delete u.cooldowns[`${k}#fresh`];
+      else u.cooldowns[k] = Math.max(0, u.cooldowns[k] - 1);
+    }
+    for (const s of u.statuses) {
+      if (s.fresh) s.fresh = false;
+      else s.turns -= 1;
+    }
+    u.statuses = u.statuses.filter((s) => s.turns > 0);
+  }
+}
+
+/** ส่งตาต่อ: สลับฝั่ง A ↔ B ทีละตัว · ฝั่งไหนหมดตัวแล้ว อีกฝั่งเล่นต่อ · ทุกตัวเล่นครบ = ขึ้นรอบใหม่ */
+function nextActivation(ctx: Ctx): void {
+  const state = ctx.state;
+  const other: TeamId = state.activeTeam === "A" ? "B" : "A";
+  if (pendingOf(state, other).length) state.activeTeam = other;
+  else if (!pendingOf(state, state.activeTeam).length) startRound(ctx);
+  if (!state.winner) log(ctx, `→ ตาของฝั่ง ${state.activeTeam}`);
+}
+
+/** เริ่มรอบใหม่: ทุกตัวรีเซ็ต action, ฟื้นมานา, เกิดใหม่, พื้นที่สกิลทำงาน, เงินรายรอบ */
+function startRound(ctx: Ctx): void {
+  const state = ctx.state;
+  state.turn += 1;
+  state.acted = [];
+  state.activeUid = null;
+  log(ctx, `═══ รอบที่ ${state.turn} ═══`);
+
+  // ทุก 3 รอบ ทุกตัวละครได้ 10 เหรียญ (เงินเป็นของฝั่ง)
+  if (state.turn % 3 === 0) {
+    for (const t of ["A", "B"] as TeamId[]) {
+      const n = state.units.filter((u) => u.team === t).length;
+      state.gold[t] += 10 * n;
+      log(ctx, `💰 ฝั่ง ${t} +${10 * n} เหรียญ (ตัวละละ 10)`);
+    }
+  }
+
+  for (const u of state.units.filter((x) => x.team !== "N")) {
+    const team = u.team as TeamId;
+    u.actionsUsed = [];
+    u.mana = Math.min(RULES.maxMana, u.mana + RULES.manaPerTurn);
+
+    if (u.pos && hasStatus(u, "regenLost")) heal(ctx, u, (u.maxHp - u.hp) * 0.1);
+    if (u.pos && stats(u).regen > 0) heal(ctx, u, stats(u).regen);
+    if (u.pos && hasUnique(u, "sunBurn")) {
+      for (const e of state.units.filter((x) => x.pos && x.team !== u.team && cheb(x.pos, u.pos!) <= 1)) {
+        log(ctx, `☀️ ผ้าคลุมสุริยันของ ${nameOf(u)}`);
+        dealDamage(ctx, u, e, u.maxHp * 0.05);
+      }
+    }
+
+    if (!u.pos && u.respawnIn > 0) {
+      u.respawnIn -= 1;
+      if (u.respawnIn === 0) {
+        // กฎข้อ 7: ตอนเกิดเลือกช่องหน้าป้อมได้ทุกช่อง → รอผู้เล่นเลือก
+        u.awaitingDeploy = true;
+        u.hp = u.maxHp;
+        log(ctx, `${nameOf(u)} (ฝั่ง ${team}) พร้อมเกิดใหม่ · เลือกช่องหน้าป้อม`);
+      }
+    }
+  }
+
+  // มอนสเตอร์ป่าเกิดใหม่
+  {
+    for (const m of state.units.filter((x) => x.team === "N" && !x.pos && x.respawnIn > 0)) {
+      m.respawnIn -= 1;
+      if (m.respawnIn === 0 && m.home && !unitAt(state, m.home)) {
+        m.pos = m.home;
+        m.hp = m.maxHp;
+        log(ctx, `🐾 ${nameOf(m)} เกิดใหม่`);
+      } else if (m.respawnIn === 0) m.respawnIn = 1;
+    }
+  }
+
+  // พื้นที่สกิลทำงาน (ทุกฝั่ง รอบละครั้ง)
+  for (const z of [...state.zones]) {
+    const owner = state.units.find((u) => u.uid === z.ownerUid);
+    if (!owner) continue;
+    const sctx = skillCtx(ctx, owner);
+    if (z.kind === "storm") {
+      stormTick(sctx, z);
+      z.turnsLeft -= 1;
+    } else if (z.kind === "seed") {
+      z.growIn = (z.growIn ?? 0) - 1;
+      if (z.growIn <= 0) {
+        z.kind = "flower";
+        z.turnsLeft = FLOWER_TURNS;
+        log(ctx, `🌼 เมล็ดของ ${nameOf(owner)} โตเป็นดอกไม้`);
+      }
+    } else if (z.kind === "flower") {
+      flowerTick(sctx, z);
+      z.turnsLeft -= 1;
+    }
+  }
+  state.zones = state.zones.filter((z) => z.turnsLeft > 0);
+
+  // ฝั่ง A เริ่มก่อน ถ้า A ไม่มีตัวเล่นได้ ให้ B
+  state.activeTeam = pendingOf(state, "A").length ? "A" : "B";
+  ctx.events.push({ type: "turnStarted", team: state.activeTeam, turn: state.turn });
+}
+
+// ---------- God:Generator: วางเมล็ดบนทางที่เดินผ่าน ----------
+
+/** ทางเดินจริง (สั้นสุด) จากตำแหน่งปัจจุบันไปช่องปลายทาง · คืนทุกช่องรวมจุดเริ่มและปลายทาง */
+function walkPath(state: GameState, unit: Unit, to: Pos): Pos[] {
+  const start = unit.pos!;
+  const key = (p: Pos) => `${p.x},${p.y}`;
+  const prev = new Map<string, Pos | null>([[key(start), null]]);
+  const queue: Pos[] = [start];
+  while (queue.length) {
+    const p = queue.shift()!;
+    if (samePos(p, to)) break;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const q = { x: p.x + dx, y: p.y + dy };
+      if (!isWalkable(q) || prev.has(key(q)) || (unitAt(state, q) && !samePos(q, to)) || towerAt(state, q)) continue;
+      prev.set(key(q), p);
+      queue.push(q);
+    }
+  }
+  const path: Pos[] = [];
+  for (let p: Pos | null | undefined = to; p; p = prev.get(key(p))) path.unshift(p);
+  if (unit.defId === "godGenerator") unit.stacks.seeds = (unit.stacks.seeds ?? 0) + 1; // เดิน 1 ครั้ง = วางได้ 1 เมล็ด
+  return path;
+}
+
+/** ช่องที่ God:Generator วางเมล็ดได้ตอนนี้ (ช่องที่เดินผ่านในตานี้ ยังซ้อนไม่ครบ 2 ชั้น) */
+export function plantTiles(state: GameState, unit: Unit): Pos[] {
+  if (unit.defId !== "godGenerator" || !(unit.stacks.seeds > 0)) return [];
+  const layers = (p: Pos) => state.zones.filter((z) => z.ownerUid === unit.uid && samePos(z.center, p)).length;
+  const seen = new Set<string>();
+  return unit.walked.filter((p) => {
+    const k = `${p.x},${p.y}`;
+    if (seen.has(k) || layers(p) >= 2) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+// ---------- ร้านค้า ----------
+
+/** คืนข้อความ error ถ้าซื้อ/ขายไม่ได้ตอนนี้ · ซื้อได้ทุกที่ ในเทิร์นของตัวเอง ไม่ใช้ action */
+export function shopBlocked(state: GameState, unit: Unit): string | null {
+  if (state.winner) return "เกมจบแล้ว";
+  if (unit.team !== state.activeTeam) return "ไม่ใช่ตาของฝั่งนี้";
+  return null;
+}
+
+/** แผนการซื้อ: ใช้ส่วนประกอบที่มีอยู่ ส่วนที่ขาดซื้อรวมไปด้วย */
+export function buyPlan(unit: Unit, itemId: string): { cost: number; used: string[]; keep: string[]; slotsAfter: number } {
+  const keep = [...unit.items];
+  const used: string[] = [];
+  const costOf = (id: string): number => {
+    const def = ITEMS[id];
+    let total = def.price;
+    for (const comp of def.recipe) {
+      const i = keep.indexOf(comp);
+      if (i >= 0) { keep.splice(i, 1); used.push(comp); }
+      else total += costOf(comp);
+    }
+    return total;
+  };
+  const cost = costOf(itemId);
+  return { cost, used, keep, slotsAfter: keep.length + 1 };
+}
+
+function itemMaxHp(unit: Unit): number {
+  return unit.items.reduce((sum, id) => sum + (ITEMS[id]?.stats.maxHp ?? 0), 0);
+}
+
+/** max hp จากไอเทมเปลี่ยน → ปรับ maxHp และ hp ตามส่วนต่าง */
+function applyMaxHp(unit: Unit, before: number): void {
+  const diff = itemMaxHp(unit) - before;
+  unit.maxHp += diff;
+  unit.hp = Math.max(unit.pos ? 1 : 0, Math.min(unit.maxHp, unit.hp + Math.max(0, diff)));
+}
+
+/** ช่องที่สกิลจะโดน (ใช้ทั้งพรีวิวตอนเล็ง และเอฟเฟกต์ตอนร่าย) */
+export function skillArea(state: GameState, unit: Unit, skill: SkillDef, target?: Pos): Pos[] {
+  const tiles = skill.area?.(skillCtx({ state, events: [] }, unit), target);
+  if (tiles) return tiles;
+  if (target) return [target];
+  return unit.pos ? [unit.pos] : [];
+}

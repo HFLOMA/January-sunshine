@@ -1,0 +1,264 @@
+// ชิ้นส่วนเล็ก ๆ ที่ทุกสกิลใช้ซ้ำ: ค่าสเตตัส, ดาเมจ, ฮีล, สถานะ, เรขาคณิต, ตัวสุ่ม
+// (นี่คือ "ประกอบจากชิ้นส่วน" แทนการสืบทอด class ตามที่วางแผนไว้ใน docs/tech-plan.md)
+import { CHARACTERS } from "../data/characters";
+import { isWalkable } from "../data/map";
+import { ITEMS, type UniqueEffect } from "../data/items";
+import { RULES, calcDamage } from "./rules";
+import type { GameEvent, GameState, Pos, Side, Status, StatusKind, TeamId, Unit } from "./types";
+
+// ---------- ข้อมูลที่ส่งต่อระหว่างทำ command ----------
+
+export interface Ctx {
+  state: GameState;
+  events: GameEvent[];
+}
+
+export const enemyOf = (t: Side): TeamId => (t === "A" ? "B" : "A");
+export const isMonster = (u: Unit): boolean => u.team === "N";
+export const nameOf = (u: Unit): string => CHARACTERS[u.defId].name;
+export const log = (ctx: Ctx, msg: string): void => void ctx.state.log.push(msg);
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+// ---------- ตัวสุ่มแบบมี seed (mulberry32) ----------
+
+export function random(state: GameState): number {
+  let t = (state.rng = (state.rng + 0x6d2b79f5) | 0);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+// ---------- เรขาคณิต ----------
+
+/** ทิศ "ด้านหน้า" = หันไปทางป้อมศัตรู (A อยู่ล่าง เดินขึ้น) */
+export const forward = (team: Side): number => (team === "A" ? -1 : 1);
+
+/** ระยะแบบสี่เหลี่ยม: ใช้กับพื้นที่ 3×3 / 5×5 / 7×7 */
+export const cheb = (a: Pos, b: Pos) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+export const inBounds = (s: GameState, p: Pos) =>
+  p.x >= 0 && p.y >= 0 && p.x < s.width && p.y < s.height;
+
+export function clampPos(s: GameState, p: Pos): Pos {
+  return {
+    x: Math.min(s.width - 1, Math.max(0, p.x)),
+    y: Math.min(s.height - 1, Math.max(0, p.y)),
+  };
+}
+
+export function isFree(s: GameState, p: Pos): boolean {
+  if (!inBounds(s, p) || !isWalkable(p)) return false;
+  if (s.units.some((u) => u.pos && u.pos.x === p.x && u.pos.y === p.y)) return false;
+  return !Object.values(s.towers).some((t) => t.pos.x === p.x && t.pos.y === p.y);
+}
+
+/** ตัวละครที่ยังอยู่บนกระดานในพื้นที่สี่เหลี่ยมรอบ center */
+export function unitsInArea(s: GameState, center: Pos, radius: number, team?: Side): Unit[] {
+  return s.units.filter(
+    (u) => u.pos && cheb(u.pos, center) <= radius && (team === undefined || u.team === team),
+  );
+}
+
+// ---------- สถานะ ----------
+
+export function getStatus(u: Unit, kind: StatusKind): Status | undefined {
+  return u.statuses.find((s) => s.kind === kind);
+}
+
+export function hasStatus(u: Unit, kind: StatusKind): boolean {
+  return u.statuses.some((s) => s.kind === kind);
+}
+
+/** ติดสถานะ (ชนิดเดิมจะถูกทับ ยกเว้น goldStack ที่ซ้อนได้ 2 ชั้น) */
+export function addStatus(
+  ctx: Ctx, u: Unit, kind: StatusKind, turns: number,
+  opts: { value?: number; source?: string; fresh?: boolean } = {},
+): void {
+  if ((kind === "slow" || kind === "taunted") && hasStatus(u, "unstoppable")) {
+    log(ctx, `  ${nameOf(u)} unstoppable: ไม่ติด ${kind}`);
+    return;
+  }
+  const status: Status = {
+    kind, turns, value: opts.value, source: opts.source,
+    fresh: opts.fresh ?? u.uid === ctx.state.activeUid,
+  };
+  if (kind === "goldStack") {
+    const stacks = u.statuses.filter((s) => s.kind === "goldStack");
+    if (stacks.length >= 2) u.statuses.splice(u.statuses.indexOf(stacks[0]), 1);
+  } else {
+    u.statuses = u.statuses.filter((s) => s.kind !== kind);
+  }
+  u.statuses.push(status);
+}
+
+export function removeStatus(u: Unit, kind: StatusKind): void {
+  u.statuses = u.statuses.filter((s) => s.kind !== kind);
+}
+
+// ---------- ค่าสเตตัสจริง (ค่าพื้นฐาน + บัฟ/ดีบัฟ) ----------
+
+export interface Stats {
+  atk: number; def: number; spd: number; range: number;
+  pen: number; crit: number; critDmg: number; lifesteal: number; monsterDmg: number; regen: number;
+}
+
+/** ผลพิเศษ {} ของไอเทมที่ถือ (ซ้อนกันไม่ได้ = มีหรือไม่มี) */
+export function hasUnique(u: Unit, e: UniqueEffect): boolean {
+  return u.items.some((id) => ITEMS[id]?.unique === e);
+}
+
+export function stats(u: Unit): Stats {
+  const gold = u.statuses.filter((s) => s.kind === "goldStack").length;
+  // รวมค่าจากไอเทม
+  const it = { atk: 0, def: 0, spd: 0, pen: 0, crit: 0, critDmg: 0, lifesteal: 0, monsterDmg: 0, regen: 0 };
+  for (const id of u.items) {
+    const s = ITEMS[id]?.stats ?? {};
+    for (const k of Object.keys(it) as (keyof typeof it)[]) it[k] += s[k] ?? 0;
+  }
+  if (hasUnique(u, "defBonus50")) it.def = Math.round(it.def * 1.5);
+
+  let atk = u.atk + gold + it.atk;
+  let def = u.def + gold + it.def;
+  let spd = u.spd + gold + it.spd;
+
+  if (hasStatus(u, "pangkoDominant")) {
+    // def 50% → เพิ่มเป็น atk และ spd
+    const conv = Math.floor(def * 0.5);
+    atk += conv;
+    spd += conv;
+  }
+  if (hasStatus(u, "pangkoAromatic")) {
+    // atk กับ spd 50% → แปลงเป็นเกราะ
+    const fromAtk = atk * 0.5;
+    const fromSpd = Math.floor(spd * 0.5);
+    atk -= fromAtk;
+    spd -= fromSpd;
+    def += Math.round((fromAtk + fromSpd) * 0.5);
+  }
+  // Titan Kay passive warmonger
+  const war = u.stacks.war ?? 0;
+  let range = u.range;
+  if (war >= 1) spd += 1;
+  if (war >= 2) range += 1;
+  if (war >= 3) spd += 1;
+  if (war >= 4) atk += 1;
+  if (hasStatus(u, "kayRage")) def += 1;
+
+  const slow = getStatus(u, "slow");
+  if (slow) spd = Math.floor(spd * (1 - (slow.value ?? 0)));
+
+  return {
+    atk: round1(atk), def: Math.max(0, def), spd: Math.max(0, spd), range,
+    pen: it.pen, crit: Math.min(1, it.crit), critDmg: it.critDmg, lifesteal: it.lifesteal,
+    monsterDmg: it.monsterDmg, regen: it.regen,
+  };
+}
+
+// ---------- ดาเมจ / ฮีล / ตาย ----------
+
+export interface DamageOpts {
+  pen?: number;
+  /** % ของดาเมจที่ดูดกลับเป็นเลือด */
+  lifesteal?: number;
+  /** true damage: ไม่หัก def */
+  trueDamage?: boolean;
+  /** ติดคริ (ไว้แสดงผล) */
+  crit?: boolean;
+}
+
+/** ทำดาเมจ: หัก def เป็น % → โล่ซับก่อน → ลดเลือด → ดูดเลือด → เช็กตาย คืนดาเมจที่เข้าจริง */
+export function dealDamage(ctx: Ctx, src: Unit, target: Unit, raw: number, opts: DamageOpts = {}): number {
+  if (!target.pos || raw <= 0) return 0;
+  const at = target.pos;
+  const atkSt = stats(src);
+  if (target.team === "N") raw += atkSt.monsterDmg; // อุ้งเท้าราชสีห์
+  let effDef = Math.max(0, stats(target).def - (opts.pen ?? atkSt.pen));
+  if (hasUnique(src, "penPct40")) effDef *= 0.6; // คมเขี้ยวจอมมาร
+  let dmg = opts.trueDamage ? round1(raw) : calcDamage(raw, effDef);
+
+  const shield = getStatus(target, "shield");
+  if (shield && (shield.value ?? 0) > 0) {
+    const absorbed = Math.min(shield.value!, dmg);
+    shield.value = round1(shield.value! - absorbed);
+    dmg = round1(dmg - absorbed);
+    if (shield.value <= 0) removeStatus(target, "shield");
+    if (absorbed > 0) log(ctx, `  โล่ของ ${nameOf(target)} กันไว้ ${absorbed}`);
+  }
+
+  target.hp = Math.max(0, round1(target.hp - dmg));
+  ctx.events.push({ type: "damaged", uid: target.uid, amount: dmg, by: src.uid, at, crit: opts.crit });
+  log(ctx, `  ${nameOf(target)} −${dmg}${opts.crit ? " 💥คริ" : ""} (เหลือ ${target.hp})`);
+
+  const attacker = src;
+  if (opts.lifesteal && dmg > 0) heal(ctx, attacker, dmg * opts.lifesteal);
+  if (dmg > 0 && target.hp > 0 && hasUnique(attacker, "antiHeal35")) addStatus(ctx, target, "antiHeal", 1);
+  // ปีกแม่มด 7 ราตรี: เลือดต่ำกว่า 30% ได้โล่ 4 (ทุก 5 เทิร์น)
+  if (target.hp > 0 && target.hp < target.maxHp * 0.3 && hasUnique(target, "witchShield") && !(target.cooldowns["item.witch"] > 0)) {
+    addStatus(ctx, target, "shield", RULES.shieldTurns, { value: (getStatus(target, "shield")?.value ?? 0) + 4 });
+    target.cooldowns["item.witch"] = 5;
+    log(ctx, `  🦇 ปีกแม่มด: ${nameOf(target)} ได้โล่ 4`);
+  }
+  if (target.hp <= 0) kill(ctx, attacker, target);
+  return dmg;
+}
+
+export function heal(ctx: Ctx, u: Unit, amount: number): void {
+  if (!u.pos || amount <= 0) return;
+  if (hasStatus(u, "antiHeal")) amount *= 0.65; // ง้าวจันทรา
+  const before = u.hp;
+  u.hp = Math.min(u.maxHp, round1(u.hp + amount));
+  if (u.hp > before) {
+    ctx.events.push({ type: "healed", uid: u.uid, amount: round1(u.hp - before), at: u.pos });
+    log(ctx, `  ${nameOf(u)} ฟื้น +${round1(u.hp - before)}`);
+  }
+}
+
+export function kill(ctx: Ctx, killer: Unit, target: Unit): void {
+  const s = ctx.state;
+  // เมซู S2: เป้าที่โดนเครื่องหมายตาย → รีเซ็ต cd S1 ของเมซู
+  const mark = getStatus(target, "mesuMark");
+  const mesu = mark && s.units.find((u) => u.uid === mark.source);
+  if (mesu) {
+    mesu.cooldowns["mesu.s1"] = 0;
+    log(ctx, `  ${nameOf(mesu)} รีเซ็ตคูลดาวน์ อสรพิษกระหายเลือด`);
+  }
+
+  target.pos = null;
+  target.statuses = [];
+  ctx.events.push({ type: "died", uid: target.uid });
+  if (killer.team === "N") return;
+  const team = killer.team;
+
+  // มอนสเตอร์ป่า: ได้เงิน ไม่นับเป็นการฆ่า
+  // ⚠️ กฎบอกให้แบ่งเงินตามดาเมจที่แต่ละตัวทำ · beta ให้ทั้งก้อนกับฝั่งที่ตีตัวสุดท้าย (เงินเป็นของฝั่งอยู่แล้ว)
+  const bounty = CHARACTERS[target.defId].monster?.gold;
+  if (bounty !== undefined) {
+    target.respawnIn = RULES.monsterRespawnTurns;
+    s.gold[team] += bounty;
+    log(ctx, `🐾 ${nameOf(target)} ตาย · ฝั่ง ${team} +${bounty} เหรียญ`);
+    return;
+  }
+
+  target.respawnIn = RULES.respawnTurns;
+  if (target.team !== team) {
+    s.kills[team] += 1;
+    s.gold[team] += RULES.killGold;
+  }
+  log(ctx, `💀 ${nameOf(target)} ตาย รอเกิด ${RULES.respawnTurns} เทิร์น · ฝั่ง ${team} ฆ่า ${s.kills[team]}/${RULES.killsToWin} (+${RULES.killGold} เหรียญ)`);
+  if (s.kills[team] >= RULES.killsToWin) declareWinner(ctx, team, "ฆ่าครบ");
+}
+
+export function declareWinner(ctx: Ctx, team: TeamId, why: string): void {
+  if (ctx.state.winner) return;
+  ctx.state.winner = team;
+  ctx.events.push({ type: "gameOver", winner: team });
+  log(ctx, `🏆 ฝั่ง ${team} ชนะ (${why})`);
+}
+
+/** ย้ายตัวแบบไม่ใช้ action (สกิลพุ่ง/กระโดด) */
+export function teleport(ctx: Ctx, u: Unit, to: Pos): void {
+  if (!u.pos) return;
+  const from = u.pos;
+  u.pos = to;
+  ctx.events.push({ type: "moved", uid: u.uid, from, to });
+}
