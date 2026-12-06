@@ -20,7 +20,7 @@ const TEAM_COLOR: Record<Side, string> = { A: "#3a86ff", B: "#ff006e", N: "#9a8c
 const YAW = 0.28;
 const PITCH = 1.07;
 const MIN_PPU = 24;
-const MAX_PPU = 72;
+const MAX_PPU = 130;
 
 const RIVER_COLS = [4, 5, 10, 11];
 const BRIDGE_COLS = RIVER_COLS;
@@ -270,8 +270,8 @@ export class BoardView3D {
     const size = this.renderer.getSize(new THREE.Vector2());
     if (w && h && (size.x !== w || size.y !== h)) {
       this.renderer.setSize(w, h, false);
-      // ซูมเริ่มต้นตามขนาดจอ: จอใหญ่เห็นตัวละครใหญ่ขึ้น · มือถือเห็นเลนกว้างพอ
-      if (!this.userZoomed) this.ppu = Math.min(MAX_PPU, Math.max(MIN_PPU, Math.min(h / 14, w / 8)));
+      // ซูมเริ่มต้นตามขนาดจอ: ช่องใหญ่ (จำนวนช่องเท่าเดิม) · จอสูงเห็นราว 9–10 แถว · มือถือเห็นราว 6 ช่องกว้าง
+      if (!this.userZoomed) this.ppu = Math.min(MAX_PPU, Math.max(MIN_PPU, Math.min(h / 9.5, w / 6)));
     }
   }
 
@@ -591,8 +591,8 @@ export class BoardView3D {
     // ตัวที่มีโมเดล 3D แล้ว: โมเดลยืนบนช่อง + ป้ายหน้าเล็ก ๆ ลอยเหนือหัว
     const model = def.monster ? null : buildModel(u.defId);
     if (model) {
-      // ตัวใหญ่กว่าช่องนิดนึง + เอนหลัง: กล้องมองจากบนลงมาชัน ไม่เอนจะเห็นแต่หัว
-      model.scale.setScalar(1.35);
+      // พอดีช่อง + เอนหลัง: กล้องมองจากบนลงมาชัน ไม่เอนจะเห็นแต่หัว
+      model.scale.setScalar(1.1);
       model.rotation.order = "YXZ";
       model.rotation.x = -0.5; // เอนหลัง: หน้าเงยขึ้นหากล้องที่อยู่สูง
       group.add(model);
@@ -603,9 +603,9 @@ export class BoardView3D {
     sprite.center.set(0.5, 0);
     if (model) {
       sprite.scale.set(0.5, 0.61, 1);
-      sprite.position.y = 1.75;
+      sprite.position.y = 1.5;
       // จุดกดได้ (หน่วยโลก)
-      sprite.userData.hit = { base: 0, w: 1.0, h: 1.05 }; // แค่ลำตัว: ส่วนบนจอทับช่องข้างหน้า (กดช่องนั้นต้องได้)
+      sprite.userData.hit = { base: 0, w: 0.9, h: 0.9 }; // แค่ลำตัว: ส่วนบนจอทับช่องข้างหน้า (กดช่องนั้นต้องได้)
     } else if (def.monster) {
       sprite.scale.set(0.5 * (big > 1 ? 1.8 : 1), 0.3 * (big > 1 ? 1.8 : 1), 1);
       sprite.position.y = big > 1 ? 1.0 : 0.62;
