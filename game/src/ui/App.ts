@@ -1,15 +1,18 @@
 // หน้าจอตอนเล่น: เลย์เอาต์ตาม "UI game" ที่เพื่อนวาดใน Miro
-//   ซ้าย  = HP/สเตตัส/ไอเทมทีมเรา · มินิแมพ · ปุ่ม Walk / Basic attack / Skill
+//   ซ้าย  = HP/สเตตัส/ไอเทมทีมเรา · มินิแมพ
 //   กลาง  = จำนวนเทิร์น · กระดาน (กล้องตามตัวที่เลือก) · บัฟ/ดีบัฟ · Act's left
 //   ขวา   = HP/สเตตัสศัตรู · Shop · Skill 1,2,3 · End turn
-// คลิก = ทำตามโหมดที่เลือก · กดค้าง (hold) บนตัวละคร = ดูข้อมูล
+// UI v2: กดตัวละคร = เห็นช่องเดิน (เขียว) + ศัตรูที่ตีได้ (กรอบแดง) → กดช่อง/ศัตรูเพื่อเดิน/ตีได้เลย
+//        กดตัวเดิมซ้ำ = เมนูรอบตัว (Skill / Item / จบตา / กลับ)
+//        เลือกสกิล = เห็นช่องที่ถึง (ม่วง) → กดช่อง = เล็ง → กดช่องเดิมซ้ำ = ใช้จริง
+//        ชี้เมาส์ที่ตัวไหนก็ได้ = การ์ดสถานะ · มือถือ: กดค้าง
 import {
   attackableTargets, attackableTower, buyPlan, canDoAction, freeSpawnTiles, isPending, plantTiles, reachableTiles,
   shopBlocked, skillArea,
   skillBlocked, skillTargets, towerAt, unitAt,
 } from "../core/game";
 import { ITEMS, MAX_ITEM_SLOTS } from "../data/items";
-import { hasStatus, inBounds, stats } from "../core/effects";
+import { hasStatus, stats } from "../core/effects";
 import { RULES, samePos } from "../core/rules";
 import { LANE_NAMES } from "../data/map";
 import { CHARACTERS } from "../data/characters";
@@ -21,7 +24,9 @@ import type { BoardView3D } from "./BoardView3D";
 
 const VIEW_KEY = "js-board-view";
 
-type Mode = "walk" | "attack" | "skill" | "plant";
+/** act = เดิน/ตีจากการกดกระดาน · plant = God:Generator วางเมล็ด */
+type Mode = "act" | "plant";
+type Menu = null | "main" | "skills";
 
 const STATUS_TEXT: Record<Status["kind"], string> = {
   stun: "💫 stun", slow: "🐌 ช้าลง", shield: "🛡️ โล่", goldStack: "🪙 god of gold",
@@ -41,7 +46,10 @@ export class App {
   private use3d = localStorage.getItem(VIEW_KEY) !== "2d";
   private selectedUid: string | null = null;
   private inspectUid: string | null = null;
-  private mode: Mode = "walk";
+  private mode: Mode = "act";
+  private menu: Menu = null;
+  private menuRaf = 0;
+  private hoverUid: string | null = null;
   /** สกิลที่กดเลือกไว้ (ยังไม่ใช้ จนกว่าจะกดยืนยัน) */
   private aimingSkill: string | null = null;
   /** ช่องเป้าที่เลือกไว้แล้ว (สกิลที่ต้องเล็ง) */
@@ -81,16 +89,17 @@ export class App {
       clearTimeout(this.holdTimer);
       if (!this.held) this.onClick(e.clientX, e.clientY);
     });
-    canvas.addEventListener("pointerleave", () => { clearTimeout(this.holdTimer); this.hoverTile = null; this.renderBoard(); });
+    canvas.addEventListener("pointerleave", () => { clearTimeout(this.holdTimer); this.hoverTile = null; this.showHoverCard(null); this.renderBoard(); });
     canvas.addEventListener("pointermove", (e) => {
       const t = this.view().pickTile(e.clientX, e.clientY);
+      if (e.pointerType === "mouse") this.showHoverCard(t && unitAt(this.state(), t) ? unitAt(this.state(), t)!.uid : null, e.clientX, e.clientY);
       if (t?.x === this.hoverTile?.x && t?.y === this.hoverTile?.y) return;
       this.hoverTile = t;
       if (this.aimingSkill) this.renderBoard();
     });
-    canvas.addEventListener("contextmenu", (e) => { e.preventDefault(); this.cancelSkill(); });
+    canvas.addEventListener("contextmenu", (e) => { e.preventDefault(); this.back(); });
     }
-    window.addEventListener("keydown", (e) => { if (e.key === "Escape") this.cancelSkill(); });
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") this.back(); });
 
     $("minimap").addEventListener("click", (e) => {
       const p = this.board.pickMini(e.clientX, e.clientY);
@@ -162,6 +171,7 @@ export class App {
   resetView(): void {
     this.lastTurnKey = "";
     this.selectedUid = this.inspectUid = this.aimingSkill = null;
+    this.setMenu(null);
     this.aimTarget = this.camera = null;
     this.shopOpen = false;
     this.message = "";
@@ -203,7 +213,8 @@ export class App {
     this.aimingSkill = null;
     this.camera = null; // กล้องกลับมาตามตัวที่เลือก
     const s = this.state();
-    this.mode = canDoAction(s, u, "move") ? "walk" : canDoAction(s, u, "attack") ? "attack" : "skill";
+    this.mode = "act";
+    this.setMenu(null);
     if (u.awaitingDeploy) this.camera = s.towers[u.team as TeamId].pos;
   }
 
@@ -225,7 +236,7 @@ export class App {
     const s = this.state();
     this.lastTurnKey = this.turnKey();
     this.inspectUid = null;
-    if (!this.myTurn()) { this.selectedUid = null; this.camera = null; this.aimingSkill = null; this.shopOpen = false; return; }
+    if (!this.myTurn()) { this.selectedUid = null; this.camera = null; this.aimingSkill = null; this.shopOpen = false; this.setMenu(null); return; }
     const first = this.nextToDeploy() ?? s.units.find((u) => isPending(s, u) && u.pos) ?? s.units.find((u) => isPending(s, u));
     if (first) this.select(first);
     else { this.selectedUid = null; this.camera = null; }
@@ -272,15 +283,15 @@ export class App {
 
     const hl: Highlights = {
       selected: sel,
-      moves: sel && !aim && this.mode === "walk" && can("move") ? reachableTiles(s, sel) : [],
-      targets: sel && !aim && this.mode === "attack" && can("attack") ? attackableTargets(s, sel) : [],
-      tower: sel && !aim && this.mode === "attack" && can("attack") ? attackableTower(s, sel)?.team : undefined,
+      moves: sel && !aim && this.mode === "act" && this.myTurn() && can("move") ? reachableTiles(s, sel) : [],
+      targets: sel && !aim && this.myTurn() && can("attack") ? attackableTargets(s, sel) : [],
+      tower: sel && !aim && this.myTurn() && can("attack") ? attackableTower(s, sel)?.team : undefined,
       skillTiles,
       spawnPick: sel?.awaitingDeploy && isPending(s, sel) ? freeSpawnTiles(s, s.activeTeam) : [],
       plantPick: sel && !aim && this.mode === "plant" ? plantTiles(s, sel) : [],
-      attackRange: sel && !aim && this.mode === "attack" && can("attack") ? this.rangeTiles(sel) : [],
+      attackRange: [],
       preview,
-      previewColor: sel ? CHARACTERS[sel.defId].color : undefined,
+      previewColor: "#ff6b00", // พื้นที่ที่จะโดน: ส้มแดง (ไม่ปนกับช่องเล็งสีม่วง)
     };
     // ตาอีกฝั่ง: กล้องตามตัวที่อีกฝั่งกำลังเล่น
     const watch = this.myTurn() ? undefined : this.unit(s.activeUid)?.pos ?? undefined;
@@ -307,13 +318,16 @@ export class App {
     }
 
     if (sel && this.aimingSkill) {
-      // ยังไม่ใช้สกิล: แค่เลือกเป้า แล้วรอกดยืนยัน
+      // กดครั้งแรก = เล็ง (เห็นพื้นที่ที่จะโดน) · กดช่องเดิมซ้ำ = ใช้สกิลจริง
       const skill = findSkill(sel.defId, this.aimingSkill)!;
       if (skill.targets && skillTargets(s, sel, skill).some((p) => samePos(p, tile))) {
+        if (this.aimTarget && samePos(this.aimTarget, tile)) return this.confirmSkill();
         this.aimTarget = tile;
-        this.message = "กด ✔ ใช้สกิล เพื่อยืนยัน";
+        this.message = "กดช่องเดิมอีกครั้งเพื่อใช้สกิล";
+      } else if (!skill.targets && (samePos(tile, sel.pos!) || skillArea(s, sel, skill).some((p) => samePos(p, tile)))) {
+        return this.confirmSkill();
       } else {
-        this.message = skill.targets ? "เลือกช่องสีส้ม หรือกด ✖ ยกเลิก" : "กด ✔ ใช้สกิล หรือ ✖ ยกเลิก";
+        this.message = skill.targets ? "กดช่องสีม่วง · คลิกขวา/Esc = ยกเลิก" : "กดในพื้นที่สกิลเพื่อใช้ · คลิกขวา/Esc = ยกเลิก";
       }
       return this.render();
     }
@@ -328,17 +342,24 @@ export class App {
         return this.sendAction({ type: "plantSeed", uid: sel.uid, at: tile });
       }
     }
-    if (clicked && clicked.team === s.activeTeam && this.myTurn()) { this.select(clicked); return this.render(); }
+    if (clicked && clicked.team === s.activeTeam && this.myTurn()) {
+      // กดตัวเดิมซ้ำ = เปิด/ปิดเมนูรอบตัว · กดตัวอื่นของเรา = เลือกตัวนั้น
+      if (clicked.uid === this.selectedUid) this.setMenu(this.menu ? null : "main");
+      else this.select(clicked);
+      return this.render();
+    }
+    this.setMenu(null);
 
-    if (sel && this.mode === "walk" && !clicked && reachableTiles(s, sel).some((p) => samePos(p, tile))) {
+    if (sel && this.mode === "act" && !clicked && canDoAction(s, sel, "move") && reachableTiles(s, sel).some((p) => samePos(p, tile))) {
       return this.sendAction({ type: "move", uid: sel.uid, to: tile });
     }
-    if (sel && this.mode === "attack") {
+    if (sel && canDoAction(s, sel, "attack")) {
       const tower = towerAt(s, tile);
-      if (tower && tower.team !== sel.team) return this.sendAction({ type: "attackTower", uid: sel.uid, tower: tower.team });
+      if (tower && tower.team !== sel.team && attackableTower(s, sel)) return this.sendAction({ type: "attackTower", uid: sel.uid, tower: tower.team });
       if (clicked && attackableTargets(s, sel).includes(clicked)) return this.sendAction({ type: "attack", uid: sel.uid, targetUid: clicked.uid });
     }
     if (clicked) this.inspectUid = clicked.uid; // คลิกตัวอื่น = ดูข้อมูล
+    else if (sel && this.mode === "plant") this.mode = "act"; // กดที่อื่นระหว่างวางเมล็ด = กลับไปเดิน/ตี
     this.render();
   }
 
@@ -347,30 +368,42 @@ export class App {
     const s = this.state();
     const sel = this.selected();
     if (sel && sel.pos && !this.message) {
-      const can = (m: Mode) => m === "plant" ? plantTiles(s, sel).length > 0 : canDoAction(s, sel, m === "walk" ? "move" : m);
-      if (!can(this.mode)) this.mode = (["walk", "attack", "skill"] as Mode[]).find(can) ?? this.mode;
+      this.mode = "act";
       // God:Generator เดินเสร็จ → เปิดโหมดวางเมล็ดให้เลย
       if (sel.defId === "godGenerator" && plantTiles(s, sel).length) this.mode = "plant";
     }
   }
 
-  private setMode(m: Mode): void {
-    this.mode = m;
-    this.aimingSkill = null;
-    this.message = "";
-    this.render();
+  /** เปิด/ปิดเมนูรอบตัว (ตามตำแหน่งตัวละครทุกเฟรม เพราะกล้องเลื่อนนุ่ม ๆ) */
+  private setMenu(m: Menu): void {
+    this.menu = m;
+    cancelAnimationFrame(this.menuRaf);
+    if (!m) { const el = document.getElementById("radial"); if (el) el.hidden = true; return; }
+    const follow = () => {
+      this.placeMenu();
+      if (this.menu) this.menuRaf = requestAnimationFrame(follow);
+    };
+    this.menuRaf = requestAnimationFrame(follow);
+  }
+
+  /** ปุ่มย้อน (↩ / คลิกขวา / Esc): ยกเลิกสกิล → ปิดรายการสกิล → ปิดเมนู */
+  private back(): void {
+    if (this.aimingSkill) return this.cancelSkill();
+    if (this.menu === "skills") { this.setMenu("main"); return this.render(); }
+    if (this.menu) { this.setMenu(null); return this.render(); }
+    if (this.mode === "plant") { this.mode = "act"; this.render(); }
   }
 
   /** กดปุ่มสกิล = เลือกไว้ + โชว์พื้นที่ ยังไม่ใช้จริง (กดซ้ำ = ยกเลิก) */
   private onSkill(skillId: string): void {
     const sel = this.selected();
     if (!sel) return;
-    this.mode = "skill";
+    this.setMenu(null);
     if (this.aimingSkill === skillId) return this.cancelSkill();
     const skill = findSkill(sel.defId, skillId)!;
     this.aimingSkill = skillId;
     this.aimTarget = null;
-    this.message = skill.targets ? "แตะช่องสีส้มเพื่อเลือกเป้า แล้วกด ✔ ใช้สกิล" : "ดูพื้นที่สกิล แล้วกด ✔ ใช้สกิล";
+    this.message = skill.targets ? "กดช่องสีม่วงเพื่อเล็ง แล้วกดช่องเดิมซ้ำเพื่อใช้" : "กดในพื้นที่สกิล (หรือที่ตัวเอง) เพื่อใช้";
     this.render();
   }
 
@@ -395,6 +428,7 @@ export class App {
 
   private endTurn(): void {
     if (!this.myTurn()) return;
+    this.setMenu(null);
     this.aimingSkill = null;
     this.aimTarget = null;
     this.send({ type: "endTurn", uid: this.actingUnit()?.uid });
@@ -403,19 +437,6 @@ export class App {
   private turnKey(): string {
     const s = this.state();
     return `${s.turn}|${s.activeTeam}|${s.acted.length}`;
-  }
-
-  /** ช่องในระยะตีปกติ (นับแบบเดิน) */
-  private rangeTiles(u: Unit): Pos[] {
-    const s = this.state();
-    const r = stats(u).range;
-    const out: Pos[] = [];
-    for (let dy = -r; dy <= r; dy++)
-      for (let dx = -r; dx <= r; dx++) {
-        const p = { x: u.pos!.x + dx, y: u.pos!.y + dy };
-        if ((dx || dy) && Math.abs(dx) + Math.abs(dy) <= r && inBounds(s, p)) out.push(p);
-      }
-    return out;
   }
 
   // ---------- วาดหน้าจอ ----------
@@ -450,22 +471,20 @@ export class App {
 
     $("unit").innerHTML = sel ? this.unitStats(sel) : `<small>เลือกตัวละคร</small>`;
 
-    const btn = (m: Mode, label: string, ok: boolean) =>
-      `<button class="act ${this.mode === m ? "on" : ""}" data-mode="${m}" ${ok ? "" : "disabled"}>${label}</button>`;
-    $("actions").innerHTML =
-      btn("walk", "Walk", can("move")) +
-      btn("attack", "Basic attack", can("attack")) +
-      btn("skill", "Skill", !!sel && isPending(s, sel) && !!sel.pos) +
-      (sel?.defId === "godGenerator" ? btn("plant", `🌱 วางเมล็ด (${sel.stacks.seeds ?? 0})`, plantTiles(s, sel).length > 0) : "");
+    // วิธีเล่น (แทนปุ่ม Walk / Basic attack / Skill เดิม)
+    const tips = [
+      can("move") && "🟩 กดช่องเขียว = เดิน",
+      can("attack") && "🟥 กดศัตรูกรอบแดง = ตี",
+      sel && sel.pos && isPending(s, sel) && "👆 กดตัวเองซ้ำ = เมนู (สกิล / ไอเทม / จบตา)",
+      this.mode === "plant" && `🌱 กดช่องที่มีรูปเมล็ด = วาง (${sel?.stacks.seeds ?? 0}) · คลิกขวา = ข้าม`,
+    ].filter(Boolean);
+    $("actions").innerHTML = this.myTurn() && sel ? `<div class="tips">${tips.map((t) => `<div>${t}</div>`).join("")}</div>` : "";
     const acting = this.actingUnit();
     $("end-turn").textContent = acting ? `จบตา: ${this.nameOf(acting)}` : "End turn";
-    $("actions").querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((b) => {
-      b.onclick = () => this.setMode(b.dataset.mode as Mode);
-    });
 
     const aimSkill = sel && this.aimingSkill ? findSkill(sel.defId, this.aimingSkill) : undefined;
     $("confirm").innerHTML = aimSkill ? `
-      <span>✨ <b>${aimSkill.name}</b>${aimSkill.targets ? (this.aimTarget ? " · เลือกเป้าแล้ว" : " · เลือกช่องสีส้ม") : ""}</span>
+      <span>✨ <b>${aimSkill.name}</b>${aimSkill.targets ? (this.aimTarget ? " · กดช่องเดิมซ้ำ หรือ ✔" : " · เลือกช่องสีม่วง") : ""}</span>
       <button id="skill-ok" class="primary" ${aimSkill.targets && !this.aimTarget ? "disabled" : ""}>✔ ใช้สกิล</button>
       <button id="skill-cancel">✖ ยกเลิก</button>` : "";
     $("confirm").hidden = !aimSkill;
@@ -511,6 +530,106 @@ export class App {
     if (!this.myTurn() && !s.winner) $("end-turn").textContent = `ตาฝั่ง ${s.activeTeam}...`;
 
     $("log").innerHTML = s.log.slice(-8).map((l) => `<div>${l}</div>`).join("");
+    this.renderMenu();
+    if (this.hoverUid) this.showHoverCard(this.hoverUid);
+  }
+
+  // ---------- เมนูรอบตัว + การ์ดตอนชี้ ----------
+
+  private renderMenu(): void {
+    let el = document.getElementById("radial");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "radial";
+      document.body.appendChild(el);
+    }
+    const s = this.state();
+    const sel = this.selected();
+    if (!this.menu || !sel?.pos || !this.myTurn()) { el.hidden = true; return; }
+    const canSkill = isPending(s, sel);
+    if (this.menu === "main") {
+      el.className = "radial";
+      el.innerHTML = `
+        <button class="r-top r-skill" data-m="skills" ${canSkill ? "" : "disabled"}>✨<span>Skill</span></button>
+        <button class="r-left r-end" data-m="end">⏹<span>จบตา</span></button>
+        <button class="r-right r-item" data-m="item">🎒<span>Item</span></button>
+        <button class="r-bottom r-back" data-m="back">↩</button>`;
+    } else {
+      el.className = "radial list";
+      const kit = KITS[sel.defId];
+      const rows = (kit?.skills ?? []).map((sk, i) => {
+        const why = skillBlocked(s, sel, sk);
+        const cd = sel.cooldowns[sk.id] ?? 0;
+        return `<button class="r-row" data-skill="${sk.id}" ${why ? "disabled" : ""} title="${why ?? sk.desc}">
+          <b>${["S1", "S2", "Ult"][i]}</b> ${sk.name}
+          <small>💧${sk.mana}${cd ? ` · ⏳${cd}` : ""}${why ? ` · ${why}` : ""}</small></button>`;
+      });
+      if (sel.defId === "godGenerator") {
+        const n = plantTiles(s, sel).length;
+        rows.push(`<button class="r-row" data-m="plant" ${n ? "" : "disabled"}>🌱 วางเมล็ด <small>เหลือ ${sel.stacks.seeds ?? 0}${n ? "" : " · ต้องเดินก่อน"}</small></button>`);
+      }
+      el.innerHTML = `<div class="r-head">💧 มานา ${sel.mana}</div>${rows.join("")}<button class="r-row r-back" data-m="back">↩ กลับ</button>`;
+    }
+    el.hidden = false;
+    el.querySelectorAll<HTMLButtonElement>("[data-m]").forEach((b) => {
+      b.onclick = this.guard(() => {
+        const m = b.dataset.m;
+        if (m === "skills") { this.setMenu("skills"); this.render(); }
+        else if (m === "item") { this.setMenu(null); this.shopOpen = true; this.render(); }
+        else if (m === "end") this.endTurn();
+        else if (m === "plant") { this.setMenu(null); this.mode = "plant"; this.render(); }
+        else this.back();
+      });
+    });
+    el.querySelectorAll<HTMLButtonElement>("[data-skill]").forEach((b) => {
+      b.onclick = this.guard(() => this.onSkill(b.dataset.skill!));
+      b.onmouseenter = () => { this.hoverSkill = b.dataset.skill!; this.renderBoard(); };
+      b.onmouseleave = () => { this.hoverSkill = null; this.renderBoard(); };
+    });
+    this.placeMenu();
+  }
+
+  private placeMenu(): void {
+    const el = document.getElementById("radial");
+    const sel = this.selected();
+    if (!el || !this.menu || !sel?.pos) return;
+    const p = this.view().screenOf(sel.pos);
+    if (!p) { el.style.visibility = "hidden"; return; }
+    el.style.visibility = "visible";
+    el.style.left = `${p.x}px`;
+    el.style.top = `${p.y}px`;
+  }
+
+  /** การ์ดสถานะตอนชี้เมาส์ที่ตัวละคร/มอน */
+  private showHoverCard(uid: string | null, x?: number, y?: number): void {
+    let el = document.getElementById("hovercard");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "hovercard";
+      document.body.appendChild(el);
+    }
+    const u = this.unit(uid);
+    if (!u || !u.pos || this.menu) { this.hoverUid = null; el.hidden = true; return; }
+    if (uid !== this.hoverUid || x === undefined) {
+      const def = CHARACTERS[u.defId];
+      const st = stats(u);
+      const mine = u.team === this.viewer();
+      const pct = Math.max(0, (u.hp / u.maxHp) * 100);
+      const team = u.team === "N" ? "มอนสเตอร์" : mine ? "ทีมเรา" : "ศัตรู";
+      el.innerHTML = `
+        <div class="hc-head">${def.art ? `<img src="${def.art}" alt="">` : ""}<div><b>${def.name}</b><small class="hc-team hc-${mine ? "me" : u.team === "N" ? "n" : "foe"}">${team}</small></div></div>
+        <div class="hc-hp"><i style="width:${pct}%"></i></div><small>HP ${u.hp}/${u.maxHp}${def.monster ? ` · 💰${def.monster.gold}` : ""}</small>
+        <div class="stats"><span>ATK ${st.atk}</span><span>DEF ${st.def}</span><span>SPD ${st.spd}</span><span>ระยะ ${st.range}</span>${def.monster ? "" : `<span>มานา ${mine ? u.mana : "?"}</span>`}</div>
+        ${u.statuses.length ? `<div class="hc-status">${this.statusChips(u)}</div>` : `<small class="muted">ไม่มีบัฟ/ดีบัฟ</small>`}
+        ${u.items.length ? `<div class="hc-items">${u.items.map((id) => ITEMS[id].icon).join(" ")}</div>` : ""}`;
+    }
+    this.hoverUid = uid;
+    if (x !== undefined && y !== undefined) {
+      const w = 240;
+      el.style.left = `${Math.min(x + 18, window.innerWidth - w - 8)}px`;
+      el.style.top = `${Math.min(y + 18, window.innerHeight - el.offsetHeight - 8)}px`;
+    }
+    el.hidden = false;
   }
 
   private hpRow(u: Unit, active: boolean): string {
@@ -619,7 +738,7 @@ export class App {
       ${kit.skills.map((sk, i) => {
         const why = skillBlocked(s, u, sk);
         const cd = u.cooldowns[sk.id] ?? 0;
-        return `<button data-skill="${sk.id}" class="skill ${this.aimingSkill === sk.id ? "aiming" : ""} ${this.mode === "skill" ? "" : "dim"}"
+        return `<button data-skill="${sk.id}" class="skill ${this.aimingSkill === sk.id ? "aiming" : ""}"
             ${why ? "disabled" : ""} title="${why ?? sk.desc}">
           <b>${["Skill 1", "Skill 2", "Skill 3 (Ult)"][i]} · ${sk.name}</b>
           <small>${sk.desc}</small>

@@ -266,17 +266,36 @@ export class BoardView3D {
 
   // ---------- ใช้จาก App (ชื่อเดียวกับ BoardView) ----------
 
+  /** ช่องในเกม → ตำแหน่งบนจอ (ระดับหัวตัวละคร) ใช้วางเมนูรอบตัว */
+  screenOf(p: Pos): { x: number; y: number } | null {
+    const rect = this.canvas.getBoundingClientRect();
+    const obj = [...this.units.values()].find((u) => u.sprite.userData.pos?.x === p.x && u.sprite.userData.pos?.y === p.y);
+    const v = (obj ? obj.shown.clone() : this.world(p)).add(new THREE.Vector3(0, 0.7, 0)).project(this.cam);
+    const x = rect.left + ((v.x + 1) / 2) * rect.width;
+    const y = rect.top + ((1 - v.y) / 2) * rect.height;
+    return x < rect.left || x > rect.right || y < rect.top || y > rect.bottom ? null : { x, y };
+  }
+
   pickTile(clientX: number, clientY: number): Pos | null {
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.cam);
-    // คลิกโดนรูปตัวละคร = ช่องของตัวนั้น
-    const sprites = [...this.units.values()].map((u) => u.sprite);
-    const hitUnit = this.raycaster.intersectObjects(sprites, false)[0];
-    if (hitUnit) {
-      const p = hitUnit.object.userData.pos as Pos | undefined;
-      if (p) return { ...p };
+    // คลิกโดนรูปตัวละคร = ช่องของตัวนั้น (เช็กกรอบรูปบนจอเอง: รูปหันหน้าเข้ากล้องเสมอ ขนาดบนจอ = scale × ppu)
+    let best: { p: Pos; d: number } | null = null;
+    for (const u of this.units.values()) {
+      const p = u.sprite.userData.pos as Pos | undefined;
+      if (!p) continue;
+      const base = u.shown.clone().add(new THREE.Vector3(0, u.sprite.position.y, 0)).project(this.cam);
+      const bx = rect.left + ((base.x + 1) / 2) * rect.width;
+      const by = rect.top + ((1 - base.y) / 2) * rect.height;
+      const w = u.sprite.scale.x * this.ppu;
+      const h = u.sprite.scale.y * this.ppu;
+      if (Math.abs(clientX - bx) <= w / 2 && clientY <= by + 4 && clientY >= by - h) {
+        const d = Math.hypot(clientX - bx, clientY - (by - h / 2));
+        if (!best || d < best.d) best = { p, d };
+      }
     }
+    if (best) return { ...best.p };
     const hit = this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP), new THREE.Vector3());
     if (!hit) return null;
     const x = Math.round(hit.x);
@@ -367,11 +386,11 @@ export class BoardView3D {
         }
     }
 
-    for (const p of hl.moves) this.mark(p, "#3a86ff", 0.5, TOP + 0.02, 0.88);
+    for (const p of hl.moves) { this.mark(p, "#2ecc40", 0.62, TOP + 0.02, 0.9); this.outline(p, "#1b7a2a"); }
     for (const p of hl.attackRange ?? []) this.mark(p, "#ff3b30", 0.2);
     for (const p of hl.plantPick ?? []) { this.mark(p, "#6a994e", 0.5); this.icon(p, "🌱"); }
     for (const p of hl.spawnPick ?? []) { this.mark(p, "#2ecc71", 0.6); this.icon(p, "📍"); }
-    for (const p of hl.skillTiles) this.mark(p, "#ff9f1c", 0.5, TOP + 0.02, 0.88);
+    for (const p of hl.skillTiles) this.mark(p, "#9b5de5", 0.5, TOP + 0.02, 0.88);
     for (const p of hl.preview) {
       this.mark(p, hl.previewColor ?? "#ff3b30", 0.55, TOP + 0.03);
       this.outline(p, hl.previewColor ?? "#ff3b30");

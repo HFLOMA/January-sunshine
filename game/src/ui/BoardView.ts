@@ -137,6 +137,15 @@ export class BoardView {
     return this.toScreen(s); // กลับด้านซ้ำ = ได้ค่าเดิม
   }
 
+  /** ช่องในเกม → ตำแหน่งกลางช่องบนจอ (ใช้วางเมนูรอบตัวละคร) */
+  screenOf(p: Pos): { x: number; y: number } | null {
+    const rect = this.canvas.getBoundingClientRect();
+    const s = this.toScreen(p);
+    const x = rect.left + (s.x - this.origin.x + 0.5) * TILE;
+    const y = rect.top + (s.y - this.origin.y + 0.5) * TILE;
+    return x < rect.left || x > rect.right || y < rect.top || y > rect.bottom ? null : { x, y };
+  }
+
   /** คลิกบนกระดานหลัก → ช่องในเกม */
   pickTile(clientX: number, clientY: number): Pos | null {
     const rect = this.canvas.getBoundingClientRect();
@@ -235,7 +244,14 @@ export class BoardView {
         }
     }
 
-    for (const p of hl.moves) this.tileMark(p, "rgba(58,134,255,0.40)", 3);
+    // ช่องเดินได้: เขียวสด เห็นชัดรอบตัว
+    for (const p of hl.moves) {
+      this.tileMark(p, "rgba(46,204,64,0.55)", 2);
+      const s = this.toScreen(p);
+      ctx.strokeStyle = "rgba(20,120,30,0.9)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(s.x * TILE + 2.5, s.y * TILE + 2.5, TILE - 5, TILE - 5);
+    }
     for (const p of hl.attackRange ?? []) {
       this.tileMark(p, "rgba(255,59,48,0.16)", 1);
       const s = this.toScreen(p);
@@ -260,7 +276,7 @@ export class BoardView {
       ctx.textBaseline = "middle";
       ctx.fillText("📍", s.x * TILE + TILE / 2, s.y * TILE + TILE / 2);
     }
-    for (const p of hl.skillTiles) this.tileMark(p, "rgba(255,159,28,0.45)", 3);
+    for (const p of hl.skillTiles) this.tileMark(p, "rgba(155,93,229,0.45)", 3);
     // พรีวิวพื้นที่สกิล: สีของตัวละคร + กรอบ
     for (const p of hl.preview) {
       this.tileMark(p, (hl.previewColor ?? "#ff3b30") + "88", 0);
