@@ -675,6 +675,14 @@ export class App {
     el.style.visibility = "visible";
     el.style.left = `${p.x}px`;
     el.style.top = `${p.y}px`;
+    // รายการสกิล: ถ้าล้นขอบจอบน → ย้ายไปใต้ตัว · ล้นซ้าย/ขวา → เลื่อนเข้ามา
+    if (el.classList.contains("list")) {
+      el.classList.remove("below");
+      let r = el.getBoundingClientRect();
+      if (r.top < 8) { el.classList.add("below"); r = el.getBoundingClientRect(); }
+      const shift = r.left < 8 ? 8 - r.left : r.right > innerWidth - 8 ? innerWidth - 8 - r.right : 0;
+      if (shift) el.style.left = `${p.x + shift}px`;
+    }
   }
 
   /** การ์ดสถานะตอนชี้เมาส์ที่ตัวละคร/มอน */
