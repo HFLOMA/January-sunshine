@@ -1,0 +1,11 @@
+# ตั้งค่าเว็บบน Render (render.com): New → Blueprint → เลือก repo นี้
+services:
+  - type: web
+    name: january-sunshine
+    runtime: node
+    plan: free
+    rootDir: game
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
