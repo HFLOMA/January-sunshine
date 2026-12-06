@@ -198,7 +198,7 @@ export function dealDamage(ctx: Ctx, src: Unit, target: Unit, raw: number, opts:
 
   target.hp = Math.max(0, round1(target.hp - dmg));
   ctx.events.push({ type: "damaged", uid: target.uid, amount: dmg, by: src.uid, at, crit: opts.crit });
-  log(ctx, `  ${nameOf(target)} −${dmg}${opts.crit ? " 💥คริ" : ""} (เหลือ ${target.hp})`);
+  log(ctx, `  ${nameOf(target)} −${dmg}${opts.crit ? " {i:crit}คริ" : ""} (เหลือ ${target.hp})`);
 
   const attacker = src;
   if (opts.lifesteal && dmg > 0) heal(ctx, attacker, dmg * opts.lifesteal);
@@ -207,7 +207,7 @@ export function dealDamage(ctx: Ctx, src: Unit, target: Unit, raw: number, opts:
   if (target.hp > 0 && target.hp < target.maxHp * 0.3 && hasUnique(target, "witchShield") && !(target.cooldowns["item.witch"] > 0)) {
     addStatus(ctx, target, "shield", RULES.shieldTurns, { value: (getStatus(target, "shield")?.value ?? 0) + 4 });
     target.cooldowns["item.witch"] = 5;
-    log(ctx, `  🦇 ปีกแม่มด: ${nameOf(target)} ได้โล่ 4`);
+    log(ctx, `  {i:witchWings} ปีกแม่มด: ${nameOf(target)} ได้โล่ 4`);
   }
   if (target.hp <= 0) kill(ctx, attacker, target);
   return dmg;
@@ -248,7 +248,7 @@ export function kill(ctx: Ctx, killer: Unit, target: Unit): void {
     const n = s.units.filter((u) => u.team === team).length;
     s.gold[team] += RULES.zuseGoldPerUnit * n;
     s.zuseCharge[team] = s.turn + RULES.zuseChargeTurns;
-    log(ctx, `⚡ zuse ตาย · ฝั่ง ${team} +${RULES.zuseGoldPerUnit * n} เหรียญ (ตัวละ ${RULES.zuseGoldPerUnit}) + พลังกันป้อม 1 เลน ${RULES.zuseShieldTurns} เทิร์น (ใช้ได้ถึงรอบ ${s.zuseCharge[team]})`);
+    log(ctx, `{i:zuse} zuse ตาย · ฝั่ง ${team} +${RULES.zuseGoldPerUnit * n} เหรียญ (ตัวละ ${RULES.zuseGoldPerUnit}) + พลังกันป้อม 1 เลน ${RULES.zuseShieldTurns} เทิร์น (ใช้ได้ถึงรอบ ${s.zuseCharge[team]})`);
     return;
   }
 
@@ -256,7 +256,7 @@ export function kill(ctx: Ctx, killer: Unit, target: Unit): void {
   if (bounty !== undefined) {
     target.respawnIn = RULES.monsterRespawnTurns;
     s.gold[team] += bounty;
-    log(ctx, `🐾 ${nameOf(target)} ตาย · ฝั่ง ${team} +${bounty} เหรียญ`);
+    log(ctx, `{i:monster} ${nameOf(target)} ตาย · ฝั่ง ${team} +${bounty} เหรียญ`);
     return;
   }
 
@@ -265,7 +265,7 @@ export function kill(ctx: Ctx, killer: Unit, target: Unit): void {
     s.kills[team] += 1;
     s.gold[team] += RULES.killGold;
   }
-  log(ctx, `💀 ${nameOf(target)} ตาย รอเกิด ${RULES.respawnTurns} เทิร์น · ฝั่ง ${team} ฆ่า ${s.kills[team]}/${RULES.killsToWin} (+${RULES.killGold} เหรียญ)`);
+  log(ctx, `{i:kill} ${nameOf(target)} ตาย รอเกิด ${RULES.respawnTurns} เทิร์น · ฝั่ง ${team} ฆ่า ${s.kills[team]}/${RULES.killsToWin} (+${RULES.killGold} เหรียญ)`);
   if (s.kills[team] >= RULES.killsToWin) declareWinner(ctx, team, "ฆ่าครบ");
 }
 
@@ -273,7 +273,7 @@ export function declareWinner(ctx: Ctx, team: TeamId, why: string): void {
   if (ctx.state.winner) return;
   ctx.state.winner = team;
   ctx.events.push({ type: "gameOver", winner: team });
-  log(ctx, `🏆 ฝั่ง ${team} ชนะ (${why})`);
+  log(ctx, `{i:win} ฝั่ง ${team} ชนะ (${why})`);
 }
 
 /** ย้ายตัวแบบไม่ใช้ action (สกิลพุ่ง/กระโดด) */

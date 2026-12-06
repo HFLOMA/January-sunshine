@@ -242,7 +242,7 @@ function basicAttack(ctx: Ctx, unit: Unit, target: Unit, free = false): void {
   if (unit.defId === "yellowscape") {
     const chance = Math.min(0.55, 0.09 * stats(unit).atk);
     for (let n = 0; n < 5 && target.pos && random(s) < chance; n++) {
-      log(ctx, `  🍺 เมาแอ๋ ตีซ้ำ!`);
+      log(ctx, `  {i:beer} เมาแอ๋ ตีซ้ำ!`);
       dealDamage(ctx, unit, target, stats(unit).atk);
       if (target.pos) kit?.passive.afterBasicHit?.(sctx, target);
     }
@@ -325,7 +325,7 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       const sctx = skillCtx(ctx, unit);
       const tiles = skillArea(state, unit, skill, cmd.target);
       ctx.events.push({ type: "skillCast", uid: unit.uid, skillId: skill.id, tiles });
-      log(ctx, `✨ ${nameOf(unit)} ใช้ ${skill.name}`);
+      log(ctx, `{i:skill} ${nameOf(unit)} ใช้ ${skill.name}`);
       skill.cast(sctx, cmd.target);
       KITS[unit.defId]?.passive.afterSkill?.(sctx);
       break;
@@ -359,7 +359,7 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       const hpBefore = itemMaxHp(unit);
       unit.items = [...plan.keep, cmd.itemId];
       applyMaxHp(unit, hpBefore);
-      log(ctx, `🛒 ${nameOf(unit)} ซื้อ ${item.name} −${plan.cost} เหรียญ${plan.used.length ? ` (ใช้ ${plan.used.map((id) => ITEMS[id].name).join(", ")} ประกอบ)` : ""}`);
+      log(ctx, `{i:shop} ${nameOf(unit)} ซื้อ ${item.name} −${plan.cost} เหรียญ${plan.used.length ? ` (ใช้ ${plan.used.map((id) => ITEMS[id].name).join(", ")} ประกอบ)` : ""}`);
       break;
     }
 
@@ -374,7 +374,7 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       unit.items = unit.items.filter((_, i) => i !== cmd.index);
       applyMaxHp(unit, hpBefore);
       state.gold[unit.team as TeamId] += refund;
-      log(ctx, `💱 ${nameOf(unit)} ขาย ${ITEMS[id].name} +${refund} เหรียญ`);
+      log(ctx, `{i:sell} ${nameOf(unit)} ขาย ${ITEMS[id].name} +${refund} เหรียญ`);
       break;
     }
 
@@ -386,7 +386,7 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       state.activeUid = unit.uid;
       plantSeed(skillCtx(ctx, unit), cmd.at);
       unit.stacks.seeds = (unit.stacks.seeds ?? 1) - 1;
-      log(ctx, `🌱 ${nameOf(unit)} วางเมล็ดที่ (${cmd.at.x},${cmd.at.y})`);
+      log(ctx, `{i:seed} ${nameOf(unit)} วางเมล็ดที่ (${cmd.at.x},${cmd.at.y})`);
       break;
     }
 
@@ -398,7 +398,7 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       state.zuseCharge[team] = null;
       // กัน "4 เทิร์น" = รอบนี้ + อีก 3 รอบ
       state.laneShield[team][cmd.lane] = state.turn + RULES.zuseShieldTurns - 1;
-      log(ctx, `⚡ ฝั่ง ${team} ใช้พลัง zuse: ป้อม${LANE_NAMES[cmd.lane]}ไม่รับดาเมจถึงรอบ ${state.laneShield[team][cmd.lane]}`);
+      log(ctx, `{i:zuse} ฝั่ง ${team} ใช้พลัง zuse: ป้อม${LANE_NAMES[cmd.lane]}ไม่รับดาเมจถึงรอบ ${state.laneShield[team][cmd.lane]}`);
       break;
     }
 
@@ -486,7 +486,7 @@ function startRound(ctx: Ctx): void {
     const until = state.zuseCharge[t];
     if (until !== null && state.turn > until) {
       state.zuseCharge[t] = null;
-      log(ctx, `⚡ พลัง zuse ของฝั่ง ${t} หมดเวลา`);
+      log(ctx, `{i:zuse} พลัง zuse ของฝั่ง ${t} หมดเวลา`);
     }
   }
 
@@ -496,7 +496,7 @@ function startRound(ctx: Ctx): void {
     for (const t of ["A", "B"] as TeamId[]) {
       const n = state.units.filter((u) => u.team === t).length;
       state.gold[t] += RULES.incomePerUnit * n;
-      log(ctx, `💰 ฝั่ง ${t} +${RULES.incomePerUnit * n} เหรียญ (ตัวละ ${RULES.incomePerUnit})`);
+      log(ctx, `{i:gold} ฝั่ง ${t} +${RULES.incomePerUnit * n} เหรียญ (ตัวละ ${RULES.incomePerUnit})`);
     }
   }
 
@@ -509,7 +509,7 @@ function startRound(ctx: Ctx): void {
     if (u.pos && stats(u).regen > 0) heal(ctx, u, stats(u).regen);
     if (u.pos && hasUnique(u, "sunBurn")) {
       for (const e of state.units.filter((x) => x.pos && x.team !== u.team && cheb(x.pos, u.pos!) <= 1)) {
-        log(ctx, `☀️ ผ้าคลุมสุริยันของ ${nameOf(u)}`);
+        log(ctx, `{i:sun} ผ้าคลุมสุริยันของ ${nameOf(u)}`);
         dealDamage(ctx, u, e, u.maxHp * 0.05);
       }
     }
@@ -534,7 +534,7 @@ function startRound(ctx: Ctx): void {
       if (m.respawnIn === 0 && m.home && need.every((p) => !unitAt(state, p))) {
         m.pos = { ...m.home };
         m.hp = m.maxHp;
-        log(ctx, m.defId === "zuse" ? `⚡ zuse ปรากฏกลางแมพ! (เลือด ${m.maxHp}, def ${m.def})` : `🐾 ${nameOf(m)} เกิดใหม่`);
+        log(ctx, m.defId === "zuse" ? `{i:zuse} zuse ปรากฏกลางแมพ! (เลือด ${m.maxHp}, def ${m.def})` : `{i:monster} ${nameOf(m)} เกิดใหม่`);
       } else if (m.respawnIn === 0) m.respawnIn = 1;
     }
   }
@@ -552,7 +552,7 @@ function startRound(ctx: Ctx): void {
       if (z.growIn <= 0) {
         z.kind = "flower";
         z.turnsLeft = FLOWER_TURNS;
-        log(ctx, `🌼 เมล็ดของ ${nameOf(owner)} โตเป็นดอกไม้`);
+        log(ctx, `{i:bloom} เมล็ดของ ${nameOf(owner)} โตเป็นดอกไม้`);
       }
     } else if (z.kind === "flower") {
       flowerTick(sctx, z);

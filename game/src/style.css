@@ -235,3 +235,23 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   .radial.list { width: min(280px, 90vw); }
 }
 #game [hidden] { display: none !important; }
+
+/* ---------- ไอคอน (แทนอีโมจิ · src/ui/icons.ts) ---------- */
+.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none; display: inline-block; }
+.ico.lu { width: 1.1em; height: 1.1em; }
+.radial > button .ico { width: 30px; height: 30px; display: block; margin: 0 auto 2px; }
+.radial > button.r-back .ico { width: 34px; height: 34px; }
+.radial.list .ico { width: 1em; height: 1em; }
+.status .ico { color: #7a5c00; }
+.shop-item .icon .ico { width: 28px; height: 28px; color: #6b4e16; }
+.items i.full .ico { width: 18px; height: 18px; color: #6b4e16; }
+#hovercard .hc-items { display: flex; gap: 6px; color: #6b4e16; }
+#hovercard .hc-items .ico { width: 22px; height: 22px; }
+#toolbar button .ico { width: 20px; height: 20px; vertical-align: -0.28em; }
+#toolbar button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+/* ช่องสีตัวอย่างในคำแนะนำ (เดิม 🟩 🟥) */
+.sw { display: inline-block; width: 0.9em; height: 0.9em; border-radius: 3px; vertical-align: -0.1em; font-style: normal; }
+.sw-move { background: #2ecc40; box-shadow: inset 0 0 0 2px #1b7a2a; }
+.sw-attack { background: #fff; box-shadow: inset 0 0 0 2px #ff3b30; }
+.credits { margin-top: 18px; font-size: 11px; color: #888; text-align: center; } .credits a { color: inherit; }
+.ico.i-gold { color: #d4a017; }

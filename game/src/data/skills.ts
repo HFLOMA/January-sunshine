@@ -211,7 +211,7 @@ function pantyMark(ctx: SkillCtx, target: Unit): void {
 
 /** พายุทำงาน 1 ครั้ง (ตอนร่าย และตอนเริ่มเทิร์นของเจ้าของ) */
 export function stormTick(ctx: SkillCtx, zone: Zone): void {
-  log(ctx, `  🌪️ พายุกางเกงใน`);
+  log(ctx, `  {i:storm} พายุกางเกงใน`);
   for (const e of enemiesIn(ctx, zone.center, zone.radius)) {
     dealDamage(ctx, ctx.unit, e, 1 + stats(ctx.unit).atk * 1.0);
     if (e.pos) {
@@ -301,7 +301,7 @@ export const mesu: Kit = {
       // stun ทันทีในเทิร์นของศัตรูเอง → เสีย action ที่เหลือของเทิร์นนี้ แล้วหมดตอนจบเทิร์น
       addStatus(ctx, mover, "stun", 1, { fresh: false });
       me.cooldowns["mesu.passive"] = 4;
-      log(ctx, `👁️ เนตรต้องสาป! ${nameOf(mover)} โดน stun`);
+      log(ctx, `{i:curse} เนตรต้องสาป! ${nameOf(mover)} โดน stun`);
     },
   },
   skills: [
@@ -412,7 +412,7 @@ export const bluescape: Kit = {
         const tiles = beam(ctx, target!, 6 + (n > 0 ? 1 : 0));
         const raw = 3 + stats(ctx.unit).atk * (0.2 + 0.2 * n);
         const hit = ctx.state.units.filter((u) => u.pos && u.team !== ctx.unit.team && inTiles(tiles, u.pos));
-        log(ctx, `  💥 ปืนใหญ่ (${n} stack)`);
+        log(ctx, `  {i:blast} ปืนใหญ่ (${n} stack)`);
         for (const e of hit) dealDamage(ctx, ctx.unit, e, raw);
         setAura(ctx.unit, 0);
       },
@@ -445,7 +445,7 @@ export function flowerTick(ctx: SkillCtx, zone: Zone): void {
 export const godGenerator: Kit = {
   passive: {
     name: "ผู้ให้กำเนิด",
-    desc: "เดินแล้วเลือกวางเมล็ดได้ 1 เมล็ด บนช่องที่เดินผ่านในตานี้ (ปุ่ม 🌱) · 3 รอบโตเป็นดอกไม้ 3×3 อยู่ 4 รอบ: ศัตรูโดน 1 (+100% atk) ฝั่งเราฟื้น 1",
+    desc: "เดินแล้วเลือกวางเมล็ดได้ 1 เมล็ด บนช่องที่เดินผ่านในตานี้ (ปุ่มวางเมล็ด) · 3 รอบโตเป็นดอกไม้ 3×3 อยู่ 4 รอบ: ศัตรูโดน 1 (+100% atk) ฝั่งเราฟื้น 1",
   },
   skills: [
     {
@@ -492,7 +492,7 @@ export const godGenerator: Kit = {
         const blow = ctx.state.zones.filter(
           (z) => z.ownerUid === ctx.unit.uid && (z.kind === "seed" || z.kind === "flower") && cheb(z.center, center) <= 3,
         );
-        log(ctx, `  🌸 ระเบิด ${blow.length} จุด`);
+        log(ctx, `  {i:bloom} ระเบิด ${blow.length} จุด`);
         for (const z of blow) flowerTick(ctx, z);
         ctx.state.zones = ctx.state.zones.filter((z) => !blow.includes(z));
       },

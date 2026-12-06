@@ -1,6 +1,7 @@
 import "./style.css";
 import { LocalTransport, NetworkTransport } from "./transport/Transport";
 import { App } from "./ui/App";
+import { ico } from "./ui/icons";
 import { PickScreen } from "./ui/PickScreen";
 import { renderFatal, renderHome, renderWaiting } from "./ui/Lobby";
 import { OnlineClient, clearSession, savedSession } from "./net/OnlineClient";
@@ -52,8 +53,8 @@ function playOnline(first: ClientMsg | null): void {
     if (!room || !team) return "";
     const other: TeamId = team === "A" ? "B" : "A";
     const parts = [`<small class="muted">ห้อง ${room.code} · คุณคือฝั่ง ${team}</small>`];
-    if (client.status !== "online") parts.push(`<span class="warn">⚠️ เน็ตหลุด กำลังต่อใหม่...</span>`);
-    else if (!room.players[other].connected) parts.push(`<span class="warn">⚠️ ฝั่ง ${other} หลุด รอกลับเข้ามา</span>`);
+    if (client.status !== "online") parts.push(`<span class="warn">${ico("offline")} เน็ตหลุด กำลังต่อใหม่...</span>`);
+    else if (!room.players[other].connected) parts.push(`<span class="warn">${ico("offline")} ฝั่ง ${other} หลุด รอกลับเข้ามา</span>`);
     const s = app && client.status === "online" ? (app as App).currentWinner() : null;
     if (s) {
       parts.push(room.players[team].rematch

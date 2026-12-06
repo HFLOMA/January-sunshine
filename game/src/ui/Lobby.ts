@@ -1,6 +1,7 @@
 // หน้าแรก: เลือกเล่นจอเดียว หรือเล่นออนไลน์ (สร้างห้อง / ใส่รหัสห้อง)
 import { MAX_TEAM_SIZE, type RoomInfo } from "../net/protocol";
 import type { TeamId } from "../core/types";
+import { ico } from "./icons";
 
 export interface LobbyActions {
   onLocal: () => void;
@@ -18,7 +19,7 @@ export function renderHome(root: HTMLElement, actions: LobbyActions, error = "")
       <h1>January sunshine <span class="tag">beta</span></h1>
       <div class="lobby-grid">
         <section class="lobby-card">
-          <h3>🌐 เล่นออนไลน์</h3>
+          <h3>${ico("online")} เล่นออนไลน์</h3>
           <p class="mini">สร้างห้องแล้วส่งรหัสให้เพื่อน · คนสร้างห้องเป็นฝั่ง A</p>
           <div class="sizes">
             ${Array.from({ length: MAX_TEAM_SIZE }, (_, i) => i + 1)
@@ -33,11 +34,15 @@ export function renderHome(root: HTMLElement, actions: LobbyActions, error = "")
           </div>
         </section>
         <section class="lobby-card">
-          <h3>🖥️ เล่นจอเดียว</h3>
+          <h3>${ico("local")} เล่นจอเดียว</h3>
           <p class="mini">2 คนผลัดกันกดบนคอมเครื่องเดียว</p>
           <button id="local">เล่นจอเดียว</button>
         </section>
       </div>
+      <p class="credits">ไอคอน: <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>
+        โดย Lorc, Delapouite, Skoll, Carl Olsen, Willdabeast, Zeromancer
+        (<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>)
+        · <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a> (ISC)</p>
       <p class="lobby-error">${esc(error)}</p>
     </div>`;
 
@@ -83,7 +88,7 @@ export function renderWaiting(root: HTMLElement, room: RoomInfo | null, team: Te
   const copy = root.querySelector<HTMLButtonElement>("#copy");
   if (copy) {
     copy.onclick = async () => {
-      try { await navigator.clipboard.writeText(link); copy.textContent = "คัดลอกแล้ว ✓"; }
+      try { await navigator.clipboard.writeText(link); copy.innerHTML = `คัดลอกแล้ว ${ico("check")}`; }
       catch { root.querySelector<HTMLInputElement>("#link")!.select(); }
     };
   }

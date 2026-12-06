@@ -7,6 +7,7 @@ import { CHARACTERS } from "../data/characters";
 import { spawnTiles } from "../core/game";
 import { hasStatus } from "../core/effects";
 import { buildModel } from "./voxelModels";
+import { BOARD_STATUS, drawIcon, fillIconText, hasIcon } from "./icons";
 import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable, laneOf } from "../data/map";
 import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 import type { Highlights } from "./BoardView";
@@ -393,8 +394,10 @@ export class BoardView3D {
     this.dynamic.add(line);
   }
 
+  /** ป้ายลอยบนช่อง: ชื่อไอคอน (icons.ts) หรือข้อความ */
   private icon(p: Pos, text: string, h = TOP + 0.45, scale = 0.45): void {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.textTex(text, "#1d1d1f", 64, false), depthWrite: false }));
+    const map = hasIcon(text) ? this.iconTex(text) : this.textTex(text, "#1d1d1f", 64, false);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthWrite: false }));
     s.position.copy(this.world(p, h));
     s.scale.set(scale, scale, 1);
     s.renderOrder = 3;
@@ -407,7 +410,7 @@ export class BoardView3D {
 
     for (const z of state.zones) {
       if (z.kind === "seed") {
-        this.icon(z.center, "🌱", TOP + 0.3, 0.4);
+        this.icon(z.center, "seed", TOP + 0.3, 0.4);
         this.icon(z.center, String(z.growIn), TOP + 0.75, 0.3);
         continue;
       }
@@ -421,8 +424,8 @@ export class BoardView3D {
 
     for (const p of hl.moves) { this.mark(p, "#2ecc40", 0.62, TOP + 0.02, 0.9); this.outline(p, "#1b7a2a"); }
     for (const p of hl.attackRange ?? []) this.mark(p, "#ff3b30", 0.2);
-    for (const p of hl.plantPick ?? []) { this.mark(p, "#6a994e", 0.5); this.icon(p, "🌱"); }
-    for (const p of hl.spawnPick ?? []) { this.mark(p, "#2ecc71", 0.6); this.icon(p, "📍"); }
+    for (const p of hl.plantPick ?? []) { this.mark(p, "#6a994e", 0.5); this.icon(p, "seed"); }
+    for (const p of hl.spawnPick ?? []) { this.mark(p, "#2ecc71", 0.6); this.icon(p, "pin"); }
     for (const p of hl.skillTiles) this.mark(p, "#9b5de5", 0.5, TOP + 0.02, 0.88);
     for (const p of hl.preview) {
       this.mark(p, hl.previewColor ?? "#ff3b30", 0.55, TOP + 0.03);
@@ -486,7 +489,7 @@ export class BoardView3D {
         }
       }
       // ป้ายเลือดป้อมอยู่ด้านนอกแผนที่ (ไม่ทับตัวละครที่ยืนหน้าป้อม) · มีทุกเลน เพราะกล้องเห็นทีละเลน
-      const tex = this.barTex(`🏰 ${t.hp}/${t.maxHp}`, t.hp / t.maxHp, hl.tower === t.team);
+      const tex = this.barTex(`${t.hp}/${t.maxHp}`, t.hp / t.maxHp, hl.tower === t.team);
       for (const lx of [2, 7.5, 13]) {
         const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
         label.position.set(lx, TOP + 0.2, z + (t.team === "A" ? 1.1 : -1.1));
@@ -511,8 +514,7 @@ export class BoardView3D {
       seen.add(u.uid);
       const selected = hl.selected?.uid === u.uid;
       const targeted = hl.targets.some((t) => t.uid === u.uid);
-      const icons = [hasStatus(u, "stun") && "💫", hasStatus(u, "slow") && "🐌", hasStatus(u, "shield") && "🛡️", hasStatus(u, "taunted") && "😡"]
-        .filter(Boolean).join("");
+      const icons = BOARD_STATUS.filter(([k]) => hasStatus(u, k as never)).map(([k]) => k).join(",");
       const key = `${u.defId}|${u.team}|${u.hp}|${u.maxHp}|${icons}|${selected}|${targeted}`;
       let obj = this.units.get(u.uid);
       const target = this.world(u.pos, TOP);
@@ -666,12 +668,9 @@ export class BoardView3D {
       ctx.fillRect(bx, by, bw, 14);
       ctx.fillStyle = u.hp / u.maxHp > 0.3 ? "#2ecc71" : "#ff9f1c";
       ctx.fillRect(bx, by, bw * Math.max(0, u.hp / u.maxHp), 14);
-      if (icons) {
-        ctx.font = "30px sans-serif";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "top";
-        ctx.fillText(icons, 0, 0);
-      }
+      icons.split(",").filter(Boolean).forEach((k, i) => {
+        drawIcon(ctx, k, 18 + i * 34, 18, 32, BOARD_STATUS.find(([n]) => n === k)![1], "#fff");
+      });
     }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -704,6 +703,20 @@ export class BoardView3D {
     return tex;
   }
 
+  private iconTex(name: string): THREE.CanvasTexture {
+    const key = `icon|${name}`;
+    const hit = this.texCache.get(key);
+    if (hit) return hit;
+    const c = document.createElement("canvas");
+    c.width = c.height = 96;
+    const color = name === "seed" ? "#2d6a4f" : name === "pin" ? "#1b4332" : "#1d1d1f";
+    drawIcon(c.getContext("2d")!, name, 48, 48, 76, color, "#fff");
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.texCache.set(key, tex);
+    return tex;
+  }
+
   private barTex(text: string, frac: number, danger: boolean): THREE.CanvasTexture {
     const c = document.createElement("canvas");
     c.width = 256; c.height = 80;
@@ -716,7 +729,7 @@ export class BoardView3D {
     ctx.font = "bold 30px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(text, 128, 30);
+    fillIconText(ctx, "tower", text, 128, 30, 30, "#fff");
     ctx.fillStyle = "#555";
     ctx.fillRect(28, 54, 200, 10);
     ctx.fillStyle = "#2ecc71";

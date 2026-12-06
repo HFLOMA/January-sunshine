@@ -6,6 +6,7 @@ import { CHARACTERS, PLAYABLE } from "../data/characters";
 import { KITS } from "../data/skills";
 import type { Teams } from "../core/game";
 import type { TeamId } from "../core/types";
+import { ico } from "./icons";
 
 export interface OnlinePick {
   team: TeamId;
@@ -42,7 +43,7 @@ export class PickScreen {
         <p>เลือก ${this.size} ตัว · เลือกตัวซ้ำได้ · คลิกการ์ดเพื่อเพิ่ม คลิกตัวในทีมเพื่อเอาออก</p>
         <div class="slots">
           ${Array.from({ length: this.size }, (_, i) => mine[i]
-            ? `<button class="slot filled" data-remove="${i}" title="เอาออก">${this.portrait(mine[i], "portrait sm")}<small>${CHARACTERS[mine[i]].name} ✕</small></button>`
+            ? `<button class="slot filled" data-remove="${i}" title="เอาออก">${this.portrait(mine[i], "portrait sm")}<small>${CHARACTERS[mine[i]].name} ${ico("close")}</small></button>`
             : `<div class="slot empty">ว่าง</div>`).join("")}
         </div>
         ${team === "B" && !this.online ? `<p class="mini">ฝั่ง A เลือก: ${this.picks.A.map((id) => CHARACTERS[id].name).join(", ")}</p>` : ""}

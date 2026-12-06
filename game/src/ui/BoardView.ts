@@ -4,6 +4,7 @@
 import { CHARACTERS } from "../data/characters";
 import { spawnTiles } from "../core/game";
 import { hasStatus } from "../core/effects";
+import { BOARD_STATUS, drawIcon, fillIconText } from "./icons";
 import { isWalkable, laneOf } from "../data/map";
 import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 
@@ -262,19 +263,12 @@ export class BoardView {
     for (const p of hl.plantPick ?? []) {
       this.tileMark(p, "rgba(106,153,78,0.45)", 2);
       const s = this.toScreen(p);
-      ctx.font = "16px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("🌱", s.x * TILE + TILE / 2, s.y * TILE + TILE / 2);
+      drawIcon(ctx, "seed", s.x * TILE + TILE / 2, s.y * TILE + TILE / 2, 18, "#2d6a4f", "#fff");
     }
     for (const p of hl.spawnPick ?? []) {
       this.tileMark(p, "rgba(46,204,113,0.55)", 2);
       const s = this.toScreen(p);
-      ctx.fillStyle = "#1b4332";
-      ctx.font = "16px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("📍", s.x * TILE + TILE / 2, s.y * TILE + TILE / 2);
+      drawIcon(ctx, "pin", s.x * TILE + TILE / 2, s.y * TILE + TILE / 2, 18, "#1b4332", "#fff");
     }
     for (const p of hl.skillTiles) this.tileMark(p, "rgba(155,93,229,0.45)", 3);
     // พรีวิวพื้นที่สกิล: สีของตัวละคร + กรอบ
@@ -308,7 +302,7 @@ export class BoardView {
       // เลขเลือดป้อมแสดงทุกเลน (ป้อมยาวเต็มแถว กล้องเห็นทีละเลน)
       for (const lane of [0, 1, 2]) {
         const cols = t.tiles.filter((p) => laneOf(p.x) === lane && isWalkable(p)).map((p) => this.toScreen(p).x);
-        if (cols.length) ctx.fillText(`🏰 ${t.hp}/${t.maxHp}`, ((Math.min(...cols) + Math.max(...cols) + 1) / 2) * TILE, y + TILE / 2 + 1);
+        if (cols.length) fillIconText(ctx, "tower", `${t.hp}/${t.maxHp}`, ((Math.min(...cols) + Math.max(...cols) + 1) / 2) * TILE, y + TILE / 2 + 1, 14, "#fff");
       }
       // เลนที่พลัง zuse กันอยู่: กรอบเหลือง
       state.laneShield?.[t.team]?.forEach((until, lane) => {
@@ -358,7 +352,7 @@ export class BoardView {
       ctx.font = "bold 14px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(`⚡ zuse ${u.hp}`, x0 + TILE, cy);
+      fillIconText(ctx, "zuse", `zuse ${u.hp}`, x0 + TILE, cy, 14, "#1d1d1f");
       return;
     }
 
@@ -410,18 +404,9 @@ export class BoardView {
     ctx.fillStyle = "#2ecc71";
     ctx.fillRect(bx, by, w * (u.hp / u.maxHp), 4);
 
-    const icons = [
-      hasStatus(u, "stun") && "💫",
-      hasStatus(u, "slow") && "🐌",
-      hasStatus(u, "shield") && "🛡️",
-      hasStatus(u, "taunted") && "😡",
-    ].filter(Boolean).join("");
-    if (icons) {
-      ctx.font = "12px sans-serif";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "top";
-      ctx.fillText(icons, s.x * TILE + 1, s.y * TILE + 1);
-    }
+    BOARD_STATUS.filter(([k]) => hasStatus(u, k as never)).forEach(([k, color], i) => {
+      drawIcon(ctx, k, s.x * TILE + 8 + i * 13, s.y * TILE + 8, 13, color, "#fff");
+    });
 
     if (hl.selected?.uid === u.uid) this.ring(cx, cy, r + 4, "#ffd60a");
     if (targeted) this.ring(cx, cy, r + 4, "#ff3b30");

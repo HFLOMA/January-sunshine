@@ -20,6 +20,7 @@ import { KITS, findSkill } from "../data/skills";
 import type { Transport } from "../transport/Transport";
 import type { GameEvent, Pos, Status, TeamId, Unit } from "../core/types";
 import { BoardView, type Highlights } from "./BoardView";
+import { ico, withIcons } from "./icons";
 import type { BoardView3D } from "./BoardView3D";
 
 const VIEW_KEY = "js-board-view";
@@ -28,14 +29,16 @@ const VIEW_KEY = "js-board-view";
 type Mode = "act" | "plant";
 type Menu = null | "main" | "skills";
 
-const STATUS_TEXT: Record<Status["kind"], string> = {
-  stun: "💫 stun", slow: "🐌 ช้าลง", shield: "🛡️ โล่", goldStack: "🪙 god of gold",
-  hiiroRapid: "⚡ ตีเร็ว ×2", pantyMark: "🩲 เครื่องหมาย", pangkoDominant: "🔆 dominant",
-  pangkoAromatic: "🌀 aromatic", mesuMark: "🐍 กลิ่นเทวา", mesuFrenzy: "🩸 อสุรา: ตีปกติแรง ×2 + ดูดเลือด 100% · S1 พุ่ง 4 ช่อง",
-  tripleNext: "🍺 ตี 3 ครั้งเทิร์นหน้า", regenLost: "💚 ฟื้นฟู", alcohol: "🍾 alcoholism",
-  taunted: "😡 โดนยั่วยุ", unstoppable: "🗿 unstoppable", kayRage: "🔥 ล้างบาง",
-  antiHeal: "🩹 ฟื้นเลือดลด 35%",
+// {i:ชื่อ} = ไอคอน (แปลงด้วย withIcons)
+const STATUS_TEXT_RAW: Record<Status["kind"], string> = {
+  stun: "{i:stun} stun", slow: "{i:slow} ช้าลง", shield: "{i:shield} โล่", goldStack: "{i:goldStack} god of gold",
+  hiiroRapid: "{i:hiiroRapid} ตีเร็ว ×2", pantyMark: "{i:pantyMark} เครื่องหมาย", pangkoDominant: "{i:pangkoDominant} dominant",
+  pangkoAromatic: "{i:pangkoAromatic} aromatic", mesuMark: "{i:mesuMark} กลิ่นเทวา", mesuFrenzy: "{i:mesuFrenzy} อสุรา: ตีปกติแรง ×2 + ดูดเลือด 100% · S1 พุ่ง 4 ช่อง",
+  tripleNext: "{i:tripleNext} ตี 3 ครั้งเทิร์นหน้า", regenLost: "{i:regenLost} ฟื้นฟู", alcohol: "{i:alcohol} alcoholism",
+  taunted: "{i:taunted} โดนยั่วยุ", unstoppable: "{i:unstoppable} unstoppable", kayRage: "{i:kayRage} ล้างบาง",
+  antiHeal: "{i:antiHeal} ฟื้นเลือดลด 35%",
 };
+const STATUS_TEXT = Object.fromEntries(Object.entries(STATUS_TEXT_RAW).map(([k, v]) => [k, withIcons(v)])) as Record<Status["kind"], string>;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -152,6 +155,8 @@ export class App {
     const toggle = (btn: string, panel: string, after?: () => void) => {
       $(btn).onclick = () => { $(panel).hidden = !$(panel).hidden; $(btn).classList.toggle("on", !$(panel).hidden); after?.(); this.render(); };
     };
+    // ปุ่มใน index.html ที่มี data-ico → ใส่ไอคอนนำหน้าข้อความเดิม
+    document.querySelectorAll<HTMLElement>("#game [data-ico]").forEach((b) => { if (!b.querySelector("svg")) b.insertAdjacentHTML("afterbegin", ico(b.dataset.ico!)); });
     toggle("btn-map", "minimap");
     toggle("btn-log", "log");
     toggle("btn-info", "drawer", () => { if ($("drawer").hidden) this.shopOpen = false; });
@@ -248,7 +253,7 @@ export class App {
     const show3d = use3d && !!this.board3d;
     $("board").hidden = show3d;
     $("board3d").hidden = !show3d;
-    $("view-toggle").textContent = use3d ? "▦ 2D" : "🧊 3D";
+    $("view-toggle").innerHTML = use3d ? `${ico("view2d")} 2D` : `${ico("view3d")} 3D`;
     this.renderBoard();
   }
 
@@ -299,11 +304,11 @@ export class App {
         const caster = this.unit(e.uid);
         this.boards().forEach((b) => b.flash(e.tiles, caster ? CHARACTERS[caster.defId].color : "#ff9f1c"));
       } else if (e.type === "damaged") {
-        this.boards().forEach((b) => b.floatText(e.at, `${e.crit ? "💥" : "-"}${e.amount}`, e.crit ? "#f77f00" : "#d62828", e.crit ? 20 : 16));
+        this.boards().forEach((b) => b.floatText(e.at, `-${e.amount}${e.crit ? "!" : ""}`, e.crit ? "#f77f00" : "#d62828", e.crit ? 20 : 16));
       } else if (e.type === "healed") {
         this.boards().forEach((b) => b.floatText(e.at, `+${e.amount}`, "#2a9d8f"));
       } else if (e.type === "turnStarted") {
-        for (const u of s.units) if (u.pos && u.team !== "N") this.boards().forEach((b) => b.floatText(u.pos!, "+1 💧", "#3a86ff", 13));
+        for (const u of s.units) if (u.pos && u.team !== "N") this.boards().forEach((b) => b.floatText(u.pos!, "+1 มานา", "#3a86ff", 13));
       } else if (e.type === "towerDamaged") {
         this.boards().forEach((b) => b.floatText(s.towers[e.team].pos, `-${e.amount}`, "#d62828"));
       }
@@ -523,10 +528,10 @@ export class App {
 
     const enemy: TeamId = viewer === "A" ? "B" : "A";
     $("turn").innerHTML = s.winner
-      ? `<b>🏆 ฝั่ง ${s.winner} ชนะ</b>`
+      ? `<b>${ico("win")} ฝั่ง ${s.winner} ชนะ</b>`
       : `<b>รอบที่ ${s.turn}</b> · <span class="team-tag team-${s.activeTeam}">ตาฝั่ง ${s.activeTeam}</span>
-         ${this.actingUnit() ? `<small>▶ ${this.nameOf(this.actingUnit()!)}</small>` : ""}
-         <small>ฆ่า ${s.kills[viewer]}/${RULES.killsToWin} · 💰${s.gold[viewer]}</small>`;
+         ${this.actingUnit() ? `<small>${ico("play")} ${this.nameOf(this.actingUnit()!)}</small>` : ""}
+         <small>ฆ่า ${s.kills[viewer]}/${RULES.killsToWin} · ${ico("gold")} ${s.gold[viewer]}</small>`;
     $("turn").innerHTML += this.notice;
 
     $("team").innerHTML = `<h4>ทีมเรา (ฝั่ง ${viewer}) · ป้อม ${s.towers[viewer].hp}</h4>` +
@@ -545,10 +550,10 @@ export class App {
 
     // วิธีเล่น (แทนปุ่ม Walk / Basic attack / Skill เดิม)
     const tips = [
-      can("move") && "🟩 กดช่องเขียว = เดิน",
-      can("attack") && "🟥 กดศัตรูกรอบแดง = ตี",
-      sel && sel.pos && isPending(s, sel) && "👆 กดตัวเองซ้ำ = เมนู (สกิล / ไอเทม / จบตา)",
-      this.mode === "plant" && `🌱 กดช่องที่มีรูปเมล็ด = วาง (${sel?.stacks.seeds ?? 0}) · คลิกขวา = ข้าม`,
+      can("move") && `<i class="sw sw-move"></i> กดช่องเขียว = เดิน`,
+      can("attack") && `<i class="sw sw-attack"></i> กดศัตรูกรอบแดง = ตี`,
+      sel && sel.pos && isPending(s, sel) && `${ico("tap")} กดตัวเองซ้ำ = เมนู (สกิล / ไอเทม / จบตา)`,
+      this.mode === "plant" && `${ico("seed")} กดช่องที่มีรูปเมล็ด = วาง (${sel?.stacks.seeds ?? 0}) · คลิกขวา = ข้าม`,
     ].filter(Boolean);
     $("actions").innerHTML = this.myTurn() && sel ? `<div class="tips">${tips.map((t) => `<div>${t}</div>`).join("")}</div>` : "";
     const acting = this.actingUnit();
@@ -556,9 +561,9 @@ export class App {
 
     const aimSkill = sel && this.aimingSkill ? findSkill(sel.defId, this.aimingSkill) : undefined;
     $("confirm").innerHTML = aimSkill ? `
-      <span>✨ <b>${aimSkill.name}</b>${aimSkill.targets ? (this.aimTarget ? " · กดช่องเดิมซ้ำ หรือ ✔" : " · เลือกช่องสีม่วง") : ""}</span>
-      <button id="skill-ok" class="primary" ${aimSkill.targets && !this.aimTarget ? "disabled" : ""}>✔ ใช้สกิล</button>
-      <button id="skill-cancel">✖ ยกเลิก</button>` : "";
+      <span>${ico("skill")} <b>${aimSkill.name}</b>${aimSkill.targets ? (this.aimTarget ? " · กดช่องเดิมซ้ำ หรือปุ่มใช้สกิล" : " · เลือกช่องสีม่วง") : ""}</span>
+      <button id="skill-ok" class="primary" ${aimSkill.targets && !this.aimTarget ? "disabled" : ""}>${ico("check")} ใช้สกิล</button>
+      <button id="skill-cancel">${ico("close")} ยกเลิก</button>` : "";
     $("confirm").hidden = !aimSkill;
     if (aimSkill) {
       $("skill-ok").onclick = () => this.confirmSkill();
@@ -569,14 +574,14 @@ export class App {
       ? this.statusChips(sel)
       : `<small class="muted">ไม่มีบัฟ/ดีบัฟ</small>`;
     if (sel?.awaitingDeploy && sel.team === s.activeTeam) {
-      $("buffs").innerHTML = `<span class="status deploy">📍 เลือกช่องสีเขียวหน้าป้อมเพื่อให้ ${this.nameOf(sel)} ลงกระดาน</span>`;
+      $("buffs").innerHTML = `<span class="status deploy">${ico("pin")} เลือกช่องสีเขียวหน้าป้อมเพื่อให้ ${this.nameOf(sel)} ลงกระดาน</span>`;
     }
     const left = sel ? RULES.actionsPerTurn - sel.actionsUsed.length : 0;
     $("acts").innerHTML = `Act's left: <b>${left}</b>${sel?.actionsUsed.length ? ` <small>(ใช้: ${sel.actionsUsed.join(", ")})</small>` : ""}`;
     // พลัง zuse (patch v0.2): กดใช้ได้ในตาของเรา ไม่เสีย action
     const charge = s.zuseCharge?.[viewer];
     if (charge != null && this.myTurn()) {
-      $("acts").innerHTML += `<div class="zuse">⚡ พลัง zuse (ใช้ได้ถึงรอบ ${charge}) กันป้อม:
+      $("acts").innerHTML += `<div class="zuse">${ico("zuse")} พลัง zuse (ใช้ได้ถึงรอบ ${charge}) กันป้อม:
         ${LANE_NAMES.map((n, i) => `<button data-zuse="${i}">${n}</button>`).join("")}</div>`;
       $("acts").querySelectorAll<HTMLButtonElement>("[data-zuse]").forEach((b) => {
         b.onclick = () => { this.send({ type: "zuseShield", lane: Number(b.dataset.zuse) as 0 | 1 | 2 }); this.render(); };
@@ -601,7 +606,7 @@ export class App {
     $<HTMLButtonElement>("end-turn").disabled = !this.myTurn();
     if (!this.myTurn() && !s.winner) $("end-turn").textContent = `ตาฝั่ง ${s.activeTeam}...`;
 
-    $("log").innerHTML = s.log.slice(-8).map((l) => `<div>${l}</div>`).join("");
+    $("log").innerHTML = s.log.slice(-8).map((l) => `<div>${withIcons(l)}</div>`).join("");
     this.renderMenu();
     if (this.hoverUid) this.showHoverCard(this.hoverUid);
   }
@@ -622,10 +627,10 @@ export class App {
     if (this.menu === "main") {
       el.className = "radial";
       el.innerHTML = `
-        <button class="r-top r-skill" data-m="skills" ${canSkill ? "" : "disabled"}>✨<span>Skill</span></button>
-        <button class="r-left r-end" data-m="end">⏹<span>จบตา</span></button>
-        <button class="r-right r-item" data-m="item">🎒<span>Item</span></button>
-        <button class="r-bottom r-back" data-m="back">↩</button>`;
+        <button class="r-top r-skill" data-m="skills" ${canSkill ? "" : "disabled"}>${ico("skill")}<span>Skill</span></button>
+        <button class="r-left r-end" data-m="end">${ico("end")}<span>จบตา</span></button>
+        <button class="r-right r-item" data-m="item">${ico("bag")}<span>Item</span></button>
+        <button class="r-bottom r-back" data-m="back">${ico("back")}</button>`;
     } else {
       el.className = "radial list";
       const kit = KITS[sel.defId];
@@ -634,13 +639,13 @@ export class App {
         const cd = sel.cooldowns[sk.id] ?? 0;
         return `<button class="r-row" data-skill="${sk.id}" ${why ? "disabled" : ""} title="${why ?? sk.desc}">
           <b>${["S1", "S2", "Ult"][i]}</b> ${sk.name}
-          <small>💧${sk.mana}${cd ? ` · ⏳${cd}` : ""}${why ? ` · ${why}` : ""}</small></button>`;
+          <small>${ico("mana")}${sk.mana}${cd ? ` · ${ico("cooldown")}${cd}` : ""}${why ? ` · ${why}` : ""}</small></button>`;
       });
       if (sel.defId === "godGenerator") {
         const n = plantTiles(s, sel).length;
-        rows.push(`<button class="r-row" data-m="plant" ${n ? "" : "disabled"}>🌱 วางเมล็ด <small>เหลือ ${sel.stacks.seeds ?? 0}${n ? "" : " · ต้องเดินก่อน"}</small></button>`);
+        rows.push(`<button class="r-row" data-m="plant" ${n ? "" : "disabled"}>${ico("seed")} วางเมล็ด <small>เหลือ ${sel.stacks.seeds ?? 0}${n ? "" : " · ต้องเดินก่อน"}</small></button>`);
       }
-      el.innerHTML = `<div class="r-head">💧 มานา ${sel.mana}</div>${rows.join("")}<button class="r-row r-back" data-m="back">↩ กลับ</button>`;
+      el.innerHTML = `<div class="r-head">${ico("mana")} มานา ${sel.mana}</div>${rows.join("")}<button class="r-row r-back" data-m="back">${ico("back")} กลับ</button>`;
     }
     el.hidden = false;
     el.querySelectorAll<HTMLButtonElement>("[data-m]").forEach((b) => {
@@ -690,10 +695,10 @@ export class App {
       const team = u.team === "N" ? "มอนสเตอร์" : mine ? "ทีมเรา" : "ศัตรู";
       el.innerHTML = `
         <div class="hc-head">${def.art ? `<img src="${def.art}" alt="">` : ""}<div><b>${def.name}</b><small class="hc-team hc-${mine ? "me" : u.team === "N" ? "n" : "foe"}">${team}</small></div></div>
-        <div class="hc-hp"><i style="width:${pct}%"></i></div><small>HP ${u.hp}/${u.maxHp}${def.monster ? ` · 💰${def.monster.gold}` : ""}</small>
+        <div class="hc-hp"><i style="width:${pct}%"></i></div><small>HP ${u.hp}/${u.maxHp}${def.monster ? ` · ${ico("gold")} ${def.monster.gold}` : ""}</small>
         <div class="stats"><span>ATK ${st.atk}</span><span>DEF ${st.def}</span><span>SPD ${st.spd}</span><span>ระยะ ${st.range}</span>${def.monster ? "" : `<span>มานา ${mine ? u.mana : "?"}</span>`}</div>
         ${u.statuses.length ? `<div class="hc-status">${this.statusChips(u)}</div>` : `<small class="muted">ไม่มีบัฟ/ดีบัฟ</small>`}
-        ${u.items.length ? `<div class="hc-items">${u.items.map((id) => ITEMS[id].icon).join(" ")}</div>` : ""}`;
+        ${u.items.length ? `<div class="hc-items">${u.items.map((id) => `<span title="${ITEMS[id].name}">${ico(ITEMS[id].icon)}</span>`).join("")}</div>` : ""}`;
     }
     this.hoverUid = uid;
     if (x !== undefined && y !== undefined) {
@@ -708,8 +713,8 @@ export class App {
     const def = CHARACTERS[u.defId];
     const pct = Math.max(0, (u.hp / u.maxHp) * 100);
     const s = this.state();
-    const mark = s.activeUid === u.uid ? "▶ " : s.acted.includes(u.uid) ? "✓ " : "";
-    const status = mark + (u.pos ? `${u.hp}/${u.maxHp}` : u.awaitingDeploy ? "📍 รอเลือกช่องเกิด" : `ตาย · เกิดใน ${u.respawnIn}`);
+    const mark = s.activeUid === u.uid ? ico("play") + " " : s.acted.includes(u.uid) ? ico("check") + " " : "";
+    const status = mark + (u.pos ? `${u.hp}/${u.maxHp}` : u.awaitingDeploy ? `${ico("pin")} รอเลือกช่องเกิด` : `ตาย · เกิดใน ${u.respawnIn}`);
     return `
       <div class="hp-row ${active ? "active" : ""} ${u.pos ? "" : "dead"} ${s.acted.includes(u.uid) ? "done" : ""}" data-uid="${u.uid}" title="${s.acted.includes(u.uid) ? "เล่นไปแล้วในรอบนี้" : ""}">
         <div class="avatar" style="background:${def.color}">${def.art ? `<img src="${def.art}" alt="">` : def.name.slice(0, 2)}</div>
@@ -736,7 +741,7 @@ export class App {
       ${extra ? `<small>${extra}</small>` : ""}
       <div class="items"><span>ไอเทม</span>${Array.from({ length: MAX_ITEM_SLOTS }, (_, i) => {
         const it = u.items[i] ? ITEMS[u.items[i]] : undefined;
-        return it ? `<i class="full" title="${it.name}: ${it.desc}">${it.icon}</i>` : "<i></i>";
+        return it ? `<i class="full" title="${it.name}: ${it.desc}">${ico(it.icon)}</i>` : "<i></i>";
       }).join("")}</div>`;
   }
 
@@ -748,7 +753,7 @@ export class App {
     const kit = KITS[u.defId];
     return `
       <div class="inspect">
-        <b>${def.name}</b> ${def.monster ? `<small>💰 ${def.monster.gold}</small>` : ""}
+        <b>${def.name}</b> ${def.monster ? `<small>${ico("gold")} ${def.monster.gold}</small>` : ""}
         <div class="stats"><span>ATK ${st.atk}</span><span>DEF ${st.def}</span><span>SPD ${st.spd}</span><span>ระยะ ${st.range}</span>${def.monster ? "" : "<span>มานา ?</span>"}</div>
         ${u.statuses.length ? `<div>${u.statuses.map((x) => `<span class="status">${STATUS_TEXT[x.kind]}</span>`).join("")}</div>` : ""}
         ${kit ? `<small>P: ${kit.passive.name} · ${kit.skills.map((x) => x.name).join(" / ")}</small>` : ""}
@@ -766,16 +771,16 @@ export class App {
       const reason = why ?? (full ? "ช่องไอเทมเต็ม" : gold < plan.cost ? "เงินไม่พอ" : "");
       const recipe = it.recipe.length ? `<small class="meta">ประกอบจาก: ${it.recipe.map((r) => ITEMS[r].name).join(" + ")}</small>` : "";
       return `<button class="shop-item" data-buy="${it.id}" ${reason ? "disabled" : ""} title="${reason}">
-        <span class="icon">${it.icon}</span>
-        <span><b>${it.name}</b> <small>💰${plan.cost}${plan.used.length ? " (ใช้ของที่มี)" : ""}</small><br><small>${it.desc}</small>${recipe}</span>
+        <span class="icon">${ico(it.icon)}</span>
+        <span><b>${it.name}</b> <small>${ico("gold")} ${plan.cost}${plan.used.length ? " (ใช้ของที่มี)" : ""}</small><br><small>${it.desc}</small>${recipe}</span>
       </button>`;
     }).join("");
     const owned = u.items.length
-      ? u.items.map((id, i) => `<button data-sell="${i}" ${why ? "disabled" : ""}>${ITEMS[id].icon} ${ITEMS[id].name} · ขาย +${Math.floor(ITEMS[id].price * 0.5)}</button>`).join("")
+      ? u.items.map((id, i) => `<button data-sell="${i}" ${why ? "disabled" : ""}>${ico(ITEMS[id].icon)} ${ITEMS[id].name} · ขาย +${Math.floor(ITEMS[id].price * 0.5)}</button>`).join("")
       : "<small>ยังไม่มีไอเทม</small>";
     return `
       <div class="shop">
-        <div class="shop-head"><b>🛒 ร้านค้า</b> · ${this.nameOf(u)} · 💰${gold}</div>
+        <div class="shop-head"><b>${ico("shop")} ร้านค้า</b> · ${this.nameOf(u)} · ${ico("gold")} ${gold}</div>
         ${why ? `<p class="msg-inline">${why}</p>` : ""}
         <div class="owned">${owned}</div>
         <h5>Lv 1</h5>${group(1)}
@@ -791,7 +796,7 @@ export class App {
     const chips = u.statuses.filter((x) => x.kind !== "goldStack")
       .map((st) => `<span class="status">${STATUS_TEXT[st.kind]}${this.statusValue(st)}${turns(st.turns)}</span>`);
     if (gold.length) {
-      chips.unshift(`<span class="status">🪙 god of gold ${gold.length} ชั้น (atk/def/spd +${gold.length})${turns(Math.max(...gold.map((g) => g.turns)))}</span>`);
+      chips.unshift(`<span class="status">${ico("goldStack")} god of gold ${gold.length} ชั้น (atk/def/spd +${gold.length})${turns(Math.max(...gold.map((g) => g.turns)))}</span>`);
     }
     return chips.join("");
   }
@@ -814,7 +819,7 @@ export class App {
             ${why ? "disabled" : ""} title="${why ?? sk.desc}">
           <b>${["Skill 1", "Skill 2", "Skill 3 (Ult)"][i]} · ${sk.name}</b>
           <small>${sk.desc}</small>
-          <small class="meta">มานา ${sk.mana} · cd ${sk.cooldown}${cd ? ` · ⏳ ${cd}` : ""}${sk.actions === 0 ? " · ไม่ใช้ act" : ""}${why ? ` · ${why}` : ""}</small>
+          <small class="meta">มานา ${sk.mana} · cd ${sk.cooldown}${cd ? ` · ${ico("cooldown")} ${cd}` : ""}${sk.actions === 0 ? " · ไม่ใช้ act" : ""}${why ? ` · ${why}` : ""}</small>
         </button>`;
       }).join("")}`;
   }
