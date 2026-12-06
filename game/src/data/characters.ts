@@ -45,6 +45,7 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     roles: ["tank", "mage"],
     species: ["god"],
     hp: 34, atk: 1, def: 0, spd: 4, range: 3,
+    art: "/art/portraits/god-generator.png", // ⚠️ เดาว่ารูปผู้หญิงมังกร+ดอกบัว = God:Generator
     color: "#8ab17d",
   },
   yellowscape: {

@@ -17,6 +17,9 @@ import { KITS, findSkill } from "../data/skills";
 import type { Transport } from "../transport/Transport";
 import type { GameEvent, Pos, Status, TeamId, Unit } from "../core/types";
 import { BoardView, type Highlights } from "./BoardView";
+import type { BoardView3D } from "./BoardView3D";
+
+const VIEW_KEY = "js-board-view";
 
 type Mode = "walk" | "attack" | "skill" | "plant";
 
@@ -33,6 +36,9 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 export class App {
   private board: BoardView;
+  /** กระดาน 3D (โหลดทีหลัง) · 2D ยังวาดอยู่เสมอเพราะใช้ทำมินิแมพ */
+  private board3d: BoardView3D | null = null;
+  private use3d = localStorage.getItem(VIEW_KEY) !== "2d";
   private selectedUid: string | null = null;
   private inspectUid: string | null = null;
   private mode: Mode = "walk";
@@ -56,15 +62,17 @@ export class App {
   private notice = "";
 
   constructor(private transport: Transport) {
-    const canvas = $<HTMLCanvasElement>("board");
-    this.board = new BoardView(canvas, $<HTMLCanvasElement>("minimap"), () => this.render());
+    this.board = new BoardView($<HTMLCanvasElement>("board"), $<HTMLCanvasElement>("minimap"), () => this.render());
+    $("view-toggle").onclick = () => this.setView(!this.use3d);
+    this.setView(this.use3d);
 
-    // คลิก = ทำ action · กดค้าง = ดูข้อมูลตัวละคร
+    // คลิก = ทำ action · กดค้าง = ดูข้อมูลตัวละคร (ใช้กับกระดานทั้ง 2D และ 3D)
+    for (const canvas of [$<HTMLCanvasElement>("board"), $<HTMLCanvasElement>("board3d")]) {
     canvas.addEventListener("pointerdown", (e) => {
       this.held = false;
       this.holdTimer = window.setTimeout(() => {
         this.held = true;
-        const tile = this.board.pickTile(e.clientX, e.clientY);
+        const tile = this.view().pickTile(e.clientX, e.clientY);
         const u = tile && unitAt(this.transport.getState(), tile);
         if (u) { this.inspectUid = u.uid; this.render(); }
       }, 450);
@@ -75,12 +83,13 @@ export class App {
     });
     canvas.addEventListener("pointerleave", () => { clearTimeout(this.holdTimer); this.hoverTile = null; this.renderBoard(); });
     canvas.addEventListener("pointermove", (e) => {
-      const t = this.board.pickTile(e.clientX, e.clientY);
+      const t = this.view().pickTile(e.clientX, e.clientY);
       if (t?.x === this.hoverTile?.x && t?.y === this.hoverTile?.y) return;
       this.hoverTile = t;
       if (this.aimingSkill) this.renderBoard();
     });
     canvas.addEventListener("contextmenu", (e) => { e.preventDefault(); this.cancelSkill(); });
+    }
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") this.cancelSkill(); });
 
     $("minimap").addEventListener("click", (e) => {
@@ -159,6 +168,31 @@ export class App {
     this.render();
   }
 
+  /** กระดานที่ใช้คลิกอยู่ตอนนี้ */
+  private view(): BoardView | BoardView3D {
+    return this.use3d && this.board3d ? this.board3d : this.board;
+  }
+
+  private boards(): (BoardView | BoardView3D)[] {
+    return this.use3d && this.board3d ? [this.board, this.board3d] : [this.board];
+  }
+
+  /** สลับกระดาน 2D / 3D (จำค่าไว้ในเครื่อง) */
+  private setView(use3d: boolean): void {
+    this.use3d = use3d;
+    localStorage.setItem(VIEW_KEY, use3d ? "3d" : "2d");
+    if (use3d && !this.board3d) {
+      import("./BoardView3D")
+        .then((m) => { this.board3d = new m.BoardView3D($<HTMLCanvasElement>("board3d"), () => this.renderBoard()); this.setView(this.use3d); })
+        .catch((err) => { console.error(err); this.message = "เครื่องนี้เปิดกระดาน 3D ไม่ได้ ใช้ 2D แทน"; this.setView(false); });
+    }
+    const show3d = use3d && !!this.board3d;
+    $("board").hidden = show3d;
+    $("board3d").hidden = !show3d;
+    $("view-toggle").textContent = use3d ? "▦ 2D" : "🧊 3D";
+    this.renderBoard();
+  }
+
   setNotice(html: string): void {
     this.notice = html;
     this.render();
@@ -203,15 +237,15 @@ export class App {
     for (const e of events) {
       if (e.type === "skillCast") {
         const caster = this.unit(e.uid);
-        this.board.flash(e.tiles, caster ? CHARACTERS[caster.defId].color : "#ff9f1c");
+        this.boards().forEach((b) => b.flash(e.tiles, caster ? CHARACTERS[caster.defId].color : "#ff9f1c"));
       } else if (e.type === "damaged") {
-        this.board.floatText(e.at, `${e.crit ? "💥" : "-"}${e.amount}`, e.crit ? "#f77f00" : "#d62828", e.crit ? 20 : 16);
+        this.boards().forEach((b) => b.floatText(e.at, `${e.crit ? "💥" : "-"}${e.amount}`, e.crit ? "#f77f00" : "#d62828", e.crit ? 20 : 16));
       } else if (e.type === "healed") {
-        this.board.floatText(e.at, `+${e.amount}`, "#2a9d8f");
+        this.boards().forEach((b) => b.floatText(e.at, `+${e.amount}`, "#2a9d8f"));
       } else if (e.type === "turnStarted") {
-        for (const u of s.units) if (u.pos && u.team !== "N") this.board.floatText(u.pos, "+1 💧", "#3a86ff", 13);
+        for (const u of s.units) if (u.pos && u.team !== "N") this.boards().forEach((b) => b.floatText(u.pos!, "+1 💧", "#3a86ff", 13));
       } else if (e.type === "towerDamaged") {
-        this.board.floatText(s.towers[e.team].pos, `-${e.amount}`, "#d62828");
+        this.boards().forEach((b) => b.floatText(s.towers[e.team].pos, `-${e.amount}`, "#d62828"));
       }
     }
   }
@@ -250,14 +284,16 @@ export class App {
     };
     // ตาอีกฝั่ง: กล้องตามตัวที่อีกฝั่งกำลังเล่น
     const watch = this.myTurn() ? undefined : this.unit(s.activeUid)?.pos ?? undefined;
-    this.board.render(s, this.viewer(), hl, this.camera ?? sel?.pos ?? watch ?? s.towers[this.viewer()].pos);
+    const cam = this.camera ?? sel?.pos ?? watch ?? s.towers[this.viewer()].pos;
+    this.board.render(s, this.viewer(), hl, cam);
+    if (this.use3d) this.board3d?.render(s, this.viewer(), hl, cam);
   }
 
   // ---------- อินพุต ----------
 
   private onClick(clientX: number, clientY: number): void {
     const s = this.state();
-    const tile = this.board.pickTile(clientX, clientY);
+    const tile = this.view().pickTile(clientX, clientY);
     if (!tile) return;
     const clicked = unitAt(s, tile);
     const sel = this.selected();
