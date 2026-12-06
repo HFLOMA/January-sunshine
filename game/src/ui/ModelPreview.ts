@@ -1,0 +1,33 @@
+// หน้าดูโมเดลตัวละครตอนพัฒนา: /?model=hiiro → โมเดลใหญ่ 3 มุม + ขนาดจริงบนช่อง
+import * as THREE from "three";
+import { buildModel } from "./voxelModels";
+
+export function previewModel(id: string): void {
+  document.body.innerHTML = "";
+  document.body.style.cssText = "margin:0;background:#cfe8c4;display:flex;gap:8px;flex-wrap:wrap;padding:8px;font-family:sans-serif";
+  const views: [string, number, number][] = [["หน้า 3/4 (มุมในเกม)", 0.35, 0.5], ["ตรงหน้า", 0, 0.25], ["ด้านหลัง", Math.PI + 0.4, 0.4]];
+  for (const [label, yaw, pitch] of views) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = `<div style="text-align:center;font-weight:bold">${label}</div>`;
+    const canvas = document.createElement("canvas");
+    canvas.width = 360; canvas.height = 420;
+    wrap.appendChild(canvas);
+    document.body.appendChild(wrap);
+    const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    const scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa77, 1.6));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+    sun.position.set(2, 4, 3);
+    scene.add(sun);
+    const m = buildModel(id);
+    if (!m) { wrap.innerHTML += "ไม่มีโมเดล"; continue; }
+    scene.add(m);
+    const tile = new THREE.Mesh(new THREE.BoxGeometry(1, 0.1, 1), new THREE.MeshLambertMaterial({ color: "#f3dfb8" }));
+    tile.position.y = -0.05;
+    scene.add(tile);
+    const cam = new THREE.OrthographicCamera(-0.8, 0.8, 0.95, -0.92, 0.1, 50);
+    cam.position.set(Math.sin(yaw) * 5 * Math.cos(pitch), 0.55 + Math.sin(pitch) * 5, Math.cos(yaw) * 5 * Math.cos(pitch));
+    cam.lookAt(0, 0.55, 0);
+    r.render(scene, cam);
+  }
+}

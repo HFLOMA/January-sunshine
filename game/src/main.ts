@@ -171,6 +171,8 @@ async function demo(): Promise<void> {
 }
 
 // รีเฟรชหน้าระหว่างเล่นออนไลน์ → กลับเข้าห้องเดิม
-if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) void demo();
+if (import.meta.env.DEV && new URLSearchParams(location.search).has("model")) {
+  void import("./ui/ModelPreview").then((m) => m.previewModel(new URLSearchParams(location.search).get("model")!));
+} else if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) void demo();
 else if (savedSession()) playOnline(null);
 else home();

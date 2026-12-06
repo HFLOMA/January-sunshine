@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { CHARACTERS } from "../data/characters";
 import { spawnTiles } from "../core/game";
 import { hasStatus } from "../core/effects";
+import { buildModel } from "./voxelModels";
 import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable, laneOf } from "../data/map";
 import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 import type { Highlights } from "./BoardView";
@@ -47,6 +48,8 @@ type Fx =
 interface UnitObj {
   group: THREE.Group;
   sprite: THREE.Sprite;
+  /** โมเดล voxel (ถ้ามี) · หมุนหน้าเข้ากล้องเสมอ */
+  model?: THREE.Group;
   key: string;
   /** ตำแหน่งที่แสดงอยู่ (เลื่อนไปหาตำแหน่งจริงแบบนุ่ม ๆ) */
   shown: THREE.Vector3;
@@ -314,11 +317,12 @@ export class BoardView3D {
     for (const u of this.units.values()) {
       const p = u.sprite.userData.pos as Pos | undefined;
       if (!p) continue;
-      const base = u.shown.clone().add(new THREE.Vector3(0, u.sprite.position.y, 0)).project(this.cam);
+      const hit = u.sprite.userData.hit as { base: number; w: number; h: number } | undefined;
+      const base = u.shown.clone().add(new THREE.Vector3(0, hit ? hit.base : u.sprite.position.y, 0)).project(this.cam);
       const bx = rect.left + ((base.x + 1) / 2) * rect.width;
       const by = rect.top + ((1 - base.y) / 2) * rect.height;
-      const w = u.sprite.scale.x * this.ppu;
-      const h = u.sprite.scale.y * this.ppu;
+      const w = (hit ? hit.w : u.sprite.scale.x) * this.ppu;
+      const h = (hit ? hit.h : u.sprite.scale.y) * this.ppu;
       if (Math.abs(clientX - bx) <= w / 2 && clientY <= by + 4 && clientY >= by - h) {
         const d = Math.hypot(clientX - bx, clientY - (by - h / 2));
         if (!best || d < best.d) best = { p, d };
@@ -582,10 +586,25 @@ export class BoardView3D {
       mg.add(ear, ear.clone().translateX(0.34));
     }
 
+    // ตัวที่มีโมเดล 3D แล้ว: โมเดลยืนบนช่อง + ป้ายหน้าเล็ก ๆ ลอยเหนือหัว
+    const model = def.monster ? null : buildModel(u.defId);
+    if (model) {
+      // ตัวใหญ่กว่าช่องนิดนึง + เอนหลัง: กล้องมองจากบนลงมาชัน ไม่เอนจะเห็นแต่หัว
+      model.scale.setScalar(1.35);
+      model.rotation.order = "YXZ";
+      model.rotation.x = -0.5; // เอนหลัง: หน้าเงยขึ้นหากล้องที่อยู่สูง
+      group.add(model);
+    }
+
     // รูปตัวละครวาดทับทุกอย่าง: ไม่โดนป้อม/ต้นไม้บัง (เกมวางแผนต้องเห็นตัวเสมอ)
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false }));
     sprite.center.set(0.5, 0);
-    if (def.monster) {
+    if (model) {
+      sprite.scale.set(0.5, 0.61, 1);
+      sprite.position.y = 1.75;
+      // จุดกดได้ (หน่วยโลก)
+      sprite.userData.hit = { base: 0, w: 1.0, h: 1.05 }; // แค่ลำตัว: ส่วนบนจอทับช่องข้างหน้า (กดช่องนั้นต้องได้)
+    } else if (def.monster) {
       sprite.scale.set(0.5 * (big > 1 ? 1.8 : 1), 0.3 * (big > 1 ? 1.8 : 1), 1);
       sprite.position.y = big > 1 ? 1.0 : 0.62;
     } else {
@@ -594,7 +613,7 @@ export class BoardView3D {
     }
     sprite.renderOrder = 6;
     group.add(sprite);
-    return { group, sprite, key: "", shown: new THREE.Vector3(), target: new THREE.Vector3() };
+    return { group, sprite, model: model ?? undefined, key: "", shown: new THREE.Vector3(), target: new THREE.Vector3() };
   }
 
   // ---------- รูปบน canvas ----------
@@ -739,6 +758,8 @@ export class BoardView3D {
       } else u.shown.copy(u.target);
       const hop = Math.min(0.15, u.shown.distanceTo(u.target) * 0.3); // กระโดดนิดนึงตอนเดิน
       u.group.position.set(u.shown.x, u.shown.y + hop, u.shown.z);
+      // หันหน้าเข้ากล้อง (เอียง 3/4 นิดนึงให้เห็นความหนา)
+      if (u.model) u.model.rotation.y = this.yawShown + 0.35;
     }
     return moving;
   }
