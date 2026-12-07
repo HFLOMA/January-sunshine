@@ -55,6 +55,31 @@ interface UnitObj {
   /** ตำแหน่งที่แสดงอยู่ (เลื่อนไปหาตำแหน่งจริงแบบนุ่ม ๆ) */
   shown: THREE.Vector3;
   target: THREE.Vector3;
+  /** เดินแบบกระโดดดึ๋ง ๆ ทีละช่อง: ช่องที่ยังต้องกระโดดไป */
+  hops: THREE.Vector3[];
+  /** จุดเริ่มของการกระโดดครั้งนี้ */
+  hopFrom: THREE.Vector3;
+  /** ความคืบหน้าของการกระโดดครั้งนี้ 0..1 */
+  hopT: number;
+  /** ยุบตัวตอนลงพื้น 1 → 0 */
+  land: number;
+}
+
+/** เวลากระโดด 1 ช่อง (วินาที) / ความสูง (หน่วยช่อง) */
+const HOP_TIME = 0.2;
+const HOP_HEIGHT = 0.32;
+const MODEL_SCALE = 1.1;
+
+/** ช่องที่เดินผ่านจาก prev ไป now (ดูจาก unit.walked) · ไม่รู้ทาง = กระโดดตรงไปทีเดียว */
+function hopPath(walked: Pos[], prev: Pos, now: Pos): Pos[] {
+  let i = walked.length - 1;
+  while (i >= 0 && !(walked[i].x === prev.x && walked[i].y === prev.y)) i--;
+  const path = walked.slice(i + 1);
+  const last = path[path.length - 1];
+  const steps = [prev, ...path];
+  const ok = last && last.x === now.x && last.y === now.y && path.length <= 10 &&
+    steps.every((p, k) => k === 0 || Math.abs(p.x - steps[k - 1].x) + Math.abs(p.y - steps[k - 1].y) === 1);
+  return ok ? path : [now];
 }
 
 export class BoardView3D {
@@ -525,6 +550,14 @@ export class BoardView3D {
         this.units.set(u.uid, obj);
         this.scene.add(obj.group);
       }
+      const prev = obj.sprite.userData.pos as Pos | undefined;
+      if (prev && (prev.x !== u.pos.x || prev.y !== u.pos.y) && obj.model) {
+        // เดินไปที่ใหม่ → กระโดดทีละช่องตามทางที่เดิน
+        const lift = target.clone().sub(this.world(u.pos, TOP));
+        obj.hopFrom.copy(obj.shown);
+        obj.hopT = 0;
+        obj.hops = hopPath(u.walked, prev, u.pos).map((p) => this.world(p, TOP).add(lift));
+      }
       obj.target.copy(target);
       obj.sprite.userData.pos = { ...u.pos };
       if (obj.key !== key) {
@@ -592,7 +625,7 @@ export class BoardView3D {
     const model = def.monster ? null : buildModel(u.defId);
     if (model) {
       // พอดีช่อง + เอนหลัง: กล้องมองจากบนลงมาชัน ไม่เอนจะเห็นแต่หัว
-      model.scale.setScalar(1.1);
+      model.scale.setScalar(MODEL_SCALE);
       model.rotation.order = "YXZ";
       model.rotation.x = -0.5; // เอนหลัง: หน้าเงยขึ้นหากล้องที่อยู่สูง
       group.add(model);
@@ -615,7 +648,8 @@ export class BoardView3D {
     }
     sprite.renderOrder = 6;
     group.add(sprite);
-    return { group, sprite, model: model ?? undefined, key: "", shown: new THREE.Vector3(), target: new THREE.Vector3() };
+    return { group, sprite, model: model ?? undefined, key: "", shown: new THREE.Vector3(), target: new THREE.Vector3(),
+      hops: [], hopFrom: new THREE.Vector3(), hopT: 0, land: 0 };
   }
 
   // ---------- รูปบน canvas ----------
@@ -765,12 +799,37 @@ export class BoardView3D {
     const dy = this.yaw - this.yawShown;
     if (Math.abs(dy) > 1e-3) { this.yawShown += dy * k; moving = true; } else this.yawShown = this.yaw;
     for (const u of this.units.values()) {
-      if (u.shown.distanceToSquared(u.target) > 1e-4) {
+      let lift = 0;
+      let squash = 0; // + = ยุบ (เตี้ยลง/อ้วนขึ้น) · - = ยืด
+      if (u.hops.length) {
+        // กระโดดดึ๋ง ๆ ทีละช่อง: ย่อตัวก่อนกระโดด → ยืดตัวกลางอากาศ → ยุบตอนลงพื้น
+        moving = true;
+        u.hopT += dt / HOP_TIME;
+        while (u.hopT >= 1 && u.hops.length) { u.hopFrom.copy(u.hops.shift()!); u.hopT -= 1; }
+        if (!u.hops.length) { u.shown.copy(u.hopFrom); u.hopT = 0; u.land = 1; }
+        else {
+          const t = u.hopT;
+          const e = t * t * (3 - 2 * t);
+          u.shown.lerpVectors(u.hopFrom, u.hops[0], e);
+          lift = HOP_HEIGHT * 4 * t * (1 - t);
+          squash = t < 0.15 ? 0.22 * (1 - t / 0.15) : -0.12 * Math.sin(((t - 0.15) / 0.85) * Math.PI);
+        }
+      } else if (u.shown.distanceToSquared(u.target) > 1e-4) {
         u.shown.lerp(u.target, 1 - Math.exp(-dt * 12));
+        lift = Math.min(0.15, u.shown.distanceTo(u.target) * 0.3);
         moving = true;
       } else u.shown.copy(u.target);
-      const hop = Math.min(0.15, u.shown.distanceTo(u.target) * 0.3); // กระโดดนิดนึงตอนเดิน
-      u.group.position.set(u.shown.x, u.shown.y + hop, u.shown.z);
+      if (u.land > 0) {
+        u.land = Math.max(0, u.land - dt / 0.22);
+        squash += 0.25 * Math.sin(u.land * Math.PI) * u.land;
+        moving = true;
+      }
+      u.group.position.set(u.shown.x, u.shown.y + lift, u.shown.z);
+      if (u.model) {
+        const sy = 1 - squash;
+        const sx = 1 / Math.sqrt(sy); // ปริมาตรเท่าเดิม: เตี้ยลงก็อ้วนขึ้น
+        u.model.scale.set(MODEL_SCALE * sx, MODEL_SCALE * sy, MODEL_SCALE * sx);
+      }
       // หันหน้าเข้ากล้อง (เอียง 3/4 นิดนึงให้เห็นความหนา)
       if (u.model) u.model.rotation.y = this.yawShown + 0.35;
     }

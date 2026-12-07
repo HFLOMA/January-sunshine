@@ -30,14 +30,20 @@ export type ClientMsg =
   | { t: "pick"; defIds: string[] }
   | { t: "cmd"; cmd: Command }
   | { t: "rematch" }
-  | { t: "leave" };
+  | { t: "leave" }
+  /** เช็กว่ายังต่ออยู่ + state ตรงกับเซิร์ฟเวอร์ไหม (ทุกไม่กี่วินาที) */
+  | { t: "ping" }
+  /** ขอ state ล่าสุดใหม่ (ตอนรู้ว่าตกหล่น) */
+  | { t: "sync" };
 
 export type ServerMsg =
   /** เข้าห้องสำเร็จ: เก็บ token ไว้กลับเข้าห้องเดิมตอนเน็ตหลุด/รีเฟรช */
   | { t: "session"; code: string; token: string; team: TeamId }
   | { t: "room"; room: RoomInfo }
   /** state ที่กรองแล้วสำหรับฝั่งนี้ (ซ่อนมานาฝั่งตรงข้าม) */
-  | { t: "state"; state: GameState; events: GameEvent[] }
+  | { t: "state"; state: GameState; events: GameEvent[]; seq: number }
+  /** ตอบ ping · seq = เลข state ล่าสุดของห้อง (ไม่อยู่ในเกม = -1) */
+  | { t: "pong"; seq: number }
   | { t: "error"; reason: string; fatal?: boolean };
 
 /** ตัดข้อมูลที่อีกฝั่งไม่ควรเห็นออกก่อนส่ง */

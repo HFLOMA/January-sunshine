@@ -127,6 +127,16 @@ async function main(): Promise<void> {
     const e1 = await b.wait("state");
     check(e1.state.activeTeam === "B", "A จบตา → ถึงตา B");
 
+    // บัคตาค้าง: เครื่องที่ตกหล่น state เปลี่ยนตา ต้องรู้ตัวจาก ping แล้วขอ state ใหม่ได้
+    b.send({ t: "ping" });
+    const pong = await b.wait("pong");
+    check(pong.seq === e1.seq, `ping บอกเลข state ล่าสุดของห้อง (${pong.seq})`);
+    b.send({ t: "sync" });
+    const re = await b.wait("state");
+    check(re.seq === e1.seq && re.state.activeTeam === "B", "ขอ sync → ได้ state ล่าสุดที่เป็นตา B");
+    lost.send({ t: "ping" });
+    check((await lost.wait("pong")).seq === -1, "ping ตอนไม่ได้อยู่ในห้อง → ไม่พัง");
+
     // ส่งของแปลก ๆ เซิร์ฟเวอร์ต้องไม่ล่ม
     b.ws.send("not json");
     b.send({ t: "cmd", cmd: { type: "hack" } as never });

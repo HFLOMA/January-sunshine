@@ -31,6 +31,8 @@ interface Room {
   size: number;
   players: Partial<Record<TeamId, Player>>;
   state: GameState | null;
+  /** เลข state ล่าสุด: เพิ่มทุกครั้งที่ state เปลี่ยน ให้เบราว์เซอร์รู้ว่าตกหล่นไหม */
+  seq: number;
   lastActive: number;
 }
 
@@ -72,7 +74,7 @@ function broadcastRoom(room: Room): void {
 
 function sendState(room: Room, events: GameEvent[], only?: TeamId): void {
   if (!room.state) return;
-  for (const t of only ? [only] : TEAMS) send(room.players[t]?.socket, { t: "state", state: viewFor(room.state, t), events });
+  for (const t of only ? [only] : TEAMS) send(room.players[t]?.socket, { t: "state", state: viewFor(room.state, t), events, seq: room.seq });
 }
 
 function seat(ws: WebSocket, room: Room, team: TeamId, player: Player): void {
@@ -111,7 +113,7 @@ function handle(ws: WebSocket, msg: ClientMsg): void {
     case "create": {
       const size = Math.trunc(Number(msg.size));
       if (!(size >= 1 && size <= MAX_TEAM_SIZE)) return send(ws, { t: "error", reason: "จำนวนตัวต้องเป็น 1–4" });
-      const room: Room = { code: newCode(), size, players: { A: newPlayer() }, state: null, lastActive: Date.now() };
+      const room: Room = { code: newCode(), size, players: { A: newPlayer() }, state: null, seq: 0, lastActive: Date.now() };
       rooms.set(room.code, room);
       console.log(`[room ${room.code}] สร้างห้อง (${size} ตัว/ฝั่ง)`);
       return seat(ws, room, "A", room.players.A!);
@@ -132,6 +134,9 @@ function handle(ws: WebSocket, msg: ClientMsg): void {
       if (!room || !team) return send(ws, { t: "error", reason: "ห้องนี้ปิดไปแล้ว", fatal: true });
       return seat(ws, room, team, room.players[team]!);
     }
+
+    case "ping":
+      return send(ws, { t: "pong", seq: at?.room.state ? at.room.seq : -1 });
 
     case "leave": {
       if (!at) return;
@@ -161,6 +166,7 @@ function handle(ws: WebSocket, msg: ClientMsg): void {
       const { A, B } = room.players;
       if (A?.picks && B?.picks) {
         room.state = createGame({ A: A.picks, B: B.picks });
+        room.seq++;
         console.log(`[room ${room.code}] เริ่มเกม`);
         broadcastRoom(room);
         return sendState(room, []);
@@ -183,8 +189,12 @@ function handle(ws: WebSocket, msg: ClientMsg): void {
       }
       if (!result.ok) return send(ws, { t: "error", reason: result.reason });
       room.state = result.state;
+      room.seq++;
       return sendState(room, result.events);
     }
+
+    case "sync":
+      return sendState(room, [], team);
 
     case "rematch": {
       if (!room.state?.winner) return;
