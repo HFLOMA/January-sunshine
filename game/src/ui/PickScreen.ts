@@ -13,6 +13,12 @@ export interface OnlinePick {
   size: number;
   /** ปุ่มย้อนกลับ = ออกจากห้อง */
   onBack: () => void;
+  /** 2v2: เลือกอย่างน้อยกี่ตัว (ไม่ใส่ = ต้องครบ size) */
+  min?: number;
+  /** 2v2: ห้ามเลือกตัวซ้ำ */
+  unique?: boolean;
+  /** ชื่อที่โชว์บนหัว เช่น "ผู้เล่น A2" */
+  label?: string;
 }
 
 export class PickScreen {
@@ -36,11 +42,13 @@ export class PickScreen {
     const team = this.step;
     const mine = this.picks[team];
     const full = mine.length >= this.size;
+    const min = this.online?.min ?? this.size;
+    const unique = !!this.online?.unique;
 
     this.root.innerHTML = `
       <div class="pick">
-        <h1>เลือกตัวละคร · <span class="team-tag team-${team}">ผู้เล่นฝั่ง ${team}</span></h1>
-        <p>เลือก ${this.size} ตัว · เลือกตัวซ้ำได้ · คลิกการ์ดเพื่อเพิ่ม คลิกตัวในทีมเพื่อเอาออก</p>
+        <h1>เลือกตัวละคร · <span class="team-tag team-${team}">${this.online?.label ?? "ผู้เล่น"} ฝั่ง ${team}</span></h1>
+        <p>${min < this.size ? `เลือก ${min}–${this.size} ตัวที่จะคุม · ทีมเดียวกันเลือกซ้ำกันไม่ได้` : `เลือก ${this.size} ตัว · เลือกตัวซ้ำได้`} · คลิกการ์ดเพื่อเพิ่ม คลิกตัวในทีมเพื่อเอาออก</p>
         <div class="slots">
           ${Array.from({ length: this.size }, (_, i) => mine[i]
             ? `<button class="slot filled" data-remove="${i}" title="เอาออก">${this.portrait(mine[i], "portrait sm")}<small>${CHARACTERS[mine[i]].name} ${ico("close")}</small></button>`
@@ -52,7 +60,7 @@ export class PickScreen {
             const kit = KITS[c.id];
             const count = mine.filter((x) => x === c.id).length;
             return `
-              <button class="char ${count ? "picked" : ""}" data-id="${c.id}" ${full ? "disabled" : ""}>
+              <button class="char ${count ? "picked" : ""}" data-id="${c.id}" ${full || (unique && count) ? "disabled" : ""}>
                 ${count > 1 ? `<div class="taken">×${count}</div>` : ""}
                 ${this.portrait(c.id)}
                 <strong>${c.name}</strong>
@@ -64,7 +72,7 @@ export class PickScreen {
         </div>
         <div class="pick-actions">
           <button id="back">${this.online ? "ออกจากห้อง" : "ย้อนกลับ"}</button>
-          <button id="next" class="primary" ${mine.length === this.size ? "" : "disabled"}>
+          <button id="next" class="primary" ${mine.length >= min && mine.length <= this.size ? "" : "disabled"}>
             ${this.online ? "ยืนยันทีม" : team === "A" ? "ยืนยัน → ให้ฝั่ง B เลือก" : "เริ่มเกม"}
           </button>
         </div>

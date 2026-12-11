@@ -1,7 +1,8 @@
 // ชั้นกลางระหว่าง UI กับตัวกฎ
 // LocalTransport   = เล่นจอเดียว เรียกกฎในเครื่อง
 // NetworkTransport = เล่นออนไลน์ ส่ง Command ไปเซิร์ฟเวอร์ แล้วรอ state ใหม่กลับมา (UI ใช้โค้ดเดียวกัน)
-import { applyCommand, createGame, type Teams } from "../core/game";
+import { applyCommand, createGame, timeoutTurn, turnKey, type Teams } from "../core/game";
+import { RULES } from "../core/rules";
 import type { Command, GameEvent, GameState, TeamId } from "../core/types";
 import type { OnlineClient } from "../net/OnlineClient";
 
@@ -18,14 +19,57 @@ export interface Transport {
   send(cmd: Command): string | null;
   subscribe(listener: StateListener): void;
   onError(listener: (reason: string) => void): void;
+  /** หน้าจอนี้คุมตัวนี้ได้ไหม (2v2 คุมเฉพาะตัวที่ตัวเองเลือก) */
+  controls(uid: string): boolean;
+  /** 2v2: มีเพื่อนร่วมทีมคุมตัวอื่นอยู่ */
+  hasTeammate(): boolean;
+  /** เวลาหมดตา (Date.now() ของเครื่องนี้) · null = ไม่นับ */
+  deadline(): number | null;
 }
 
 export class LocalTransport implements Transport {
   private state: GameState;
   private listeners: StateListener[] = [];
 
+  private key = "";
+  private until = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
   constructor(teams: Teams) {
     this.state = createGame(teams);
+    this.syncTimer();
+  }
+
+  /** จอเดียวก็จำกัดเวลา 60 วิต่อตาเหมือนออนไลน์ */
+  private syncTimer(): void {
+    if (this.state.winner) { if (this.timer) clearTimeout(this.timer); this.timer = null; return; }
+    const key = turnKey(this.state);
+    if (key === this.key) return;
+    this.key = key;
+    this.until = Date.now() + RULES.turnSeconds * 1000;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      const r = timeoutTurn(this.state);
+      if (r.ok) this.commit(r.state, r.events);
+    }, RULES.turnSeconds * 1000);
+  }
+
+  private commit(state: GameState, events: GameEvent[]): void {
+    this.state = state;
+    this.syncTimer();
+    this.listeners.forEach((l) => l(this.state, events));
+  }
+
+  controls(uid: string): boolean {
+    return this.state.units.find((u) => u.uid === uid)?.team === this.state.activeTeam;
+  }
+
+  hasTeammate(): boolean {
+    return false;
+  }
+
+  deadline(): number | null {
+    return this.state.winner ? null : this.until;
   }
 
   viewerTeam(): TeamId {
@@ -39,8 +83,7 @@ export class LocalTransport implements Transport {
   send(cmd: Command): string | null {
     const result = applyCommand(this.state, cmd);
     if (!result.ok) return result.reason;
-    this.state = result.state;
-    this.listeners.forEach((l) => l(this.state, result.events));
+    this.commit(result.state, result.events);
     return null;
   }
 
@@ -58,11 +101,20 @@ export class NetworkTransport implements Transport {
   private errorListeners: ((reason: string) => void)[] = [];
   /** รอผลของคำสั่งที่ส่งไป (กันกดซ้ำระหว่างรอ) */
   private waiting = false;
+  private mine = new Set<string>();
+  private until: number | null = null;
 
-  constructor(private client: OnlineClient, private team: TeamId, private state: GameState) {
+  constructor(
+    private client: OnlineClient, private team: TeamId, private state: GameState,
+    init: { mine: string[]; msLeft: number | null }, private teammate = false,
+  ) {
+    this.mine = new Set(init.mine);
+    this.until = init.msLeft === null ? null : Date.now() + init.msLeft;
     client.on((msg) => {
       if (msg.t === "state") {
         this.state = msg.state;
+        this.mine = new Set(msg.mine);
+        this.until = msg.msLeft === null ? null : Date.now() + msg.msLeft;
         this.waiting = false;
         this.listeners.forEach((l) => l(this.state, msg.events));
       } else if (msg.t === "error" && !msg.fatal && this.waiting) {
@@ -77,12 +129,26 @@ export class NetworkTransport implements Transport {
     return this.team;
   }
 
+  controls(uid: string): boolean {
+    return this.mine.has(uid);
+  }
+
+  hasTeammate(): boolean {
+    return this.teammate;
+  }
+
+  deadline(): number | null {
+    return this.until;
+  }
+
   getState(): GameState {
     return this.state;
   }
 
   send(cmd: Command): string | null {
     if (this.state.activeTeam !== this.team) return "ยังไม่ถึงตาของคุณ";
+    const uid = "uid" in cmd ? cmd.uid : undefined;
+    if (uid && !this.mine.has(uid)) return "ตัวนี้เพื่อนร่วมทีมเป็นคนคุม";
     if (this.client.status !== "online") return "กำลังต่อเซิร์ฟเวอร์ใหม่...";
     if (this.waiting) return "รอผลคำสั่งก่อนหน้า...";
     this.waiting = true;

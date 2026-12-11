@@ -76,6 +76,7 @@ export class App {
     this.board = new BoardView($<HTMLCanvasElement>("board"), $<HTMLCanvasElement>("minimap"), () => this.render());
     $("view-toggle").onclick = () => this.setView(!this.use3d);
     this.setView(this.use3d);
+    setInterval(() => this.tickTimer(), 500);
 
     // คลิก/แตะ = ทำ action · กดค้าง = การ์ดข้อมูลตัวละคร · ลาก = เลื่อนกล้อง (3D) · 2 นิ้ว = ซูม
     const pointers = new Map<number, { x: number; y: number }>();
@@ -211,10 +212,17 @@ export class App {
     this.render();
   }
 
-  /** หน้าจอนี้สั่งได้ไหม (จอเดียว = ได้เสมอ · ออนไลน์ = เฉพาะตาของเรา) */
+  /** หน้าจอนี้สั่งได้ไหม (จอเดียว = ได้เสมอ · ออนไลน์ = เฉพาะตาของเรา · 2v2 = เพื่อนยังไม่ได้เริ่มเล่นตัวของเขาในตานี้) */
   private myTurn(): boolean {
     const s = this.state();
-    return !s.winner && s.activeTeam === this.viewer();
+    if (s.winner || s.activeTeam !== this.viewer()) return false;
+    if (s.activeUid) return this.transport.controls(s.activeUid);
+    return s.units.some((u) => isPending(s, u) && this.transport.controls(u.uid));
+  }
+
+  /** ตัวนี้หน้าจอนี้สั่งได้ไหม */
+  private controls(u: Unit): boolean {
+    return u.team === this.state().activeTeam && this.myTurn() && this.transport.controls(u.uid);
   }
 
   currentWinner(): TeamId | null {
@@ -291,7 +299,10 @@ export class App {
     this.lastTurnKey = this.turnKey();
     this.inspectUid = null;
     if (!this.myTurn()) { this.selectedUid = null; this.camera = null; this.aimingSkill = null; this.shopOpen = false; this.setMenu(null); return; }
-    const first = this.nextToDeploy() ?? s.units.find((u) => isPending(s, u) && u.pos) ?? s.units.find((u) => isPending(s, u));
+    const mine = (u: Unit) => this.transport.controls(u.uid);
+    const deploy = this.nextToDeploy();
+    const first = (deploy && mine(deploy) ? deploy : undefined)
+      ?? s.units.find((u) => isPending(s, u) && u.pos && mine(u)) ?? s.units.find((u) => isPending(s, u) && mine(u));
     if (first) this.select(first);
     else { this.selectedUid = null; this.camera = null; }
   }
@@ -395,7 +406,7 @@ export class App {
         return this.sendAction({ type: "plantSeed", uid: sel.uid, at: tile });
       }
     }
-    if (clicked && clicked.team === s.activeTeam && this.myTurn()) {
+    if (clicked && this.controls(clicked)) {
       // กดตัวเดิมซ้ำ = เปิด/ปิดเมนูรอบตัว · กดตัวอื่นของเรา = เลือกตัวนั้น
       if (clicked.uid === this.selectedUid) this.setMenu(this.menu ? null : "main");
       else this.select(clicked);
@@ -531,7 +542,8 @@ export class App {
       ? `<b>${ico("win")} ฝั่ง ${s.winner} ชนะ</b>`
       : `<b>รอบที่ ${s.turn}</b> · <span class="team-tag team-${s.activeTeam}">ตาฝั่ง ${s.activeTeam}</span>
          ${this.actingUnit() ? `<small>${ico("play")} ${this.nameOf(this.actingUnit()!)}</small>` : ""}
-         <small>ฆ่า ${s.kills[viewer]}/${RULES.killsToWin}${this.walletOf(viewer)}</small>`;
+         <small>ฆ่า ${s.kills[viewer]}/${RULES.killsToWin}${this.walletOf(viewer)}</small>
+         <span id="turn-timer" class="turn-timer"></span>`;
     $("turn").innerHTML += this.notice;
 
     $("team").innerHTML = `<h4>ทีมเรา (ฝั่ง ${viewer}) · ป้อม ${s.towers[viewer].hp}</h4>` +
@@ -540,7 +552,7 @@ export class App {
       s.units.filter((u) => u.team === enemy).map((u) => this.hpRow(u, u.uid === this.inspectUid)).join("") +
       this.inspectCard();
     $("team").querySelectorAll<HTMLElement>("[data-uid]").forEach((el) => {
-      el.onclick = () => { const u = this.unit(el.dataset.uid!); if (u && (u.pos || u.awaitingDeploy) && u.team === s.activeTeam && this.myTurn()) { this.select(u); this.render(); } };
+      el.onclick = () => { const u = this.unit(el.dataset.uid!); if (u && (u.pos || u.awaitingDeploy) && this.controls(u)) { this.select(u); this.render(); } };
     });
     $("enemy").querySelectorAll<HTMLElement>("[data-uid]").forEach((el) => {
       el.onclick = () => { this.inspectUid = el.dataset.uid!; const u = this.unit(this.inspectUid); if (u?.pos) this.camera = u.pos; this.render(); };
@@ -604,7 +616,10 @@ export class App {
     });
     $("msg").textContent = this.message;
     $<HTMLButtonElement>("end-turn").disabled = !this.myTurn();
-    if (!this.myTurn() && !s.winner) $("end-turn").textContent = `ตาฝั่ง ${s.activeTeam}...`;
+    if (!this.myTurn() && !s.winner) {
+      $("end-turn").textContent = s.activeTeam === viewer ? "ตาเพื่อนร่วมทีม..." : `ตาฝั่ง ${s.activeTeam}...`;
+    }
+    this.tickTimer();
 
     $("log").innerHTML = s.log.slice(-8).map((l) => `<div>${withIcons(l)}</div>`).join("");
     this.renderMenu();
@@ -718,6 +733,17 @@ export class App {
     el.hidden = false;
   }
 
+  /** นับถอยหลังเวลาตา (อัปเดตทุกวินาทีโดยไม่ต้องวาดใหม่ทั้งจอ) */
+  private tickTimer(): void {
+    const el = document.getElementById("turn-timer");
+    if (!el) return;
+    const until = this.transport.deadline();
+    if (until === null) { el.textContent = ""; return; }
+    const sec = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+    el.innerHTML = `${ico("cooldown")} ${sec} วิ`;
+    el.classList.toggle("low", sec <= 10);
+  }
+
   /** เงินของตัวที่กำลังเล่น/เลือกอยู่ (v0.3: เงินแยกรายตัว) */
   private walletOf(viewer: TeamId): string {
     const u = [this.actingUnit(), this.selected()].find((x) => x && x.team === viewer);
@@ -729,7 +755,8 @@ export class App {
     const pct = Math.max(0, (u.hp / u.maxHp) * 100);
     const s = this.state();
     const mark = s.activeUid === u.uid ? ico("play") + " " : s.acted.includes(u.uid) ? ico("check") + " " : "";
-    const status = mark + (u.pos ? `${u.hp}/${u.maxHp}` : u.awaitingDeploy ? `${ico("pin")} รอเลือกช่องเกิด` : `ตาย · เกิดใน ${u.respawnIn}`);
+    const mate = this.transport.hasTeammate() && u.team === this.viewer() && !this.transport.controls(u.uid) ? `<small class="muted">(เพื่อน)</small> ` : "";
+    const status = mark + mate + (u.pos ? `${u.hp}/${u.maxHp}` : u.awaitingDeploy ? `${ico("pin")} รอเลือกช่องเกิด` : `ตาย · เกิดใน ${u.respawnIn}`);
     return `
       <div class="hp-row ${active ? "active" : ""} ${u.pos ? "" : "dead"} ${s.acted.includes(u.uid) ? "done" : ""}" data-uid="${u.uid}" title="${s.acted.includes(u.uid) ? "เล่นไปแล้วในรอบนี้" : ""}">
         <div class="avatar" style="background:${def.color}">${def.art ? `<img src="${def.art}" alt="">` : def.name.slice(0, 2)}</div>

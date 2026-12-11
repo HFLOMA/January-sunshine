@@ -7,7 +7,7 @@ import { freeSpawnTiles } from "../src/core/game";
 import type { ClientMsg, ServerMsg } from "../src/net/protocol";
 
 const PORT = 8799;
-const URL_WS = `ws://localhost:${PORT}/ws`;
+let URL_WS = `ws://localhost:${PORT}/ws`;
 let failed = 0;
 
 function check(ok: unknown, label: string): void {
@@ -73,7 +73,7 @@ async function main(): Promise<void> {
     b.send({ t: "join", code: sa.code.toLowerCase() });
     const sb = await b.wait("session");
     check(sb.team === "B", "เพื่อนเข้าห้องได้ (พิมพ์ตัวเล็กก็ได้) เป็นฝั่ง B");
-    check((await a.wait("room", (m) => m.room.phase === "pick")).room.players.B.joined, "ฝั่ง A เห็นว่าเพื่อนเข้าแล้ว → เข้าหน้าเลือกตัว");
+    check((await a.wait("room", (m) => m.room.phase === "pick")).room.players.B!.joined, "ฝั่ง A เห็นว่าเพื่อนเข้าแล้ว → เข้าหน้าเลือกตัว");
 
     lost.send({ t: "join", code: sa.code });
     check((await lost.wait("error")).reason === "ห้องเต็มแล้ว", "คนที่ 3 เข้าไม่ได้ (ห้องเต็ม)");
@@ -84,7 +84,7 @@ async function main(): Promise<void> {
     check(!!(await b.wait("error")), "เลือกมอนสเตอร์ป่ามาเล่น → ไม่รับ");
 
     a.send({ t: "pick", defIds: ["hiiro", "pangko"] });
-    const afterA = await b.wait("room", (m) => m.room.players.A.picked);
+    const afterA = await b.wait("room", (m) => m.room.players.A!.picked);
     check(afterA.room.phase === "pick", "A เลือกแล้ว B ยังเห็นแค่ว่าเลือกเสร็จ (ไม่เห็นว่าตัวไหน)");
     b.send({ t: "pick", defIds: ["mesu", "mesu"] });
 
@@ -112,7 +112,7 @@ async function main(): Promise<void> {
 
     // เน็ตหลุดแล้วกลับเข้าห้องเดิม
     a.ws.close();
-    check((await b.wait("room", (m) => !m.room.players.A.connected)).room.players.A.joined, "A หลุด → B เห็นว่าอีกฝั่งหลุด");
+    check((await b.wait("room", (m) => !m.room.players.A!.connected)).room.players.A!.joined, "A หลุด → B เห็นว่าอีกฝั่งหลุด");
     const a2 = await new Bot().open();
     a2.send({ t: "rejoin", code: sa.code, token: sa.token });
     check((await a2.wait("session")).team === "A", "A กลับเข้าห้องเดิมด้วย token");
@@ -150,8 +150,62 @@ async function main(): Promise<void> {
     server.kill();
   }
 
+  await twoVsTwo();
   console.log(failed ? `\n❌ ไม่ผ่าน ${failed} ข้อ` : "\n✅ ผ่านทุกข้อ");
   process.exit(failed ? 1 : 0);
+}
+
+/** 2v2: 4 คน คุมคนละ 1–2 ตัว ทีมเดียวกันห้ามซ้ำ · หมดเวลาตาแล้วจบตาให้ (เปิดเซิร์ฟเวอร์ใหม่ให้หมดเวลาใน 1 วิ) */
+async function twoVsTwo(): Promise<void> {
+  const port = 8800;
+  URL_WS = `ws://localhost:${port}/ws`;
+  const server = spawn(process.execPath, ["--import", "tsx", fileURLToPath(new URL("./index.ts", import.meta.url))], {
+    env: { ...process.env, PORT: String(port), TURN_SECONDS: "1" },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  await new Promise<void>((res) => server.stdout!.on("data", (d) => { if (String(d).includes("server")) res(); }));
+  try {
+    console.log("\n--- 2v2 ---");
+    const a = await new Bot().open();
+    a.send({ t: "create", size: 0, mode: "2v2" });
+    const sa = await a.wait("session");
+    const join = async () => { const x = await new Bot().open(); x.send({ t: "join", code: sa.code }); return [x, await x.wait("session")] as const; };
+    const [b, sb] = await join();
+    const [a2, sa2] = await join();
+    const [b2, sb2] = await join();
+    check(sb.seat === "B" && sa2.seat === "A2" && sa2.team === "A" && sb2.seat === "B2", "4 คนเข้าห้อง: B, A2 (ฝั่ง A), B2");
+    const [extra] = await join().catch(() => [null] as const);
+    void extra;
+    check((await a.wait("room", (m) => m.room.phase === "pick")).room.mode === "2v2", "ครบ 4 คน → เข้าหน้าเลือกตัว");
+
+    a.send({ t: "pick", defIds: ["mesu", "pangko"] });
+    await a.wait("room", (m) => !!m.room.players.A?.picked);
+    a2.send({ t: "pick", defIds: ["mesu"] });
+    check((await a2.wait("error")).reason.includes("ซ้ำ"), "เพื่อนร่วมทีมเลือกตัวซ้ำ → ไม่ได้");
+    a2.send({ t: "pick", defIds: ["hiiro", "titanKay", "bluescape"] });
+    check((await a2.wait("error")).reason.includes("1–2"), "เลือกเกิน 2 ตัว → ไม่ได้");
+    a2.send({ t: "pick", defIds: ["hiiro"] });
+    b.send({ t: "pick", defIds: ["mesu"] }); // อีกทีมเลือกซ้ำกับฝั่ง A ได้
+    b2.send({ t: "pick", defIds: ["yellowscape", "titanKay"] });
+    const st = await a.wait("state");
+    check(st.state.units.filter((u) => u.team === "A").length === 3 && st.state.units.filter((u) => u.team === "B").length === 3, "เริ่มเกม: ฝั่ง A 3 ตัว (2+1) ฝั่ง B 3 ตัว (1+2)");
+    check(st.mine.length === 2 && st.mine.every((u) => /mesu|pangko/.test(u)), "A คุมแค่ 2 ตัวที่ตัวเองเลือก");
+    check(st.msLeft !== null && st.msLeft > 0, "มีเวลาเหลือของตาส่งมาด้วย");
+    const st2 = await a2.wait("state");
+    check(st2.mine.length === 1 && st2.mine[0].includes("hiiro"), "A2 คุมแค่ฮิอิโระ");
+
+    const mesu = st.state.units.find((u) => u.uid.includes("mesu") && u.team === "A")!;
+    const at = freeSpawnTiles(st.state, "A")[0];
+    a2.send({ t: "cmd", cmd: { type: "deploy", uid: mesu.uid, at } });
+    check((await a2.wait("error")).reason.includes("เพื่อน"), "A2 สั่งตัวของ A → ไม่ได้");
+
+    const timedOut = await b.wait("state", (m) => m.state.activeTeam === "B", 4000);
+    check(timedOut.state.log.some((l) => l.includes("หมดเวลา")), "ไม่ทำอะไรจนหมดเวลา → จบตาให้อัตโนมัติ ถึงตาฝั่ง B");
+
+    for (const x of [a, b, a2, b2]) x.ws.close();
+  } finally {
+    server.kill();
+  }
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

@@ -1,11 +1,10 @@
 // หน้าแรก: เลือกเล่นจอเดียว หรือเล่นออนไลน์ (สร้างห้อง / ใส่รหัสห้อง)
-import { MAX_TEAM_SIZE, type RoomInfo } from "../net/protocol";
-import type { TeamId } from "../core/types";
+import { MAX_TEAM_SIZE, SEATS, teamOfSeat, type RoomInfo, type RoomMode, type SeatId } from "../net/protocol";
 import { ico } from "./icons";
 
 export interface LobbyActions {
   onLocal: () => void;
-  onCreate: (size: number) => void;
+  onCreate: (size: number, mode: RoomMode) => void;
   onJoin: (code: string) => void;
 }
 
@@ -13,6 +12,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 export function renderHome(root: HTMLElement, actions: LobbyActions, error = ""): void {
   let size = 3;
+  let mode: RoomMode = "1v1";
   const urlCode = new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "";
   root.innerHTML = `
     <div class="pick lobby">
@@ -21,7 +21,12 @@ export function renderHome(root: HTMLElement, actions: LobbyActions, error = "")
         <section class="lobby-card">
           <h3>${ico("online")} เล่นออนไลน์</h3>
           <p class="mini">สร้างห้องแล้วส่งรหัสให้เพื่อน · คนสร้างห้องเป็นฝั่ง A</p>
-          <div class="sizes">
+          <div class="sizes modes">
+            <button class="mode picked" data-mode="1v1">1v1</button>
+            <button class="mode" data-mode="2v2">2v2 (4 คน)</button>
+          </div>
+          <p class="mini mode-2v2" hidden>ทีมละ 2 คน · คุมคนละ 1–2 ตัว<br>ทีมเดียวกันเลือกตัวซ้ำไม่ได้</p>
+          <div class="sizes size-1v1">
             ${Array.from({ length: MAX_TEAM_SIZE }, (_, i) => i + 1)
               .map((n) => `<button class="size ${n === size ? "picked" : ""}" data-n="${n}">${n} ตัว</button>`).join("")}
           </div>
@@ -53,6 +58,15 @@ export function renderHome(root: HTMLElement, actions: LobbyActions, error = "")
       sizeBtns.forEach((x) => x.classList.toggle("picked", x === b));
     };
   });
+  const modeBtns = root.querySelectorAll<HTMLButtonElement>(".mode");
+  modeBtns.forEach((b) => {
+    b.onclick = () => {
+      mode = b.dataset.mode as RoomMode;
+      modeBtns.forEach((x) => x.classList.toggle("picked", x === b));
+      root.querySelector<HTMLElement>(".size-1v1")!.hidden = mode === "2v2";
+      root.querySelector<HTMLElement>(".mode-2v2")!.hidden = mode !== "2v2";
+    };
+  });
   const code = root.querySelector<HTMLInputElement>("#code")!;
   const join = () => {
     const c = code.value.trim().toUpperCase();
@@ -62,13 +76,20 @@ export function renderHome(root: HTMLElement, actions: LobbyActions, error = "")
   code.oninput = () => { code.value = code.value.toUpperCase(); };
   code.onkeydown = (e) => { if (e.key === "Enter") join(); };
   root.querySelector<HTMLButtonElement>("#join")!.onclick = join;
-  root.querySelector<HTMLButtonElement>("#create")!.onclick = () => actions.onCreate(size);
+  root.querySelector<HTMLButtonElement>("#create")!.onclick = () => actions.onCreate(size, mode);
   root.querySelector<HTMLButtonElement>("#local")!.onclick = actions.onLocal;
   if (urlCode) root.querySelector<HTMLButtonElement>("#join")!.focus();
 }
 
 /** หน้ารอ: รอเพื่อนเข้าห้อง / รอเพื่อนเลือกตัว / กำลังต่อ */
-export function renderWaiting(root: HTMLElement, room: RoomInfo | null, team: TeamId | null, text: string, onLeave: () => void): void {
+export function renderWaiting(root: HTMLElement, room: RoomInfo | null, seat: SeatId | null, text: string, onLeave: () => void): void {
+  const team = seat ? teamOfSeat(seat) : null;
+  const seatList = room?.mode === "2v2"
+    ? `<div class="seats">${SEATS["2v2"].map((x) => {
+        const p = room.players[x];
+        return `<span class="team-tag team-${teamOfSeat(x)}">${x}${x === seat ? " (คุณ)" : ""} · ${p?.joined ? (p.picked ? "เลือกแล้ว" : "เข้าแล้ว") : "ว่าง"}</span>`;
+      }).join(" ")}</div>`
+    : "";
   const link = room ? `${location.origin}${location.pathname}?room=${room.code}` : "";
   root.innerHTML = `
     <div class="pick lobby">
@@ -80,7 +101,8 @@ export function renderWaiting(root: HTMLElement, room: RoomInfo | null, team: Te
           <input id="link" readonly value="${esc(link)}">
           <button id="copy">คัดลอกลิงก์</button>
         </div>
-        <p>คุณคือ <span class="team-tag team-${team}">ฝั่ง ${team}</span> · ${room.size} ตัวต่อฝั่ง</p>` : ""}
+        <p>คุณคือ <span class="team-tag team-${team}">${room.mode === "2v2" ? `ผู้เล่น ${seat} · ฝั่ง ${team}` : `ฝั่ง ${team}`}</span> · ${room.mode === "2v2" ? "2v2 คุมคนละ 1–2 ตัว" : `${room.size} ตัวต่อฝั่ง`}</p>
+        ${seatList}` : ""}
       <p class="waiting"><span class="spinner"></span> ${esc(text)}</p>
       <div class="pick-actions center"><button id="leave">ออกจากห้อง</button></div>
     </div>`;

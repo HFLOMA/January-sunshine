@@ -5,7 +5,7 @@ import { ico } from "./ui/icons";
 import { PickScreen } from "./ui/PickScreen";
 import { renderFatal, renderHome, renderWaiting } from "./ui/Lobby";
 import { OnlineClient, clearSession, savedSession } from "./net/OnlineClient";
-import type { ClientMsg, RoomInfo } from "./net/protocol";
+import { SEATS, type ClientMsg, type RoomInfo, type SeatId } from "./net/protocol";
 import type { TeamId } from "./core/types";
 
 const pickRoot = document.getElementById("pick")!;
@@ -35,6 +35,7 @@ function playOnline(first: ClientMsg | null): void {
   if (first) client.send(first);
 
   let team: TeamId | null = null;
+  let seat: SeatId | null = null;
   let room: RoomInfo | null = null;
   let app: App | null = null;
   /** หน้าเลือกตัวที่เปิดอยู่ (กันสร้างซ้ำตอนได้ข้อมูลห้องใหม่ระหว่างเลือก) */
@@ -50,15 +51,17 @@ function playOnline(first: ClientMsg | null): void {
   };
 
   const notice = (): string => {
-    if (!room || !team) return "";
-    const other: TeamId = team === "A" ? "B" : "A";
-    const parts = [`<small class="muted">ห้อง ${room.code} · คุณคือฝั่ง ${team}</small>`];
+    if (!room || !team || !seat) return "";
+    const others = SEATS[room.mode].filter((x) => x !== seat);
+    const label = (x: SeatId) => room!.mode === "2v2" ? `ผู้เล่น ${x}` : `ฝั่ง ${x}`;
+    const parts = [`<small class="muted">ห้อง ${room.code} · คุณคือ${room.mode === "2v2" ? `ผู้เล่น ${seat} (ฝั่ง ${team})` : `ฝั่ง ${team}`}</small>`];
+    const gone = others.filter((x) => !room!.players[x]?.connected);
     if (client.status !== "online") parts.push(`<span class="warn">${ico("offline")} เน็ตหลุด กำลังต่อใหม่...</span>`);
-    else if (!room.players[other].connected) parts.push(`<span class="warn">${ico("offline")} ฝั่ง ${other} หลุด รอกลับเข้ามา</span>`);
+    else if (gone.length) parts.push(`<span class="warn">${ico("offline")} ${gone.map(label).join(", ")} หลุด รอกลับเข้ามา</span>`);
     const s = app && client.status === "online" ? (app as App).currentWinner() : null;
     if (s) {
-      parts.push(room.players[team].rematch
-        ? `<small>รอฝั่ง ${other} กดเล่นอีกตา...</small>`
+      parts.push(room.players[seat]?.rematch
+        ? `<small>รอคนอื่นกดเล่นอีกตา...</small>`
         : `<button data-rematch class="primary">เล่นอีกตา</button>`);
       parts.push(`<button data-leave>ออก</button>`);
     }
@@ -67,33 +70,37 @@ function playOnline(first: ClientMsg | null): void {
 
   const update = () => {
     if (fatal) return;
-    if (!room || !team) {
+    if (!room || !team || !seat) {
       showGame(false);
       return renderWaiting(pickRoot, null, null, client.status === "offline" ? "ต่อเซิร์ฟเวอร์ไม่ได้ กำลังลองใหม่..." : "กำลังเข้าห้อง...", leave);
     }
-    const me = room.players[team];
+    const me = room.players[seat];
     if (room.phase === "play" && app) {
       picking = false;
       showGame(true);
       return app.setNotice(notice());
     }
     showGame(false);
-    if (room.phase === "waiting") return renderWaiting(pickRoot, room, team, "รอเพื่อนเข้าห้อง · ส่งรหัสหรือลิงก์ให้เพื่อน", leave);
-    if (room.phase === "pick" && !me.picked) {
+    if (room.phase === "waiting") return renderWaiting(pickRoot, room, seat, "รอเพื่อนเข้าห้อง · ส่งรหัสหรือลิงก์ให้เพื่อน", leave);
+    if (room.phase === "pick" && !me?.picked) {
       if (picking) return;
       picking = true;
       const myTeam = team;
-      new PickScreen(pickRoot, (teams) => client.send({ t: "pick", defIds: teams[myTeam] }), { team: myTeam, size: room.size, onBack: leave });
+      new PickScreen(pickRoot, (teams) => client.send({ t: "pick", defIds: teams[myTeam] }), {
+        team: myTeam, size: room.size, onBack: leave,
+        ...(room.mode === "2v2" ? { min: 1, unique: true, label: `ผู้เล่น ${seat}` } : {}),
+      });
       return;
     }
     picking = false;
-    renderWaiting(pickRoot, room, team, room.phase === "pick" ? "รอเพื่อนเลือกตัว..." : "กำลังเริ่มเกม...", leave);
+    renderWaiting(pickRoot, room, seat, room.phase === "pick" ? "รอเพื่อนเลือกตัว..." : "กำลังเริ่มเกม...", leave);
   };
 
   client.on((msg) => {
     switch (msg.t) {
       case "session":
         team = msg.team;
+        seat = msg.seat;
         history.replaceState(null, "", `${location.pathname}?room=${msg.code}`);
         break;
       case "room":
@@ -101,7 +108,7 @@ function playOnline(first: ClientMsg | null): void {
         room = msg.room;
         break;
       case "state":
-        if (!app) app = new App(new NetworkTransport(client, team!, msg.state));
+        if (!app) app = new App(new NetworkTransport(client, team!, msg.state, msg, room?.mode === "2v2"));
         else if (newGame) { newGame = false; queueMicrotask(() => app!.resetView()); }
         break;
       case "error":
@@ -140,7 +147,7 @@ function home(error = ""): void {
   showGame(false);
   renderHome(pickRoot, {
     onLocal: playLocal,
-    onCreate: (size) => playOnline({ t: "create", size }),
+    onCreate: (size, mode) => playOnline({ t: "create", size, mode }),
     onJoin: (code) => playOnline({ t: "join", code }),
   }, error);
 }

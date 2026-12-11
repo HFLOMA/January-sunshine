@@ -80,6 +80,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .sizes { display: flex; gap: 10px; margin: 12px 0; }
 .size { font-size: 18px; padding: 12px 22px; }
 .size.picked { outline: 3px solid #ffd60a; background: #fffbe6; }
+.mode.picked { outline: 3px solid #ffd60a; background: #fffbe6; }
+.lobby [hidden] { display: none !important; }
+.seats { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 6px 0; }
 .pick-actions { display: flex; justify-content: space-between; margin-top: 16px; }
 .primary { background: #1d1d1f; color: #fff; border: none; }
 
@@ -120,6 +123,8 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid #ccc; border-top-color: #1d1d1f; border-radius: 50%; animation: spin 1s linear infinite; vertical-align: middle; }
 @keyframes spin { to { transform: rotate(360deg); } }
 #turn .warn { color: #d62828; font-weight: 600; }
+.turn-timer { font-weight: 700; color: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.turn-timer.low { color: #ff6b6b; }
 #turn button { padding: 2px 10px; margin-left: 4px; }
 .pick-actions.center { justify-content: center; }
 .buffed { color: #c1121f; }

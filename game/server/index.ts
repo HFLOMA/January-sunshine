@@ -7,10 +7,14 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer, type WebSocket } from "ws";
-import { applyCommand, createGame } from "../src/core/game";
+import { applyCommand, createGame, timeoutTurn, turnKey } from "../src/core/game";
+import { RULES } from "../src/core/rules";
 import { PLAYABLE } from "../src/data/characters";
 import type { Command, GameEvent, GameState, TeamId } from "../src/core/types";
-import { MAX_TEAM_SIZE, viewFor, type ClientMsg, type RoomInfo, type ServerMsg } from "../src/net/protocol";
+import {
+  MAX_PER_PLAYER_2V2, MAX_TEAM_SIZE, SEATS, teamOfSeat, viewFor,
+  type ClientMsg, type RoomInfo, type RoomMode, type SeatId, type ServerMsg,
+} from "../src/net/protocol";
 
 const PORT = Number(process.env.PORT) || 8787;
 const ROOM_IDLE_MS = 3 * 60 * 60 * 1000; // ห้องที่ไม่มีใครเล่น 3 ชม. ลบทิ้ง
@@ -28,19 +32,27 @@ interface Player {
 
 interface Room {
   code: string;
+  mode: RoomMode;
   size: number;
-  players: Partial<Record<TeamId, Player>>;
+  players: Partial<Record<SeatId, Player>>;
   state: GameState | null;
+  /** uid → ที่นั่งที่คุมตัวนี้ */
+  owner: Record<string, SeatId>;
   /** เลข state ล่าสุด: เพิ่มทุกครั้งที่ state เปลี่ยน ให้เบราว์เซอร์รู้ว่าตกหล่นไหม */
   seq: number;
   lastActive: number;
+  /** นับเวลาต่อตา */
+  turnKey: string;
+  deadline: number;
+  timer: ReturnType<typeof setTimeout> | null;
 }
 
 const rooms = new Map<string, Room>();
-/** socket → ห้อง/ฝั่งที่อยู่ */
-const seats = new WeakMap<WebSocket, { room: Room; team: TeamId }>();
+/** socket → ห้อง/ที่นั่ง */
+const seats = new WeakMap<WebSocket, { room: Room; seat: SeatId }>();
 
-const TEAMS: TeamId[] = ["A", "B"];
+// TURN_SECONDS ใช้ตอนทดสอบให้หมดเวลาเร็ว
+const TURN_MS = (Number(process.env.TURN_SECONDS) || RULES.turnSeconds) * 1000;
 
 function newCode(): string {
   for (;;) {
@@ -54,30 +66,71 @@ function send(ws: WebSocket | null | undefined, msg: ServerMsg): void {
   if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
 }
 
+const seatsOf = (room: Room) => SEATS[room.mode];
+
 function phaseOf(room: Room): RoomInfo["phase"] {
   if (room.state) return "play";
-  return room.players.A && room.players.B ? "pick" : "waiting";
+  return seatsOf(room).every((s) => room.players[s]) ? "pick" : "waiting";
 }
 
 function roomInfo(room: Room): RoomInfo {
-  const info = (t: TeamId) => {
-    const p = room.players[t];
-    return { joined: !!p, connected: !!p?.socket, picked: !!p?.picks, rematch: !!p?.rematch };
-  };
-  return { code: room.code, size: room.size, phase: phaseOf(room), players: { A: info("A"), B: info("B") } };
+  const players: RoomInfo["players"] = {};
+  for (const s of seatsOf(room)) {
+    const p = room.players[s];
+    players[s] = { joined: !!p, connected: !!p?.socket, picked: !!p?.picks, rematch: !!p?.rematch };
+  }
+  return { code: room.code, mode: room.mode, size: room.size, phase: phaseOf(room), players };
+}
+
+function eachSocket(room: Room, fn: (ws: WebSocket, seat: SeatId) => void): void {
+  for (const s of seatsOf(room)) { const ws = room.players[s]?.socket; if (ws) fn(ws, s); }
 }
 
 function broadcastRoom(room: Room): void {
   const msg: ServerMsg = { t: "room", room: roomInfo(room) };
-  for (const t of TEAMS) send(room.players[t]?.socket, msg);
+  eachSocket(room, (ws) => send(ws, msg));
 }
 
-function sendState(room: Room, events: GameEvent[], only?: TeamId): void {
+function sendState(room: Room, events: GameEvent[], only?: SeatId): void {
   if (!room.state) return;
-  for (const t of only ? [only] : TEAMS) send(room.players[t]?.socket, { t: "state", state: viewFor(room.state, t), events, seq: room.seq });
+  const state = room.state;
+  const msLeft = state.winner ? null : Math.max(0, room.deadline - Date.now());
+  eachSocket(room, (ws, seat) => {
+    if (only && seat !== only) return;
+    const team = teamOfSeat(seat);
+    const mine = state.units.filter((u) => room.owner[u.uid] === seat).map((u) => u.uid);
+    send(ws, { t: "state", state: viewFor(state, team), events, seq: room.seq, mine, msLeft });
+  });
 }
 
-function seat(ws: WebSocket, room: Room, team: TeamId, player: Player): void {
+/** เริ่มนับ 60 วิใหม่เมื่อเปลี่ยนตา · หมดเวลาแล้วจบตาให้ */
+function syncTimer(room: Room): void {
+  const s = room.state;
+  if (!s || s.winner) { if (room.timer) clearTimeout(room.timer); room.timer = null; return; }
+  const key = turnKey(s);
+  if (key === room.turnKey && room.timer) return;
+  room.turnKey = key;
+  room.deadline = Date.now() + TURN_MS;
+  if (room.timer) clearTimeout(room.timer);
+  room.timer = setTimeout(() => onTimeout(room, key), TURN_MS);
+}
+
+function onTimeout(room: Room, key: string): void {
+  room.timer = null;
+  if (!room.state || turnKey(room.state) !== key || !rooms.has(room.code)) return;
+  const r = timeoutTurn(room.state);
+  if (!r.ok) { console.error(`[room ${room.code}] จบตาอัตโนมัติไม่ได้: ${r.reason}`); return; }
+  commit(room, r.state, r.events);
+}
+
+function commit(room: Room, state: GameState, events: GameEvent[]): void {
+  room.state = state;
+  room.seq++;
+  syncTimer(room);
+  sendState(room, events);
+}
+
+function seat(ws: WebSocket, room: Room, seatId: SeatId, player: Player): void {
   // คนเดิมเปิดแท็บใหม่ → แท็บเก่าหลุด
   if (player.socket && player.socket !== ws) {
     send(player.socket, { t: "error", reason: "เปิดเกมนี้จากหน้าต่างอื่นแล้ว", fatal: true });
@@ -85,25 +138,58 @@ function seat(ws: WebSocket, room: Room, team: TeamId, player: Player): void {
     player.socket.close();
   }
   player.socket = ws;
-  seats.set(ws, { room, team });
+  seats.set(ws, { room, seat: seatId });
   room.lastActive = Date.now();
-  send(ws, { t: "session", code: room.code, token: player.token, team });
+  send(ws, { t: "session", code: room.code, token: player.token, team: teamOfSeat(seatId), seat: seatId });
   broadcastRoom(room);
-  sendState(room, [], team);
+  sendState(room, [], seatId);
 }
 
 function newPlayer(): Player {
   return { token: randomBytes(16).toString("hex"), socket: null, picks: null, rematch: false };
 }
 
-/** ฝั่งของคำสั่งนี้ต้องเป็นฝั่งของคนส่ง และต้องเป็นตาของฝั่งนั้น */
-function commandAllowed(state: GameState, cmd: Command, team: TeamId): string | null {
-  if (state.activeTeam !== team) return "ยังไม่ถึงตาของคุณ";
-  if ("uid" in cmd && cmd.uid !== undefined) {
-    const unit = state.units.find((u) => u.uid === cmd.uid);
-    if (!unit || unit.team !== team) return "สั่งได้เฉพาะตัวละครของตัวเอง";
+/** ต้องเป็นตาของฝั่งนี้ และสั่งได้เฉพาะตัวที่ตัวเองคุม */
+function commandAllowed(room: Room, cmd: Command, seatId: SeatId): string | null {
+  const state = room.state!;
+  if (state.activeTeam !== teamOfSeat(seatId)) return "ยังไม่ถึงตาของคุณ";
+  const uid = ("uid" in cmd && cmd.uid !== undefined) ? cmd.uid : cmd.type === "endTurn" ? state.activeUid ?? undefined : undefined;
+  if (uid !== undefined) {
+    const unit = state.units.find((u) => u.uid === uid);
+    if (!unit || unit.team !== teamOfSeat(seatId)) return "สั่งได้เฉพาะตัวละครของตัวเอง";
+    if (room.owner[uid] !== seatId) return "ตัวนี้เพื่อนร่วมทีมเป็นคนคุม";
   }
   return null;
+}
+
+/** เลือกตัวของ 2v2: คนละ 1–2 ตัว · ทีมเดียวกันห้ามซ้ำกัน */
+function pickError(room: Room, seatId: SeatId, ids: string[]): string | null {
+  if (!ids.every((id) => PLAYABLE_IDS.has(id))) return "ตัวละครไม่ถูกต้อง";
+  if (room.mode === "1v1") return ids.length === room.size ? null : `ต้องเลือก ${room.size} ตัว`;
+  if (ids.length < 1 || ids.length > MAX_PER_PLAYER_2V2) return `เลือกได้ 1–${MAX_PER_PLAYER_2V2} ตัว`;
+  if (new Set(ids).size !== ids.length) return "ทีมเดียวกันเลือกตัวซ้ำกันไม่ได้";
+  const mate = room.players[(seatId.length === 1 ? `${seatId}2` : seatId[0]) as SeatId];
+  const clash = ids.find((id) => mate?.picks?.includes(id));
+  return clash ? "เพื่อนร่วมทีมเลือกตัวนี้แล้ว (ทีมเดียวกันเลือกซ้ำไม่ได้)" : null;
+}
+
+function startGame(room: Room): void {
+  const teamSeats = (team: TeamId) => seatsOf(room).filter((s) => teamOfSeat(s) === team);
+  const picks = { A: [] as string[], B: [] as string[] };
+  room.owner = {};
+  for (const team of ["A", "B"] as TeamId[]) {
+    for (const s of teamSeats(team)) {
+      for (const id of room.players[s]!.picks!) {
+        // ต้องตรงกับ uid ใน createGame: `${team}-${defId}-${index}`
+        room.owner[`${team}-${id}-${picks[team].length}`] = s;
+        picks[team].push(id);
+      }
+    }
+  }
+  room.state = createGame(picks);
+  room.seq++;
+  room.turnKey = "";
+  syncTimer(room);
 }
 
 function handle(ws: WebSocket, msg: ClientMsg): void {
@@ -111,28 +197,33 @@ function handle(ws: WebSocket, msg: ClientMsg): void {
 
   switch (msg.t) {
     case "create": {
-      const size = Math.trunc(Number(msg.size));
+      const mode: RoomMode = msg.mode === "2v2" ? "2v2" : "1v1";
+      const size = mode === "2v2" ? MAX_PER_PLAYER_2V2 : Math.trunc(Number(msg.size));
       if (!(size >= 1 && size <= MAX_TEAM_SIZE)) return send(ws, { t: "error", reason: "จำนวนตัวต้องเป็น 1–4" });
-      const room: Room = { code: newCode(), size, players: { A: newPlayer() }, state: null, seq: 0, lastActive: Date.now() };
+      const room: Room = {
+        code: newCode(), mode, size, players: { A: newPlayer() }, state: null, owner: {}, seq: 0,
+        lastActive: Date.now(), turnKey: "", deadline: 0, timer: null,
+      };
       rooms.set(room.code, room);
-      console.log(`[room ${room.code}] สร้างห้อง (${size} ตัว/ฝั่ง)`);
+      console.log(`[room ${room.code}] สร้างห้อง ${mode} (${size} ตัว)`);
       return seat(ws, room, "A", room.players.A!);
     }
 
     case "join": {
       const room = rooms.get(String(msg.code ?? "").trim().toUpperCase());
       if (!room) return send(ws, { t: "error", reason: "ไม่พบห้องนี้" });
-      if (room.players.B) return send(ws, { t: "error", reason: "ห้องเต็มแล้ว" });
-      room.players.B = newPlayer();
-      console.log(`[room ${room.code}] มีคนเข้าห้อง`);
-      return seat(ws, room, "B", room.players.B);
+      const free = seatsOf(room).find((s) => !room.players[s]);
+      if (!free || room.state) return send(ws, { t: "error", reason: "ห้องเต็มแล้ว" });
+      room.players[free] = newPlayer();
+      console.log(`[room ${room.code}] มีคนเข้าห้อง (${free})`);
+      return seat(ws, room, free, room.players[free]!);
     }
 
     case "rejoin": {
       const room = rooms.get(String(msg.code ?? ""));
-      const team = TEAMS.find((t) => room?.players[t]?.token === msg.token);
-      if (!room || !team) return send(ws, { t: "error", reason: "ห้องนี้ปิดไปแล้ว", fatal: true });
-      return seat(ws, room, team, room.players[team]!);
+      const s = room && seatsOf(room).find((x) => room.players[x]?.token === msg.token);
+      if (!room || !s) return send(ws, { t: "error", reason: "ห้องนี้ปิดไปแล้ว", fatal: true });
+      return seat(ws, room, s, room.players[s]!);
     }
 
     case "ping":
@@ -140,33 +231,33 @@ function handle(ws: WebSocket, msg: ClientMsg): void {
 
     case "leave": {
       if (!at) return;
-      const { room, team } = at;
-      delete room.players[team];
+      const { room, seat: s } = at;
+      delete room.players[s];
       seats.delete(ws);
-      // ยังไม่เริ่มเล่น = เปิดที่ให้คนใหม่ · เล่นอยู่แล้ว = ปิดห้อง
-      if (room.state || team === "A") closeRoom(room, "อีกฝั่งออกจากห้องแล้ว");
-      else broadcastRoom(room);
+      // ยังไม่เริ่มเล่น = เปิดที่ให้คนใหม่ · เล่นอยู่แล้ว / เจ้าของห้องออก = ปิดห้อง
+      if (room.state || s === "A") closeRoom(room, "มีผู้เล่นออกจากห้องแล้ว");
+      else {
+        for (const x of seatsOf(room)) if (room.players[x]) room.players[x]!.picks = null; // คนเปลี่ยน → เลือกใหม่
+        broadcastRoom(room);
+      }
       return;
     }
   }
 
   if (!at) return send(ws, { t: "error", reason: "ยังไม่ได้อยู่ในห้อง" });
-  const { room, team } = at;
-  const player = room.players[team]!;
+  const { room, seat: seatId } = at;
+  const player = room.players[seatId]!;
   room.lastActive = Date.now();
 
   switch (msg.t) {
     case "pick": {
       if (phaseOf(room) !== "pick") return send(ws, { t: "error", reason: "ยังเลือกตัวไม่ได้ตอนนี้" });
       const ids = Array.isArray(msg.defIds) ? msg.defIds.map(String) : [];
-      if (ids.length !== room.size || !ids.every((id) => PLAYABLE_IDS.has(id))) {
-        return send(ws, { t: "error", reason: `ต้องเลือก ${room.size} ตัว` });
-      }
+      const why = pickError(room, seatId, ids);
+      if (why) return send(ws, { t: "error", reason: why });
       player.picks = ids;
-      const { A, B } = room.players;
-      if (A?.picks && B?.picks) {
-        room.state = createGame({ A: A.picks, B: B.picks });
-        room.seq++;
+      if (seatsOf(room).every((s) => room.players[s]?.picks)) {
+        startGame(room);
         console.log(`[room ${room.code}] เริ่มเกม`);
         broadcastRoom(room);
         return sendState(room, []);
@@ -178,7 +269,7 @@ function handle(ws: WebSocket, msg: ClientMsg): void {
       if (!room.state) return send(ws, { t: "error", reason: "เกมยังไม่เริ่ม" });
       const cmd = msg.cmd;
       if (!cmd || typeof cmd !== "object" || !COMMAND_TYPES.has(cmd.type)) return send(ws, { t: "error", reason: "คำสั่งไม่ถูกต้อง" });
-      const why = commandAllowed(room.state, cmd, team);
+      const why = commandAllowed(room, cmd, seatId);
       if (why) return send(ws, { t: "error", reason: why });
       let result;
       try {
@@ -188,20 +279,18 @@ function handle(ws: WebSocket, msg: ClientMsg): void {
         return send(ws, { t: "error", reason: "คำสั่งนี้ทำให้เกมผิดพลาด" });
       }
       if (!result.ok) return send(ws, { t: "error", reason: result.reason });
-      room.state = result.state;
-      room.seq++;
-      return sendState(room, result.events);
+      return commit(room, result.state, result.events);
     }
 
     case "sync":
-      return sendState(room, [], team);
+      return sendState(room, [], seatId);
 
     case "rematch": {
       if (!room.state?.winner) return;
       player.rematch = true;
-      if (TEAMS.every((t) => room.players[t]?.rematch)) {
+      if (seatsOf(room).every((s) => room.players[s]?.rematch)) {
         room.state = null;
-        for (const t of TEAMS) Object.assign(room.players[t]!, { picks: null, rematch: false });
+        for (const s of seatsOf(room)) Object.assign(room.players[s]!, { picks: null, rematch: false });
       }
       return broadcastRoom(room);
     }
@@ -209,10 +298,9 @@ function handle(ws: WebSocket, msg: ClientMsg): void {
 }
 
 function closeRoom(room: Room, reason: string): void {
-  for (const t of TEAMS) {
-    const s = room.players[t]?.socket;
-    if (s) { send(s, { t: "error", reason, fatal: true }); seats.delete(s); }
-  }
+  if (room.timer) clearTimeout(room.timer);
+  room.timer = null;
+  eachSocket(room, (s) => { send(s, { t: "error", reason, fatal: true }); seats.delete(s); });
   rooms.delete(room.code);
   console.log(`[room ${room.code}] ปิดห้อง: ${reason}`);
 }
@@ -260,7 +348,7 @@ wss.on("connection", (ws) => {
     clearInterval(refill);
     const at = seats.get(ws);
     if (!at) return;
-    const p = at.room.players[at.team];
+    const p = at.room.players[at.seat];
     if (p?.socket === ws) p.socket = null;
     seats.delete(ws);
     broadcastRoom(at.room); // ให้อีกฝั่งเห็นว่าหลุด (กลับเข้ามาใหม่ได้ด้วย token)

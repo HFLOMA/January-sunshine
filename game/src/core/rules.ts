@@ -27,6 +27,8 @@ export const RULES = {
   zuseShieldTurns: 4,
   zuseChargeTurns: 7,
   killsToWin: 5,
+  /** เวลาต่อตา (ผู้ใช้กำหนด 60 วิ) หมดแล้วจบตาให้อัตโนมัติ */
+  turnSeconds: 60,
   startGold: 20,
   killGold: 150,
   /** patch v0.3: ช่วยฆ่าได้ 60 · ตีไว้ไม่ถึง 50% max hp นับ assist 3 รอบ, ถึง 50% นับ 6 รอบ */

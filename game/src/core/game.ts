@@ -13,7 +13,7 @@ import {
   type Lane,
 } from "../data/map";
 import type {
-  ActionKind, Command, CommandResult, GameState, Pos, Side, TeamId, Tower, Unit,
+  ActionKind, Command, CommandResult, GameEvent, GameState, Pos, Side, TeamId, Tower, Unit,
 } from "./types";
 
 export { spawnTiles, towerPos };
@@ -647,4 +647,28 @@ export function skillArea(state: GameState, unit: Unit, skill: SkillDef, target?
   if (tiles) return tiles;
   if (target) return [target];
   return unit.pos ? [unit.pos] : [];
+}
+
+/** หมดเวลาตา (RULES.turnSeconds): ลงช่องเกิดให้ก่อนถ้ายังไม่ได้เลือก แล้วจบตา */
+export function timeoutTurn(state: GameState): CommandResult {
+  const pending = pendingOf(state, state.activeTeam);
+  const unit = state.units.find((u) => u.uid === state.activeUid) ?? pending[0];
+  let s = state;
+  const events: GameEvent[] = [];
+  if (unit?.awaitingDeploy) {
+    const at = freeSpawnTiles(s, s.activeTeam)[0];
+    if (at) {
+      const r = applyCommand(s, { type: "deploy", uid: unit.uid, at });
+      if (r.ok) { s = r.state; events.push(...r.events); }
+    }
+  }
+  const r = applyCommand(s, { type: "endTurn", uid: unit?.uid });
+  if (!r.ok) return r;
+  r.state.log.push(`⏰ หมดเวลา ${RULES.turnSeconds} วินาที · จบตาให้อัตโนมัติ`);
+  return { ok: true, state: r.state, events: [...events, ...r.events] };
+}
+
+/** ตัวบอกว่า "ตา" เปลี่ยนแล้วหรือยัง (ใช้เริ่มนับเวลาใหม่) */
+export function turnKey(state: GameState): string {
+  return `${state.turn}:${state.activeTeam}:${state.acted.length}`;
 }
