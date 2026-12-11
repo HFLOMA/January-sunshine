@@ -139,12 +139,14 @@ export function stats(u: Unit): Stats {
     spd += conv;
   }
   if (hasStatus(u, "pangkoAromatic")) {
-    // atk กับ spd 50% → แปลงเป็นเกราะ
+    // ลด atk 50% และ spd 50% → เพิ่มเกราะ 50% atk + 50% spd (ไฟล์ตัวละคร/patch v0.3)
+    // บัค "ult ไม่มีเอฟเฟกต์": เดิมปัดเศษ (round/floor) จน atk 1 spd 1 ได้เกราะ +0
+    // spd ปัดให้เดินได้อย่างน้อยเท่าเดิมครึ่งหนึ่งแบบปัดขึ้น (spd 1 ยังเดินได้ 1)
     const fromAtk = atk * 0.5;
-    const fromSpd = Math.floor(spd * 0.5);
+    const fromSpd = spd * 0.5;
     atk -= fromAtk;
-    spd -= fromSpd;
-    def += Math.round((fromAtk + fromSpd) * 0.5);
+    spd -= Math.floor(fromSpd);
+    def += fromAtk + fromSpd;
   }
   // Titan Kay passive warmonger
   const war = u.stacks.war ?? 0;
@@ -241,31 +243,30 @@ export function kill(ctx: Ctx, killer: Unit, target: Unit): void {
   const team = killer.team;
 
   // มอนสเตอร์ป่า: ได้เงิน ไม่นับเป็นการฆ่า
-  // ⚠️ กฎบอกให้แบ่งเงินตามดาเมจที่แต่ละตัวทำ · beta ให้ทั้งก้อนกับฝั่งที่ตีตัวสุดท้าย (เงินเป็นของฝั่งอยู่แล้ว)
+  // ⚠️ กฎบอกให้แบ่งเงินตามดาเมจที่แต่ละตัวทำ · beta ให้ทั้งก้อนกับฝั่งที่ตีตัวสุดท้าย (v0.3: เงินเข้าตัวที่ตีตัวสุดท้าย)
   // zuse: ฝั่งที่ฆ่าได้ตัวละ 120 เหรียญ + พลังกันดาเมจป้อม (เก็บไว้ใช้ได้ 7 เทิร์น)
   if (target.defId === "zuse") {
     target.respawnIn = RULES.zuseSpawnTurns;
-    const n = s.units.filter((u) => u.team === team).length;
-    s.gold[team] += RULES.zuseGoldPerUnit * n;
+    for (const u of s.units) if (u.team === team) u.gold += RULES.zuseGoldPerUnit;
     s.zuseCharge[team] = s.turn + RULES.zuseChargeTurns;
-    log(ctx, `{i:zuse} zuse ตาย · ฝั่ง ${team} +${RULES.zuseGoldPerUnit * n} เหรียญ (ตัวละ ${RULES.zuseGoldPerUnit}) + พลังกันป้อม 1 เลน ${RULES.zuseShieldTurns} เทิร์น (ใช้ได้ถึงรอบ ${s.zuseCharge[team]})`);
+    log(ctx, `{i:zuse} zuse ตาย · ฝั่ง ${team} ได้ตัวละ ${RULES.zuseGoldPerUnit} เหรียญ + พลังกันป้อม 1 เลน ${RULES.zuseShieldTurns} เทิร์น (ใช้ได้ถึงรอบ ${s.zuseCharge[team]})`);
     return;
   }
 
   const bounty = CHARACTERS[target.defId].monster?.gold;
   if (bounty !== undefined) {
     target.respawnIn = RULES.monsterRespawnTurns;
-    s.gold[team] += bounty;
-    log(ctx, `{i:monster} ${nameOf(target)} ตาย · ฝั่ง ${team} +${bounty} เหรียญ`);
+    killer.gold += bounty;
+    log(ctx, `{i:monster} ${nameOf(target)} ตาย · ${nameOf(killer)} +${bounty} เหรียญ`);
     return;
   }
 
   target.respawnIn = RULES.respawnTurns;
   if (target.team !== team) {
     s.kills[team] += 1;
-    s.gold[team] += RULES.killGold;
+    killer.gold += RULES.killGold;
   }
-  log(ctx, `{i:kill} ${nameOf(target)} ตาย รอเกิด ${RULES.respawnTurns} เทิร์น · ฝั่ง ${team} ฆ่า ${s.kills[team]}/${RULES.killsToWin} (+${RULES.killGold} เหรียญ)`);
+  log(ctx, `{i:kill} ${nameOf(target)} ตาย รอเกิด ${RULES.respawnTurns} เทิร์น · ฝั่ง ${team} ฆ่า ${s.kills[team]}/${RULES.killsToWin} (${nameOf(killer)} +${RULES.killGold} เหรียญ)`);
   if (s.kills[team] >= RULES.killsToWin) declareWinner(ctx, team, "ฆ่าครบ");
 }
 

@@ -69,6 +69,8 @@ export interface Unit {
   defId: string;
   team: Side;
   pos: Pos | null; // null = ตายอยู่ / ยังไม่ได้ลงกระดาน
+  /** เงินของตัวนี้ (patch v0.3: เงินแยกรายตัว ไม่รวมกับเพื่อนร่วมทีม) */
+  gold: number;
   /** รอผู้เล่นเลือกช่องเกิด (ตอนเริ่มเกม และตอนเกิดใหม่) */
   awaitingDeploy: boolean;
   /** ตำแหน่งเกิดประจำ (มอนสเตอร์ใช้) */
@@ -133,7 +135,6 @@ export interface GameState {
   zones: Zone[];
   nextZoneId: number;
   kills: Record<TeamId, number>;
-  gold: Record<TeamId, number>;
   /** seed ของตัวสุ่ม: เก็บใน state เพื่อให้เซิร์ฟเวอร์กับเครื่องผู้เล่นสุ่มได้ผลเดียวกัน */
   rng: number;
   winner: TeamId | null;

@@ -58,12 +58,13 @@ test("ตีป้อมจริง: ดาเมจลดตามกฎ", () 
 
 test("เงินมอน: มอนกลาง 80, มอนข้าง 50", () => {
   let s = game(["yellowscape"], ["hiiro"]);
-  const gold0 = s.gold.A;
+  const g = () => s.units.find((u) => u.uid === "A-yellowscape-0")!.gold;
+  const gold0 = g();
   const mid = s.units.find((u) => u.defId === "monsterMid")!;
   mid.hp = 0.5;
   place(s, "A-yellowscape-0", { x: mid.pos!.x + 1, y: mid.pos!.y });
   s = run(s, { type: "attack", uid: "A-yellowscape-0", targetUid: mid.uid });
-  assert.equal(s.gold.A - gold0, 80);
+  assert.equal(g() - gold0, 80); // v0.3: เงินเข้าตัวที่ฆ่า
 });
 
 test("เงินรายรอบ: ทุก 4 เทิร์น ตัวละ 30", () => {
@@ -74,10 +75,10 @@ test("เงินรายรอบ: ทุก 4 เทิร์น ตัว�
   const seen: number[] = [];
   while (s.turn < 9) {
     s = skipRound(s);
-    seen.push(s.gold.A);
+    seen.push(s.units.find((u) => u.uid === "A-mesu-0")!.gold);
   }
   // รอบ 2..9: ได้เงินตอนขึ้นรอบ 5 และ 9
-  assert.deepEqual(seen, [20, 20, 20, 80, 80, 80, 80, 140]);
+  assert.deepEqual(seen, [20, 20, 20, 50, 50, 50, 50, 80]); // v0.3: กระเป๋าของตัวเอง
 });
 
 test("zuse เกิดกลางแมพหลัง 12 เทิร์น ขนาด 2 ช่อง", () => {
@@ -102,9 +103,10 @@ test("ฆ่า zuse: ตัวละ 120 + พลังกันป้อม �
   const z = s.units.find((u) => u.defId === "zuse")!;
   z.pos = { x: 7, y: 9 };
   z.hp = 0.1;
-  const gold0 = s.gold.A;
+  const golds = () => s.units.filter((u) => u.team === "A").map((u) => u.gold);
+  const gold0 = golds();
   s = run(s, { type: "attack", uid: "A-yellowscape-0", targetUid: z.uid });
-  assert.equal(s.gold.A - gold0, 240);
+  assert.deepEqual(golds().map((g, i) => g - gold0[i]), [120, 120]); // ทุกตัวในฝั่งได้ตัวละ 120
   assert.equal(s.zuseCharge.A, 1 + RULES.zuseChargeTurns);
   assert.equal(s.units.find((u) => u.defId === "zuse")!.respawnIn, 12);
 

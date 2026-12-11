@@ -531,7 +531,7 @@ export class App {
       ? `<b>${ico("win")} ฝั่ง ${s.winner} ชนะ</b>`
       : `<b>รอบที่ ${s.turn}</b> · <span class="team-tag team-${s.activeTeam}">ตาฝั่ง ${s.activeTeam}</span>
          ${this.actingUnit() ? `<small>${ico("play")} ${this.nameOf(this.actingUnit()!)}</small>` : ""}
-         <small>ฆ่า ${s.kills[viewer]}/${RULES.killsToWin} · ${ico("gold")} ${s.gold[viewer]}</small>`;
+         <small>ฆ่า ${s.kills[viewer]}/${RULES.killsToWin}${this.walletOf(viewer)}</small>`;
     $("turn").innerHTML += this.notice;
 
     $("team").innerHTML = `<h4>ทีมเรา (ฝั่ง ${viewer}) · ป้อม ${s.towers[viewer].hp}</h4>` +
@@ -717,6 +717,12 @@ export class App {
     el.hidden = false;
   }
 
+  /** เงินของตัวที่กำลังเล่น/เลือกอยู่ (v0.3: เงินแยกรายตัว) */
+  private walletOf(viewer: TeamId): string {
+    const u = [this.actingUnit(), this.selected()].find((x) => x && x.team === viewer);
+    return u ? ` · ${ico("gold")} ${this.nameOf(u)} ${u.gold}` : "";
+  }
+
   private hpRow(u: Unit, active: boolean): string {
     const def = CHARACTERS[u.defId];
     const pct = Math.max(0, (u.hp / u.maxHp) * 100);
@@ -727,7 +733,7 @@ export class App {
       <div class="hp-row ${active ? "active" : ""} ${u.pos ? "" : "dead"} ${s.acted.includes(u.uid) ? "done" : ""}" data-uid="${u.uid}" title="${s.acted.includes(u.uid) ? "เล่นไปแล้วในรอบนี้" : ""}">
         <div class="avatar" style="background:${def.color}">${def.art ? `<img src="${def.art}" alt="">` : def.name.slice(0, 2)}</div>
         <div class="hp-info">
-          <div class="hp-name">${def.name} <small>${status}</small></div>
+          <div class="hp-name">${def.name} <small>${status}</small>${u.team === this.viewer() ? ` <small class="hp-gold">${ico("gold")} ${u.gold}</small>` : ""}</div>
           <div class="hp-bar"><div style="width:${pct}%"></div></div>
         </div>
       </div>`;
@@ -772,7 +778,7 @@ export class App {
   private shopPanel(u: Unit): string {
     const s = this.state();
     const why = shopBlocked(s, u);
-    const gold = s.gold[u.team as TeamId];
+    const gold = u.gold;
     const group = (lv: 1 | 2 | 3) => Object.values(ITEMS).filter((it) => it.lv === lv).map((it) => {
       const plan = buyPlan(u, it.id);
       const full = plan.slotsAfter > MAX_ITEM_SLOTS;

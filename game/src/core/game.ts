@@ -30,7 +30,7 @@ function makeUnit(uid: string, defId: string, team: Side, pos: Pos | null): Unit
   return {
     uid, defId, team, pos, home: pos ?? undefined, awaitingDeploy: pos === null,
     hp: def.hp, maxHp: def.hp, atk: def.atk, def: def.def, spd: def.spd, range: def.range,
-    mana: RULES.startMana, respawnIn: 0, actionsUsed: [],
+    mana: RULES.startMana, gold: team === "N" ? 0 : RULES.startGold, respawnIn: 0, actionsUsed: [],
     statuses: [], cooldowns: {}, stacks: {}, items: [], walked: [],
   };
 }
@@ -57,7 +57,6 @@ export function createGame(teams: Teams, seed = Date.now()): GameState {
     towers: { A: makeTower("A"), B: makeTower("B") },
     zones: [], nextZoneId: 1,
     kills: { A: 0, B: 0 },
-    gold: { A: RULES.startGold, B: RULES.startGold },
     rng: seed | 0,
     winner: null,
     log: ["เริ่มเกม: ฝั่ง A เล่นก่อน"],
@@ -164,6 +163,9 @@ export function attackableTargets(state: GameState, unit: Unit): Unit[] {
 
 export function attackableTower(state: GameState, unit: Unit): Tower | undefined {
   if (!unit.pos) return undefined;
+  // โดนยั่วยุและเก่อยู่ในระยะ: ต้องตีเก่ก่อน ตีป้อมไม่ได้ (เดิมตีป้อมหนีได้)
+  const kay = tauntSource(state, unit);
+  if (kay && attackableTargets(state, unit).includes(kay)) return undefined;
   const enemy = state.towers[unit.team === "A" ? "B" : "A"];
   return enemy.hp > 0 && towerDistance(enemy, unit.pos) <= stats(unit).range ? enemy : undefined;
 }
@@ -353,9 +355,8 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       if (why) return { ok: false, reason: why };
       const plan = buyPlan(unit, cmd.itemId);
       if (plan.slotsAfter > MAX_ITEM_SLOTS) return { ok: false, reason: `ช่องไอเทมเต็ม (${MAX_ITEM_SLOTS} ช่อง)` };
-      const team = unit.team as TeamId;
-      if (state.gold[team] < plan.cost) return { ok: false, reason: `เงินไม่พอ (ต้องใช้ ${plan.cost})` };
-      state.gold[team] -= plan.cost;
+      if (unit.gold < plan.cost) return { ok: false, reason: `เงินไม่พอ (ต้องใช้ ${plan.cost})` };
+      unit.gold -= plan.cost;
       const hpBefore = itemMaxHp(unit);
       unit.items = [...plan.keep, cmd.itemId];
       applyMaxHp(unit, hpBefore);
@@ -373,7 +374,7 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       const hpBefore = itemMaxHp(unit);
       unit.items = unit.items.filter((_, i) => i !== cmd.index);
       applyMaxHp(unit, hpBefore);
-      state.gold[unit.team as TeamId] += refund;
+      unit.gold += refund;
       log(ctx, `{i:sell} ${nameOf(unit)} ขาย ${ITEMS[id].name} +${refund} เหรียญ`);
       break;
     }
@@ -490,14 +491,11 @@ function startRound(ctx: Ctx): void {
     }
   }
 
-  // ทุก 4 รอบ ทุกตัวละครได้ 30 เหรียญ (patch v0.2 · เงินเป็นของฝั่ง)
+  // ทุก 4 รอบ ทุกตัวละครได้ 30 เหรียญ (patch v0.2) · v0.3: เงินเข้ากระเป๋าแต่ละตัว
   // "ผ่านไป 4 เทิร์น" = ตอนขึ้นรอบที่ 5, 9, 13, ...
   if ((state.turn - 1) % RULES.incomeEvery === 0) {
-    for (const t of ["A", "B"] as TeamId[]) {
-      const n = state.units.filter((u) => u.team === t).length;
-      state.gold[t] += RULES.incomePerUnit * n;
-      log(ctx, `{i:gold} ฝั่ง ${t} +${RULES.incomePerUnit * n} เหรียญ (ตัวละ ${RULES.incomePerUnit})`);
-    }
+    for (const u of state.units) if (u.team !== "N") u.gold += RULES.incomePerUnit;
+    log(ctx, `{i:gold} ทุกตัว +${RULES.incomePerUnit} เหรียญ`);
   }
 
   for (const u of state.units.filter((x) => x.team !== "N")) {

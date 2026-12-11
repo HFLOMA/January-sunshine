@@ -1,0 +1,73 @@
+// บัคที่เพื่อนแจ้งใน patch note v0.3 (7 ธ.ค. 2569)
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { stats } from "../src/core/effects";
+import { game, place, run, unit } from "./helpers";
+
+test("เงินแยกรายตัว: ฆ่าศัตรูแล้วเงินเข้าตัวที่ฆ่า ไม่เข้าเพื่อน", () => {
+  let s = game(["titanKay", "mesu"], ["hiiro"]);
+  place(s, "A-titanKay-0", { x: 7, y: 10 });
+  place(s, "A-mesu-1", { x: 2, y: 16 });
+  const h = place(s, "B-hiiro-0", { x: 7, y: 9 });
+  h.hp = 0.1;
+  s = run(s, { type: "attack", uid: "A-titanKay-0", targetUid: "B-hiiro-0" });
+  assert.equal(unit(s, "A-titanKay-0").gold, 20 + 150);
+  assert.equal(unit(s, "A-mesu-1").gold, 20);
+});
+
+test("ซื้อของใช้เงินของตัวเองเท่านั้น", () => {
+  let s = game(["titanKay", "mesu"], ["hiiro"]);
+  place(s, "A-titanKay-0", { x: 7, y: 16 });
+  place(s, "A-mesu-1", { x: 2, y: 16 });
+  place(s, "B-hiiro-0", { x: 7, y: 2 });
+  unit(s, "A-mesu-1").gold = 500;
+  const r = run(s, { type: "skill", uid: "A-titanKay-0", skillId: "titanKay.s2" }); // เริ่มตาของเก่
+  s = r;
+  assert.equal(unit(s, "A-titanKay-0").gold, 20);
+  assert.throws(() => run(s, { type: "buy", uid: "A-titanKay-0", itemId: "hunterKnife" }), /เงินไม่พอ/);
+});
+
+test("Bluescape: จบตาได้ stack ตาม act ที่ไม่ได้ใช้", () => {
+  let s = game(["bluescape"], ["hiiro"]);
+  place(s, "A-bluescape-0", { x: 7, y: 16 });
+  place(s, "B-hiiro-0", { x: 7, y: 2 });
+  s = run(s, { type: "move", uid: "A-bluescape-0", to: { x: 7, y: 15 } }); // ใช้ 1 act
+  s = run(s, { type: "endTurn" });
+  assert.equal(unit(s, "A-bluescape-0").stacks.aura, 1);
+  s = run(s, { type: "endTurn" }); // ตาฮิอิโระ
+  s = run(s, { type: "endTurn", uid: "A-bluescape-0" }); // ไม่ใช้ act เลย = +2
+  assert.equal(unit(s, "A-bluescape-0").stacks.aura, 3);
+});
+
+test("Bluescape ult: ไกลขึ้น stack ละ 1 ช่อง", () => {
+  let s = game(["bluescape"], ["hiiro"]);
+  const b = place(s, "A-bluescape-0", { x: 7, y: 17 });
+  b.mana = 10;
+  b.stacks.aura = 4;
+  const h = place(s, "B-hiiro-0", { x: 7, y: 7 }); // ห่าง 10 ช่อง: 6 + 4 stack ถึงพอดี
+  const hp0 = h.hp;
+  s = run(s, { type: "skill", uid: "A-bluescape-0", skillId: "bluescape.ult", target: { x: 7, y: 16 } });
+  assert.ok(unit(s, "B-hiiro-0").hp < hp0, "ต้องโดนลำแสง");
+});
+
+test("ปังโกะ ult: atk/spd แปลงเป็นเกราะได้จริง (ไม่ปัดหายเป็น 0)", () => {
+  let s = game(["pangko"], ["hiiro"]);
+  const p = place(s, "A-pangko-0", { x: 7, y: 16 });
+  place(s, "B-hiiro-0", { x: 7, y: 2 });
+  const before = stats(p);
+  s = run(s, { type: "skill", uid: "A-pangko-0", skillId: "pangko.ult" });
+  const after = stats(unit(s, "A-pangko-0"));
+  assert.ok(after.def > before.def + 1, `def ${before.def} → ${after.def}`); // +1 จาก passive god of gold + เกราะจาก ult
+  assert.ok(after.spd >= 1, "ยังต้องเดินได้");
+});
+
+test("ปังโกะ ult: ตีปกติไม่ผลัก zuse (ตัว 2 ช่อง) จนทับตัวอื่น", () => {
+  let s = game(["pangko"], ["hiiro"]);
+  const p = place(s, "A-pangko-0", { x: 7, y: 10 });
+  place(s, "B-hiiro-0", { x: 7, y: 2 });
+  const z = s.units.find((u) => u.defId === "zuse")!;
+  z.pos = { x: 7, y: 9 };
+  p.statuses.push({ kind: "pangkoAromatic", turns: 3 });
+  s = run(s, { type: "attack", uid: "A-pangko-0", targetUid: z.uid });
+  assert.deepEqual(s.units.find((u) => u.defId === "zuse")!.pos, { x: 7, y: 9 });
+});

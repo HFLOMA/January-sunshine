@@ -2,7 +2,7 @@
 // ⚠️ = ตีความเองเพราะบอร์ดเขียนไม่ชัด (ดู docs/characters/*.md หัวข้อ "ไม่ชัด")
 // สูตรดาเมจ "−N (+X% ...)" ตีความเป็น N + X% ของ atk
 import {
-  addStatus, cheb, dealDamage, getStatus, hasStatus, heal,
+  addStatus, cheb, dealDamage, footprint, getStatus, hasStatus, heal,
   inBounds, isFree, isMonster, log, occupies, nameOf, removeStatus, stats, teleport, unitsInArea, type Ctx,
 } from "../core/effects";
 import { RULES } from "../core/rules";
@@ -238,7 +238,9 @@ export const pangko: Kit = {
       const dx = Math.sign(target.pos.x - ctx.unit.pos.x);
       const dy = Math.sign(target.pos.y - ctx.unit.pos.y);
       const to = { x: target.pos.x + dx, y: target.pos.y + dy };
-      if (isFree(ctx.state, to) && !hasStatus(target, "unstoppable")) {
+      // ตัวใหญ่ (zuse 2 ช่อง) เช็กแค่ช่องหลักจะทับตัวอื่นได้ → ไม่ผลักตัวที่ใหญ่กว่า 1 ช่อง
+      const big = footprint(target).length > 1;
+      if (!big && isFree(ctx.state, to) && !hasStatus(target, "unstoppable")) {
         teleport(ctx, target, to);
         log(ctx, `  ผลัก ${nameOf(target)} ถอย 1 ช่อง`);
       }
@@ -371,14 +373,19 @@ const MAX_AURA = 10;
 const aura = (u: Unit) => u.stacks.aura ?? 0;
 const setAura = (u: Unit, n: number) => (u.stacks.aura = Math.max(0, Math.min(MAX_AURA, n)));
 
+/** patch v0.3 บัค "ult ไม่ไกลขึ้นตาม stack": เดิม +1 ช่องเฉพาะตอนมี stack → ไกลขึ้น stack ละ 1 ช่อง */
+const ultLen = (u: Unit) => 6 + aura(u);
+
 export const bluescape: Kit = {
   passive: {
     name: "พี่หยุดแอ็คเถอะครับ",
-    desc: "จบเทิร์นโดยไม่ใช้ action เลย ได้ aura 1 stack (สูงสุด 10)",
+    desc: "จบเทิร์น: act ที่ไม่ได้ใช้ ได้ aura act ละ 1 stack (สูงสุด 10)",
     onTeamTurnEnd(ctx) {
-      if (ctx.unit.pos && ctx.unit.actionsUsed.length === 0) {
-        setAura(ctx.unit, aura(ctx.unit) + 1);
-        log(ctx, `${nameOf(ctx.unit)} aura farming → ${aura(ctx.unit)} stack`);
+      // patch v0.3 บัค "stack ไม่ขึ้นตาม act": เดิมได้ 1 stack เฉพาะตอนไม่ใช้ act เลย → ได้ตามจำนวน act ที่เหลือ
+      const unused = Math.max(0, RULES.actionsPerTurn - ctx.unit.actionsUsed.length);
+      if (ctx.unit.pos && unused > 0 && !hasStatus(ctx.unit, "stun")) {
+        setAura(ctx.unit, aura(ctx.unit) + unused);
+        log(ctx, `${nameOf(ctx.unit)} aura farming +${unused} → ${aura(ctx.unit)} stack`);
       }
     },
   },
@@ -405,11 +412,11 @@ export const bluescape: Kit = {
     {
       id: "bluescape.ult", name: "ความภาคภูมิใจของวงศ์ตระกูล", mana: 6, cooldown: 2,
       targets: (ctx) => dirTiles(ctx),
-      area: (ctx, t) => (t ? beam(ctx, t, 6 + (aura(ctx.unit) > 0 ? 1 : 0)) : []),
-      desc: "ลำแสง 2×6 เลือกทิศได้ (ขึ้น/ลง/ซ้าย/ขวา) ดาเมจ 3 (+20% atk +20% ต่อ stack) มี stack ยิงไกลขึ้น 1 ช่อง ใช้ stack หมด",
+      area: (ctx, t) => (t ? beam(ctx, t, ultLen(ctx.unit)) : []),
+      desc: "ลำแสง 2×6 เลือกทิศได้ (ขึ้น/ลง/ซ้าย/ขวา) ดาเมจ 3 (+20% atk +20% ต่อ stack) ไกลขึ้น stack ละ 1 ช่อง ใช้ stack หมด",
       cast(ctx, target) {
         const n = aura(ctx.unit);
-        const tiles = beam(ctx, target!, 6 + (n > 0 ? 1 : 0));
+        const tiles = beam(ctx, target!, ultLen(ctx.unit));
         const raw = 3 + stats(ctx.unit).atk * (0.2 + 0.2 * n);
         const hit = ctx.state.units.filter((u) => u.pos && u.team !== ctx.unit.team && inTiles(tiles, u.pos));
         log(ctx, `  {i:blast} ปืนใหญ่ (${n} stack)`);
