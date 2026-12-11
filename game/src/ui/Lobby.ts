@@ -4,6 +4,7 @@ import { ico } from "./icons";
 
 export interface LobbyActions {
   onLocal: () => void;
+  onBot: () => void;
   onCreate: (size: number, mode: RoomMode) => void;
   onJoin: (code: string) => void;
 }
@@ -39,8 +40,9 @@ export function renderHome(root: HTMLElement, actions: LobbyActions, error = "")
         </section>
         <section class="lobby-card">
           <h3>จอเดียว</h3>
-          <p class="mini">ผลัดกันเล่นเครื่องเดียว</p>
-          <button id="local" class="primary">เริ่ม</button>
+          <p class="mini">เครื่องเดียว ผลัดกันเล่น หรือสู้บอต</p>
+          <button id="local" class="primary">2 คน</button>
+          <button id="bot" class="primary">เล่นกับบอต</button>
         </section>
       </div>
       <p class="credits">ไอคอน: <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>
@@ -77,6 +79,7 @@ export function renderHome(root: HTMLElement, actions: LobbyActions, error = "")
   root.querySelector<HTMLButtonElement>("#join")!.onclick = join;
   root.querySelector<HTMLButtonElement>("#create")!.onclick = () => actions.onCreate(size, mode);
   root.querySelector<HTMLButtonElement>("#local")!.onclick = actions.onLocal;
+  root.querySelector<HTMLButtonElement>("#bot")!.onclick = actions.onBot;
   if (urlCode) root.querySelector<HTMLButtonElement>("#join")!.focus();
 }
 

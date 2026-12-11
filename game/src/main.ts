@@ -18,14 +18,15 @@ function showGame(show: boolean): void {
 
 // ---------- เล่นจอเดียว ----------
 
-function playLocal(): void {
+function playLocal(vsBot = false): void {
   let started = false;
-  new PickScreen(pickRoot, (teams) => {
+  const pick = new PickScreen(pickRoot, (teams) => {
     if (started) return; // กันกดเริ่มเกมซ้ำแล้วได้ 2 เกมซ้อน
     started = true;
     showGame(true);
-    new App(new LocalTransport(teams));
+    new App(new LocalTransport(teams, vsBot ? "B" : undefined));
   });
+  if (vsBot) { pick.vsBot = true; pick.refresh(); }
 }
 
 // ---------- เล่นออนไลน์ ----------
@@ -165,7 +166,8 @@ function playOnline(first: ClientMsg | null): void {
 function home(error = ""): void {
   showGame(false);
   renderHome(pickRoot, {
-    onLocal: playLocal,
+    onLocal: () => playLocal(),
+    onBot: () => playLocal(true),
     onCreate: (size, mode) => playOnline({ t: "create", size, mode }),
     onJoin: (code) => playOnline({ t: "join", code }),
   }, error);

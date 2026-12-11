@@ -28,6 +28,9 @@ export class PickScreen {
   /** 2v2: ตัวที่เพื่อนร่วมทีมเลือกไปแล้ว */
   private taken: string[] = [];
 
+  /** เล่นกับบอต: เราเลือกฝั่ง A แล้วบอตสุ่มตัวฝั่ง B */
+  vsBot = false;
+
   constructor(private root: HTMLElement, private onDone: (teams: Teams) => void, private online?: OnlinePick) {
     if (online) { this.size = online.size; this.step = online.team; }
     this.render();
@@ -44,6 +47,10 @@ export class PickScreen {
     if (ids.join() === this.taken.join()) return;
     this.taken = ids;
     if (this.step !== "size") this.picks[this.step] = this.picks[this.step].filter((id) => !ids.includes(id));
+    this.render();
+  }
+
+  refresh(): void {
     this.render();
   }
 
@@ -86,7 +93,7 @@ export class PickScreen {
         <div class="pick-actions">
           <button id="back">${this.online ? "ออกจากห้อง" : "ย้อนกลับ"}</button>
           <button id="next" class="primary" ${mine.length >= min && mine.length <= this.size ? "" : "disabled"}>
-            ${this.online ? "ยืนยันทีม" : team === "A" ? "ยืนยัน → ให้ฝั่ง B เลือก" : "เริ่มเกม"}
+            ${this.online ? "ยืนยันทีม" : this.vsBot ? "เริ่มเกม" : team === "A" ? "ยืนยัน → ให้ฝั่ง B เลือก" : "เริ่มเกม"}
           </button>
         </div>
       </div>`;
@@ -111,6 +118,11 @@ export class PickScreen {
     };
     this.root.querySelector<HTMLButtonElement>("#next")!.onclick = () => {
       if (this.online) this.onDone(this.picks);
+      else if (team === "A" && this.vsBot) {
+        // บอตสุ่มตัว (ซ้ำได้เหมือนกฎ 1v1)
+        this.picks.B = Array.from({ length: this.size }, () => PLAYABLE[Math.floor(Math.random() * PLAYABLE.length)].id);
+        this.onDone(this.picks);
+      }
       else if (team === "A") { this.step = "B"; this.render(); }
       else this.onDone(this.picks);
     };
@@ -126,7 +138,7 @@ export class PickScreen {
             <div class="sizes">
               ${[1, 2, 3, 4].map((n) => `<button class="size ${n === this.size ? "picked" : ""}" data-n="${n}">${n}</button>`).join("")}
             </div>
-            <button id="next" class="primary">ฝั่ง A เลือกตัว</button>
+            <button id="next" class="primary">${this.vsBot ? "เลือกตัว" : "ฝั่ง A เลือกตัว"}</button>
           </section>
         </div>
       </div>`;

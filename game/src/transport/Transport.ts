@@ -3,6 +3,7 @@
 // NetworkTransport = เล่นออนไลน์ ส่ง Command ไปเซิร์ฟเวอร์ แล้วรอ state ใหม่กลับมา (UI ใช้โค้ดเดียวกัน)
 import { applyCommand, createGame, timeoutTurn, turnKey, type Teams } from "../core/game";
 import { RULES } from "../core/rules";
+import { botCommand } from "../ai/bot";
 import type { Command, GameEvent, GameState, TeamId } from "../core/types";
 import type { OnlineClient } from "../net/OnlineClient";
 
@@ -37,9 +38,31 @@ export class LocalTransport implements Transport {
   private until = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(teams: Teams) {
+  private botTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** bot = ฝั่งที่บอตเล่น (ไม่ใส่ = 2 คนผลัดกันเล่นจอเดียว) */
+  constructor(teams: Teams, private bot?: TeamId) {
     this.state = createGame(teams);
     this.syncTimer();
+    this.scheduleBot();
+  }
+
+  private human(): TeamId | null {
+    return this.bot ? (this.bot === "A" ? "B" : "A") : null;
+  }
+
+  /** ตาบอต: ทำทีละคำสั่ง เว้นช่วงให้คนดูทัน */
+  private scheduleBot(): void {
+    if (!this.bot || this.botTimer || this.state.winner || this.state.activeTeam !== this.bot) return;
+    this.botTimer = setTimeout(() => {
+      this.botTimer = null;
+      const cmd = botCommand(this.state, this.bot!);
+      if (!cmd) return;
+      let r = applyCommand(this.state, cmd);
+      // คำสั่งไม่ผ่าน (ไม่ควรเกิด) → จบตากันค้าง
+      if (!r.ok) r = timeoutTurn(this.state);
+      if (r.ok) this.commit(r.state, r.events);
+    }, 550);
   }
 
   /** จอเดียวก็จำกัดเวลา 60 วิต่อตาเหมือนออนไลน์ */
@@ -60,10 +83,12 @@ export class LocalTransport implements Transport {
     this.state = state;
     this.syncTimer();
     this.listeners.forEach((l) => l(this.state, events));
+    this.scheduleBot();
   }
 
   controls(uid: string): boolean {
-    return this.state.units.find((u) => u.uid === uid)?.team === this.state.activeTeam;
+    const team = this.state.units.find((u) => u.uid === uid)?.team;
+    return team === this.state.activeTeam && team !== this.bot;
   }
 
   hasTeammate(): boolean {
@@ -73,7 +98,7 @@ export class LocalTransport implements Transport {
   canCounterWith(uid: string): boolean {
     // จอเดียว: อีกฝั่งที่นั่งดูอยู่กด counter ได้
     const u = this.state.units.find((x) => x.uid === uid);
-    return !!u && u.team !== "N" && u.team !== this.state.activeTeam;
+    return !!u && u.team !== "N" && u.team !== this.state.activeTeam && u.team !== this.bot;
   }
 
   deadline(): number | null {
@@ -81,7 +106,7 @@ export class LocalTransport implements Transport {
   }
 
   viewerTeam(): TeamId {
-    return this.state.activeTeam; // เล่นจอเดียว: หน้าจอเป็นของฝั่งที่ถึงเทิร์น
+    return this.human() ?? this.state.activeTeam; // เล่นจอเดียว: หน้าจอเป็นของฝั่งที่ถึงเทิร์น · เล่นกับบอต: ฝั่งคนเสมอ
   }
 
   getState(): GameState {
@@ -89,6 +114,7 @@ export class LocalTransport implements Transport {
   }
 
   send(cmd: Command): string | null {
+    if (this.bot && this.state.activeTeam === this.bot && !(cmd.type === "skill")) return "ตาของบอต รอสักครู่";
     const result = applyCommand(this.state, cmd);
     if (!result.ok) return result.reason;
     this.commit(result.state, result.events);
