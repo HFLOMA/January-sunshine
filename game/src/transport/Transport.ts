@@ -21,6 +21,8 @@ export interface Transport {
   onError(listener: (reason: string) => void): void;
   /** หน้าจอนี้คุมตัวนี้ได้ไหม (2v2 คุมเฉพาะตัวที่ตัวเองเลือก) */
   controls(uid: string): boolean;
+  /** ใช้ counter ด้วยตัวนี้ในเทิร์นศัตรูได้ไหม (เป็นตัวของหน้าจอนี้ที่ไม่ได้อยู่ในตา) */
+  canCounterWith(uid: string): boolean;
   /** 2v2: มีเพื่อนร่วมทีมคุมตัวอื่นอยู่ */
   hasTeammate(): boolean;
   /** เวลาหมดตา (Date.now() ของเครื่องนี้) · null = ไม่นับ */
@@ -66,6 +68,12 @@ export class LocalTransport implements Transport {
 
   hasTeammate(): boolean {
     return false;
+  }
+
+  canCounterWith(uid: string): boolean {
+    // จอเดียว: อีกฝั่งที่นั่งดูอยู่กด counter ได้
+    const u = this.state.units.find((x) => x.uid === uid);
+    return !!u && u.team !== "N" && u.team !== this.state.activeTeam;
   }
 
   deadline(): number | null {
@@ -137,6 +145,10 @@ export class NetworkTransport implements Transport {
     return this.teammate;
   }
 
+  canCounterWith(uid: string): boolean {
+    return this.mine.has(uid) && this.state.activeTeam !== this.team;
+  }
+
   deadline(): number | null {
     return this.until;
   }
@@ -146,7 +158,8 @@ export class NetworkTransport implements Transport {
   }
 
   send(cmd: Command): string | null {
-    if (this.state.activeTeam !== this.team) return "ยังไม่ถึงตาของคุณ";
+    const counter = cmd.type === "skill" && this.state.activeTeam !== this.team && this.mine.has(cmd.uid);
+    if (this.state.activeTeam !== this.team && !counter) return "ยังไม่ถึงตาของคุณ";
     const uid = "uid" in cmd ? cmd.uid : undefined;
     if (uid && !this.mine.has(uid)) return "ตัวนี้เพื่อนร่วมทีมเป็นคนคุม";
     if (this.client.status !== "online") return "กำลังต่อเซิร์ฟเวอร์ใหม่...";

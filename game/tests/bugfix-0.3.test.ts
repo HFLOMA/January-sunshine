@@ -160,3 +160,36 @@ test("v0.3: ฮิอิโระ ult เปิด S1 ฟรี · ขยับ�
   assert.throws(() => run(s, { type: "skill", uid: "A-hiiro-0", skillId: "hiiro.move", target: { x: 7, y: 11 } }));
   void m;
 });
+
+test("Bluescape counter: ใช้ S2 ในเทิร์นศัตรูได้ เสีย 2 stack ไม่กินตาตัวเอง · ตาปกติไม่เสีย stack", () => {
+  let s = game(["bluescape"], ["hiiro"]);
+  place(s, "A-bluescape-0", { x: 7, y: 16 });
+  place(s, "B-hiiro-0", { x: 7, y: 2 });
+  s = run(s, { type: "endTurn" }); // ถึงตา B
+  assert.equal(s.activeTeam, "B");
+  unit(s, "A-bluescape-0").stacks.aura = 1; // จบตาไม่ใช้ act ได้ +2 → ตั้งให้เหลือ 1
+  assert.throws(() => run(s, { type: "skill", uid: "A-bluescape-0", skillId: "bluescape.s2", target: { x: 7, y: 15 } }), /2 stack/);
+  unit(s, "A-bluescape-0").stacks.aura = 3;
+  s = run(s, { type: "skill", uid: "A-bluescape-0", skillId: "bluescape.s2", target: { x: 7, y: 15 } });
+  const b = unit(s, "A-bluescape-0");
+  assert.deepEqual(b.pos, { x: 7, y: 15 });
+  assert.equal(b.stacks.aura, 1);
+  assert.equal(s.activeTeam, "B");
+  assert.equal(s.activeUid, null);
+  assert.deepEqual(b.actionsUsed, []);
+  // ใช้แบบปกติในตาตัวเอง: ไม่เสีย stack
+  let s2 = game(["bluescape"], ["hiiro"]);
+  place(s2, "A-bluescape-0", { x: 7, y: 16 });
+  place(s2, "B-hiiro-0", { x: 7, y: 2 });
+  s2 = run(s2, { type: "skill", uid: "A-bluescape-0", skillId: "bluescape.s2", target: { x: 7, y: 15 } });
+  assert.equal(unit(s2, "A-bluescape-0").stacks.aura ?? 0, 0);
+});
+
+test("ปังโกะ S2: ไม่มีเป้า กดที่ตัวเองใช้แค่บัฟได้", () => {
+  let s = game(["pangko"], ["hiiro"]);
+  place(s, "A-pangko-0", { x: 7, y: 16 });
+  place(s, "B-hiiro-0", { x: 7, y: 2 });
+  s = run(s, { type: "skill", uid: "A-pangko-0", skillId: "pangko.s2", target: { x: 7, y: 16 } });
+  assert.ok(unit(s, "A-pangko-0").statuses.some((x) => x.kind === "pangkoDominant"));
+  assert.ok(!unit(s, "B-hiiro-0").statuses.some((x) => x.kind === "rooted"));
+});

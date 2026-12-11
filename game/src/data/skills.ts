@@ -22,6 +22,8 @@ export interface SkillDef {
   cooldown: number;
   /** จำนวน action ที่ใช้ (Yellowscape S1 ใช้ 2) */
   actions?: 0 | 1 | 2;
+  /** counter: ใช้ในเทิร์นของศัตรูได้ (กฎข้อ Counter) โดยเสีย aura เท่านี้ · ไม่ใช้ act */
+  counterStacks?: number;
   /** สกิลที่ย้ายตำแหน่งตัวเอง (โดน S1 ของ Titan Kay แล้วใช้ไม่ได้) */
   moves?: boolean;
   /** ช่องที่เลือกเป็นเป้าได้ ถ้าไม่มี = ร่ายทันทีไม่ต้องเล็ง */
@@ -298,14 +300,15 @@ export const pangko: Kit = {
     },
     {
       id: "pangko.s2", name: "dominant", mana: 0, cooldown: 4,
-      desc: "ยิงลำแสงล็อคเป้าศัตรูในระยะ 4 ช่อง ตรึง 2 เทิร์น · 2 เทิร์น: ลด def ตัวเอง 50%, spd +25% ของ def, ระยะตี +1 (ยกเลิกบัฟของ Ult)",
+      desc: "ยิงลำแสงล็อคเป้าศัตรูในระยะ 4 ช่อง ตรึง 2 เทิร์น (กดที่ตัวเอง = ใช้แค่บัฟ) · 2 เทิร์น: ลด def ตัวเอง 50%, spd +25% ของ def, ระยะตี +1 (ยกเลิกบัฟของ Ult)",
       // patch v0.3 + ผู้ใช้ยืนยัน: ยิงแล้วเป้าโดนตรึง
-      targets: (ctx) => ctx.state.units
+      // ไม่มีเป้า: กดที่ตัวเอง = ใช้แค่บัฟ (ผู้ใช้ยืนยัน)
+      targets: (ctx) => [ctx.unit.pos!, ...ctx.state.units
         .filter((u) => u.pos && u.team !== ctx.unit.team && distance(ctx.unit.pos!, u.pos) <= 4)
-        .map((u) => u.pos!),
+        .map((u) => u.pos!)],
       cast(ctx, target) {
         const enemy = unitOn(ctx, target!);
-        if (enemy) {
+        if (enemy && enemy !== ctx.unit) {
           addStatus(ctx, enemy, "rooted", 2);
           if (hasStatus(enemy, "rooted")) log(ctx, `  ${nameOf(enemy)} ถูกตรึง 2 เทิร์น`);
         }
@@ -444,10 +447,16 @@ export const bluescape: Kit = {
     },
     {
       id: "bluescape.s2", name: "เมื่อครูพี่เท่หรือไม่", mana: 1, cooldown: 3, moves: true, // v0.3: มานา 1
-      // ผู้ใช้ยืนยัน: ใช้ stack เฉพาะตอน counter (ใช้ในเทิร์นคู่ต่อสู้ ใช้ 2 stack) · ระบบ counter ยังไม่มี
-      desc: "กระโดดไปช่องไหนก็ได้ในระยะ 5×5 (counter ในเทิร์นคู่ต่อสู้ใช้ 2 stack: ยังไม่มีในเกม)",
+      // ผู้ใช้ยืนยัน: ใช้ stack เฉพาะตอน counter (ใช้ในเทิร์นคู่ต่อสู้ ใช้ 2 stack)
+      desc: "กระโดดไปช่องไหนก็ได้ในระยะ 5×5 · Counter: ใช้ในเทิร์นศัตรูได้ เสีย aura 2 stack",
+      counterStacks: 2,
+      canUse: (ctx) => (ctx.unit.team !== ctx.state.activeTeam && aura(ctx.unit) < 2 ? "counter ต้องมี aura 2 stack" : null),
       targets: (ctx) => tilesWithin(ctx, 2, (p) => isFree(ctx.state, p)),
       cast(ctx, target) {
+        if (ctx.unit.team !== ctx.state.activeTeam) {
+          setAura(ctx.unit, aura(ctx.unit) - 2);
+          log(ctx, `  counter! ใช้ aura 2 stack (เหลือ ${aura(ctx.unit)})`);
+        }
         teleport(ctx, ctx.unit, target!);
       },
     },

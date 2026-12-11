@@ -55,6 +55,8 @@ export class App {
   private hoverUid: string | null = null;
   /** สกิลที่กดเลือกไว้ (ยังไม่ใช้ จนกว่าจะกดยืนยัน) */
   private aimingSkill: string | null = null;
+  /** กำลังเล็งสกิล counter ในเทิร์นศัตรู (uid ของตัวที่ใช้) */
+  private counterUid: string | null = null;
   /** ช่องเป้าที่เลือกไว้แล้ว (สกิลที่ต้องเล็ง) */
   private aimTarget: Pos | null = null;
   private camera: Pos | null = null;
@@ -298,6 +300,7 @@ export class App {
     const s = this.state();
     this.lastTurnKey = this.turnKey();
     this.inspectUid = null;
+    this.counterUid = null;
     if (!this.myTurn()) { this.selectedUid = null; this.camera = null; this.aimingSkill = null; this.shopOpen = false; this.setMenu(null); return; }
     const mine = (u: Unit) => this.transport.controls(u.uid);
     const deploy = this.nextToDeploy();
@@ -374,7 +377,7 @@ export class App {
     const sel = this.selected();
     this.message = "";
 
-    if (!this.myTurn()) {
+    if (!this.myTurn() && !this.counterUid) {
       // ไม่ใช่ตาเรา (ออนไลน์): คลิกได้แค่ดูข้อมูล
       if (clicked) this.inspectUid = clicked.uid;
       else if (!s.winner) this.message = `รอฝั่ง ${s.activeTeam} เล่น`;
@@ -482,6 +485,34 @@ export class App {
     if (this.mode === "plant") { this.mode = "act"; this.render(); }
   }
 
+  /** ปุ่ม counter ตอนเป็นเทิร์นศัตรู (เช่น Bluescape S2) */
+  private counterButtons(): string {
+    const s = this.state();
+    if (s.winner || this.myTurn() || this.counterUid) return "";
+    const rows: string[] = [];
+    for (const u of s.units) {
+      if (!u.pos || !this.transport.canCounterWith(u.uid)) continue;
+      for (const sk of KITS[u.defId]?.skills ?? []) {
+        if (sk.counterStacks === undefined) continue;
+        const why = skillBlocked(s, u, sk);
+        rows.push(`<button class="counter-btn" data-counter="${u.uid}" data-skill="${sk.id}" ${why ? "disabled" : ""} title="${why ?? sk.desc}">
+          ${ico("skill")} Counter: ${this.nameOf(u)} · ${sk.name} <small>(aura ${sk.counterStacks} stack${why ? ` · ${why}` : ""})</small></button>`);
+      }
+    }
+    return rows.length ? `<div class="tips counter">${rows.join("")}</div>` : "";
+  }
+
+  private startCounter(uid: string, skillId: string): void {
+    const u = this.unit(uid);
+    if (!u) return;
+    this.selectedUid = uid;
+    this.counterUid = uid;
+    this.aimingSkill = skillId;
+    this.aimTarget = null;
+    this.message = "Counter: กดช่องสีม่วงเพื่อเล็ง แล้วกดช่องเดิมซ้ำเพื่อใช้ · คลิกขวา/Esc = ยกเลิก";
+    this.render();
+  }
+
   /** กดปุ่มสกิล = เลือกไว้ + โชว์พื้นที่ ยังไม่ใช้จริง (กดซ้ำ = ยกเลิก) */
   private onSkill(skillId: string): void {
     const sel = this.selected();
@@ -503,12 +534,19 @@ export class App {
     const cmd = { type: "skill" as const, uid: sel.uid, skillId: skill.id, target: this.aimTarget ?? undefined };
     this.aimingSkill = null;
     this.aimTarget = null;
+    if (this.counterUid) {
+      this.counterUid = null;
+      this.selectedUid = null;
+      this.send(cmd);
+      return this.render();
+    }
     this.sendAction(cmd);
   }
 
   private cancelSkill(): void {
     if (!this.aimingSkill) return;
     this.aimingSkill = null;
+    if (this.counterUid) { this.counterUid = null; this.selectedUid = null; }
     this.aimTarget = null;
     this.message = "";
     this.render();
@@ -567,7 +605,10 @@ export class App {
       sel && sel.pos && isPending(s, sel) && `${ico("tap")} กดตัวเองซ้ำ = เมนู (สกิล / ไอเทม / จบตา)`,
       this.mode === "plant" && `${ico("seed")} กดช่องที่มีรูปเมล็ด = วาง (${sel?.stacks.seeds ?? 0}) · คลิกขวา = ข้าม`,
     ].filter(Boolean);
-    $("actions").innerHTML = this.myTurn() && sel ? `<div class="tips">${tips.map((t) => `<div>${t}</div>`).join("")}</div>` : "";
+    $("actions").innerHTML = this.myTurn() && sel ? `<div class="tips">${tips.map((t) => `<div>${t}</div>`).join("")}</div>` : this.counterButtons();
+    $("actions").querySelectorAll<HTMLButtonElement>("[data-counter]").forEach((b) => {
+      b.onclick = () => this.startCounter(b.dataset.counter!, b.dataset.skill!);
+    });
     const acting = this.actingUnit();
     $("end-turn").textContent = acting ? `จบตา: ${this.nameOf(acting)}` : "End turn";
 

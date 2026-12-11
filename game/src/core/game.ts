@@ -177,9 +177,16 @@ function skillCtx(ctx: Ctx, unit: Unit): SkillCtx {
   return { ...ctx, unit, basicAttack: (target, opts) => basicAttack(ctx, unit, target, opts?.free) };
 }
 
+/** ใช้สกิลแบบ counter (ในเทิร์นของศัตรู) อยู่ไหม */
+export function isCounterUse(state: GameState, unit: Unit, skill: SkillDef): boolean {
+  return skill.counterStacks !== undefined && unit.team !== "N" && unit.team !== state.activeTeam;
+}
+
 /** คืนข้อความ error ถ้าใช้สกิลไม่ได้ */
 export function skillBlocked(state: GameState, unit: Unit, skill: SkillDef): string | null {
-  if ((skill.actions ?? 1) === 0) {
+  if (isCounterUse(state, unit, skill)) {
+    if (state.winner || !unit.pos || hasStatus(unit, "stun")) return "ใช้ counter ไม่ได้ในตอนนี้";
+  } else if ((skill.actions ?? 1) === 0) {
     if (!canAct(state, unit)) return "ใช้สกิลไม่ได้ในตอนนี้";
   } else {
     if (!canDoAction(state, unit, "skill")) return "ใช้สกิลไม่ได้ในตอนนี้";
@@ -320,12 +327,13 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
         if (!cmd.target || !skillTargets(state, unit, skill).some((p) => samePos(p, cmd.target!)))
           return { ok: false, reason: "เลือกเป้าไม่ถูกต้อง" };
       }
-      state.activeUid = unit.uid;
+      const counter = isCounterUse(state, unit, skill);
+      if (!counter) state.activeUid = unit.uid;
       unit.mana -= skill.mana;
       unit.cooldowns[skill.id] = skill.cooldown;
       if (skill.cooldown > 0) unit.cooldowns[`${skill.id}#fresh`] = 1; // เทิร์นนี้ยังไม่นับ
-      if (skill.actions !== 0) unit.actionsUsed.push("skill");
-      if (skill.actions === 2) unit.actionsUsed.push("move");
+      if (skill.actions !== 0 && !counter) unit.actionsUsed.push("skill");
+      if (skill.actions === 2 && !counter) unit.actionsUsed.push("move");
       const sctx = skillCtx(ctx, unit);
       const tiles = skillArea(state, unit, skill, cmd.target);
       ctx.events.push({ type: "skillCast", uid: unit.uid, skillId: skill.id, tiles });

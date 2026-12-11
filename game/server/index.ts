@@ -7,7 +7,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer, type WebSocket } from "ws";
-import { applyCommand, createGame, timeoutTurn, turnKey } from "../src/core/game";
+import { applyCommand, createGame, isCounterUse, timeoutTurn, turnKey } from "../src/core/game";
+import { findSkill } from "../src/data/skills";
 import { RULES } from "../src/core/rules";
 import { PLAYABLE } from "../src/data/characters";
 import type { Command, GameEvent, GameState, TeamId } from "../src/core/types";
@@ -152,6 +153,14 @@ function newPlayer(): Player {
 /** ต้องเป็นตาของฝั่งนี้ และสั่งได้เฉพาะตัวที่ตัวเองคุม */
 function commandAllowed(room: Room, cmd: Command, seatId: SeatId): string | null {
   const state = room.state!;
+  if (cmd.type === "skill") {
+    // counter: ใช้สกิลในเทิร์นของศัตรูได้ (เฉพาะสกิลที่มี counter และตัวที่ตัวเองคุม)
+    const unit = state.units.find((u) => u.uid === cmd.uid);
+    const skill = unit && findSkill(unit.defId, cmd.skillId);
+    if (unit && skill && isCounterUse(state, unit, skill)) {
+      return room.owner[unit.uid] === seatId ? null : "สั่งได้เฉพาะตัวละครของตัวเอง";
+    }
+  }
   if (state.activeTeam !== teamOfSeat(seatId)) return "ยังไม่ถึงตาของคุณ";
   const uid = ("uid" in cmd && cmd.uid !== undefined) ? cmd.uid : cmd.type === "endTurn" ? state.activeUid ?? undefined : undefined;
   if (uid !== undefined) {
