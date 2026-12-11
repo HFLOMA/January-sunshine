@@ -4,9 +4,9 @@
 |---|---|
 | Role | tank |
 | Species | god, rider, human |
-| Hp | 31 |
-| Atk | 1 |
-| Def | 0 |
+| Hp | 33 |
+| Atk | 2 |
+| Def | 1 |
 | Spd | 1 |
 | ระยะตี | ⚠️ ไม่ได้ระบุ |
 | รูป | `../art/pangko.jpg` (ชุดเกราะทอง + เหรียญ) ✅ |

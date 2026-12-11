@@ -257,7 +257,7 @@ export const pangko: Kit = {
         const land = landingNear(ctx, target!);
         if (land) teleport(ctx, ctx.unit, land);
         const def = stats(ctx.unit).def;
-        // ⚠️ ปังโกะ def พื้นฐาน 0 → สกิลนี้ไม่มีดาเมจจนกว่าจะมี def จากไอเทม/passive (ถามเพื่อนแล้ว)
+        // patch v0.3: def พื้นฐาน 1 แล้ว (เดิม 0 = S1 ไม่มีดาเมจ)
         if (def <= 0) log(ctx, `  def เป็น 0 → ไม่มีดาเมจ (ดาเมจ = 100% ของ def)`);
         dealDamage(ctx, ctx.unit, enemy, def * 1.0);
       },

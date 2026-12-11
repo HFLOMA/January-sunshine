@@ -17,7 +17,7 @@ export const CHARACTERS: Record<string, CharacterDef> = {
     name: "ปังโกะ",
     roles: ["tank"],
     species: ["god", "rider", "human"],
-    hp: 31, atk: 1, def: 0, spd: 1, range: 1 /* ⚠️ */,
+    hp: 33, atk: 2, def: 1, spd: 1, range: 1 /* ⚠️ */, // patch v0.3 (เดิม hp 31 atk 1 def 0)
     art: "/art/portraits/pangko.png",
     color: "#e9c46a",
   },

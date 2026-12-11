@@ -16,7 +16,7 @@
 | # | ตัวละคร | Role | Hp | Atk | Def | Spd | ระยะตี | ไฟล์ |
 |---|---|---|---|---|---|---|---|---|
 | 1 | ฮิอิโระ | mm | 20 | 2 | ⚠️ | 2 | 3 | [hiiro.md](hiiro.md) |
-| 2 | ปังโกะ | tank | 31 | 1 | 0 | 1 | ⚠️ | [pangko.md](pangko.md) |
+| 2 | ปังโกะ | tank | 33 | 2 | 1 | 1 | ⚠️ | [pangko.md](pangko.md) |
 | 3 | เมซู | assassin, mage | 22 | 2 | 0 | 3 | ⚠️ | [mesu.md](mesu.md) |
 | 4 | Bluescape | mage | 24 | 1 | 2 | 2 | ⚠️ | [bluescape.md](bluescape.md) |
 | 5 | God:Generator | tank, mage | 34 | 1 | 0 | 4 | 3 | [god-generator.md](god-generator.md) |

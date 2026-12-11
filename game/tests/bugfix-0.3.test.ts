@@ -71,3 +71,12 @@ test("ปังโกะ ult: ตีปกติไม่ผลัก zuse (ต�
   s = run(s, { type: "attack", uid: "A-pangko-0", targetUid: z.uid });
   assert.deepEqual(s.units.find((u) => u.defId === "zuse")!.pos, { x: 7, y: 9 });
 });
+
+test("ปังโกะ S1: ค่าใหม่ v0.3 (def 1) กระโดดทับแล้วมีดาเมจ", () => {
+  let s = game(["pangko"], ["hiiro"]);
+  place(s, "A-pangko-0", { x: 7, y: 12 });
+  const h = place(s, "B-hiiro-0", { x: 7, y: 10 });
+  const hp0 = h.hp;
+  s = run(s, { type: "skill", uid: "A-pangko-0", skillId: "pangko.s1", target: { x: 7, y: 10 } });
+  assert.ok(unit(s, "B-hiiro-0").hp < hp0, "ต้องโดนดาเมจ");
+});
