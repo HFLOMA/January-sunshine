@@ -271,3 +271,76 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .side-pick.team-B { border: 2px solid #e5007d; }
 .side-pick small { font-size: 12px; color: #666; }
 .counter-btn { display: block; width: 100%; text-align: left; margin: 2px 0; }
+
+/* ======================================================================
+   หน้าเมนู (หน้าแรก / ห้อง / เลือกตัว): ธีมเดียวกับในเกม
+   พื้นหญ้าเป็นช่อง ๆ แบบกระดาน + ป้ายไม้แดงขอบทอง + ปุ่มแบบตัวหมาก
+   ====================================================================== */
+:root:has(#pick:not([hidden])) {
+  background: repeating-conic-gradient(#78b24f 0 25%, #6fa848 0 50%) 0 0 / 56px 56px fixed;
+}
+#pick { padding: 28px 0 40px; color: #3b2414; font-size: 16px; }
+#pick .lobby-grid { align-items: flex-start; gap: 22px; margin-top: 4px; }
+#pick .lobby-card { font-size: 16px; }
+#pick .lobby-card .size { font-size: 17px; }
+#pick .pick { max-width: 1040px; margin: 0 auto; }
+#pick h1 {
+  font-size: 40px; font-weight: 800; color: #fff3d6; margin: 6px 0 18px; letter-spacing: .5px;
+  text-shadow: 0 3px 0 #5b1626, 0 6px 14px rgba(0,0,0,.35);
+}
+#pick .pick:not(.lobby) h1 { font-size: 26px; text-align: left; }
+#pick .tag { background: #e9c46a; color: #5b1626; font-size: 13px; font-weight: 700; vertical-align: middle; text-shadow: none; }
+#pick p { margin: 6px 0; }
+
+/* ป้ายไม้ */
+#pick .lobby-card, #pick .lobby > p, #pick .slots, #pick .cards {
+  background: #fff7e6; border: 3px solid #5b1626; border-radius: 6px; box-shadow: 0 5px 0 #3d0f1a, 0 10px 20px rgba(0,0,0,.25);
+}
+#pick .lobby-card { padding: 0 22px 20px; min-width: 280px; gap: 10px; }
+#pick .lobby-card h3 {
+  margin: 0 -22px 6px; padding: 10px 0; width: calc(100% + 44px);
+  background: linear-gradient(#7a2333, #5b1626); color: #fff3d6; border-bottom: 3px solid #e9c46a; font-size: 18px; letter-spacing: 1px;
+}
+#pick .lobby > p { display: inline-block; padding: 6px 16px; }
+#pick .lobby > p.lobby-error, #pick .lobby > p.credits { background: none; border: none; box-shadow: none; }
+#pick .lobby-card hr { border-top: 2px dashed #d9c49a; }
+#pick .mini { color: #7a5a3a; font-size: 13px; }
+#pick .credits { color: #e8f3dc; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+#pick .lobby-error { color: #fff; background: #c1121f !important; display: inline-block; padding: 2px 10px; border-radius: 4px; }
+#pick .lobby-error:empty { display: none; }
+
+/* ปุ่มแบบตัวหมาก: ขอบน้ำตาล มีเงาด้านล่าง กดแล้วยุบ */
+#pick button {
+  background: #fff3d6; color: #3b2414; border: 2px solid #5b1626; border-radius: 6px;
+  box-shadow: 0 3px 0 #5b1626; transition: transform .05s, box-shadow .05s; font-weight: 600;
+}
+#pick button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 #5b1626; }
+#pick button.primary { background: #e9c46a; color: #3d0f1a; border-color: #3d0f1a; box-shadow: 0 3px 0 #3d0f1a; font-weight: 800; padding: 8px 20px; }
+#pick .size.picked, #pick .mode.picked, #pick .char.picked, #pick .slot.filled {
+  outline: none; background: #e9c46a; border-color: #3d0f1a;
+}
+#pick .join-row input { border: 2px solid #5b1626; border-radius: 6px; background: #fff; }
+#pick .room-code { color: #5b1626; }
+
+/* เลือกตัว */
+#pick .cards { padding: 12px; }
+#pick .char { background: #fff; border-width: 2px; padding: 10px 8px 12px; }
+#pick .char strong { font-size: 15px; }
+#pick .portrait { border: 3px solid #5b1626; }
+#pick .slots { padding: 10px; width: fit-content; }
+#pick .slot { border-radius: 6px; }
+#pick .slot.empty { border: 2px dashed #b89a6a; color: #a08560; background: #fff; }
+#pick .skills-list { color: #7a2333; }
+#pick .taken { background: #5b1626; color: #fff3d6; }
+#pick .pick-actions button { min-width: 120px; }
+
+/* หน้ารอ / เลือกฝั่ง */
+#pick .waiting { color: #fff3d6; text-shadow: 0 1px 3px rgba(0,0,0,.6); font-size: 16px; }
+#pick .spinner { border-color: #d9c49a; border-top-color: #5b1626; }
+#pick .team-tag { border: 2px solid #3d0f1a; }
+#pick .side-pick { min-width: 150px; }
+#pick .side-pick small { color: #7a5a3a; }
+#pick .pick:not(.lobby) > p { color: #fff3d6; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+#pick .pick:not(.lobby) > p.mini { font-size: 13px; }
+#pick .lobby-card .sizes { justify-content: center; }
+#pick .lobby-card .size { min-width: 56px; }

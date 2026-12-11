@@ -58,7 +58,7 @@ export class PickScreen {
     this.root.innerHTML = `
       <div class="pick">
         <h1>เลือกตัวละคร · <span class="team-tag team-${team}">${this.online?.label ?? "ผู้เล่น"} ฝั่ง ${team}</span></h1>
-        <p>${min < this.size ? `เลือก ${min}–${this.size} ตัวที่จะคุม · ทีมเดียวกันเลือกซ้ำกันไม่ได้` : `เลือก ${this.size} ตัว · เลือกตัวซ้ำได้`} · คลิกการ์ดเพื่อเพิ่ม คลิกตัวในทีมเพื่อเอาออก</p>
+        <p>${min < this.size ? `เลือก ${min}–${this.size} ตัว` : `เลือก ${this.size} ตัว`}</p>
         <div class="slots">
           ${Array.from({ length: this.size }, (_, i) => mine[i]
             ? `<button class="slot filled" data-remove="${i}" title="เอาออก">${this.portrait(mine[i], "portrait sm")}<small>${CHARACTERS[mine[i]].name} ${ico("close")}</small></button>`
@@ -118,14 +118,16 @@ export class PickScreen {
 
   private renderSize(): void {
     this.root.innerHTML = `
-      <div class="pick">
-        <h1>January sunshine <span class="tag">beta</span></h1>
-        <p>1v1 · เลือกจำนวนตัวละครต่อฝั่ง</p>
-        <div class="sizes">
-          ${[1, 2, 3, 4].map((n) => `<button class="size ${n === this.size ? "picked" : ""}" data-n="${n}">${n} ตัว</button>`).join("")}
-        </div>
-        <div class="pick-actions">
-          <button id="next" class="primary">ต่อไป → ฝั่ง A เลือกตัว</button>
+      <div class="pick lobby">
+        <h1>January sunshine</h1>
+        <div class="lobby-grid">
+          <section class="lobby-card">
+            <h3>ฝั่งละกี่ตัว</h3>
+            <div class="sizes">
+              ${[1, 2, 3, 4].map((n) => `<button class="size ${n === this.size ? "picked" : ""}" data-n="${n}">${n}</button>`).join("")}
+            </div>
+            <button id="next" class="primary">ฝั่ง A เลือกตัว</button>
+          </section>
         </div>
       </div>`;
     this.root.querySelectorAll<HTMLButtonElement>(".size").forEach((btn) => {

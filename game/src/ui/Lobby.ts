@@ -19,29 +19,28 @@ export function renderHome(root: HTMLElement, actions: LobbyActions, error = "")
       <h1>January sunshine <span class="tag">beta</span></h1>
       <div class="lobby-grid">
         <section class="lobby-card">
-          <h3>${ico("online")} เล่นออนไลน์</h3>
-          <p class="mini">สร้างห้องแล้วส่งรหัสให้เพื่อน · คนสร้างห้องเป็นฝั่ง A</p>
+          <h3>ออนไลน์</h3>
           <div class="sizes modes">
             <button class="mode picked" data-mode="1v1">1v1</button>
             <button class="mode" data-mode="2v2">2v2 (4 คน)</button>
           </div>
-          <p class="mini mode-2v2" hidden>ทีมละ 2 คน · คุมคนละ 1–2 ตัว<br>ทีมเดียวกันเลือกตัวซ้ำไม่ได้</p>
+          <p class="mini mode-2v2" hidden>ทีมละ 2 คน คุมคนละ 1–2 ตัว</p>
           <div class="sizes size-1v1">
             ${Array.from({ length: MAX_TEAM_SIZE }, (_, i) => i + 1)
               .map((n) => `<button class="size ${n === size ? "picked" : ""}" data-n="${n}">${n} ตัว</button>`).join("")}
           </div>
           <button id="create" class="primary">สร้างห้อง</button>
           <hr>
-          <p class="mini">มีรหัสห้องจากเพื่อนแล้ว</p>
+          <p class="mini">มีรหัสห้องแล้ว</p>
           <div class="join-row">
             <input id="code" maxlength="4" placeholder="รหัส 4 ตัว" value="${esc(urlCode)}" autocomplete="off">
             <button id="join" class="primary">เข้าห้อง</button>
           </div>
         </section>
         <section class="lobby-card">
-          <h3>${ico("local")} เล่นจอเดียว</h3>
-          <p class="mini">2 คนผลัดกันกดบนคอมเครื่องเดียว</p>
-          <button id="local">เล่นจอเดียว</button>
+          <h3>จอเดียว</h3>
+          <p class="mini">ผลัดกันเล่นเครื่องเดียว</p>
+          <button id="local" class="primary">เริ่ม</button>
         </section>
       </div>
       <p class="credits">ไอคอน: <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>
@@ -93,17 +92,21 @@ export function renderWaiting(root: HTMLElement, room: RoomInfo | null, seat: Se
   const link = room ? `${location.origin}${location.pathname}?room=${room.code}` : "";
   root.innerHTML = `
     <div class="pick lobby">
-      <h1>January sunshine <span class="tag">ออนไลน์</span></h1>
-      ${room ? `
-        <p>รหัสห้อง</p>
-        <div class="room-code">${room.code}</div>
-        <div class="join-row">
-          <input id="link" readonly value="${esc(link)}">
-          <button id="copy">คัดลอกลิงก์</button>
-        </div>
-        <p>คุณคือ <span class="team-tag team-${team}">${room.mode === "2v2" ? `ผู้เล่น ${seat} · ฝั่ง ${team}` : `ฝั่ง ${team}`}</span> · ${room.mode === "2v2" ? "2v2 คุมคนละ 1–2 ตัว" : `${room.size} ตัวต่อฝั่ง`}</p>
-        ${seatList}` : ""}
-      <p class="waiting"><span class="spinner"></span> ${esc(text)}</p>
+      <h1>January sunshine</h1>
+      <div class="lobby-grid">
+        <section class="lobby-card">
+          <h3>${room ? `ห้อง ${room.mode === "2v2" ? "2v2" : `1v1 · ${room.size} ตัว`}` : "ออนไลน์"}</h3>
+          ${room ? `
+            <div class="room-code">${room.code}</div>
+            <div class="join-row">
+              <input id="link" readonly value="${esc(link)}">
+              <button id="copy">คัดลอกลิงก์</button>
+            </div>
+            <p>คุณอยู่ <span class="team-tag team-${team}">${room.mode === "2v2" ? `${seat} · ฝั่ง ${team}` : `ฝั่ง ${team}`}</span></p>
+            ${seatList}` : ""}
+          <p class="mini"><span class="spinner"></span> ${esc(text)}</p>
+        </section>
+      </div>
       <div class="pick-actions center"><button id="leave">ออกจากห้อง</button></div>
     </div>`;
   root.querySelector<HTMLButtonElement>("#leave")!.onclick = onLeave;

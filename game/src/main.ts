@@ -90,7 +90,7 @@ function playOnline(first: ClientMsg | null): void {
       return app.setNotice(notice());
     }
     showGame(false);
-    if (room.phase === "waiting") return renderWaiting(pickRoot, room, seat, "รอเพื่อนเข้าห้อง · ส่งรหัสหรือลิงก์ให้เพื่อน", leave);
+    if (room.phase === "waiting") return renderWaiting(pickRoot, room, seat, "รอเพื่อน… ส่งรหัสหรือลิงก์ไปให้", leave);
     if (room.phase === "pick" && !me?.picked) {
       if (picking) { pickScreen?.setTaken(mateTaken()); return; }
       picking = true;
