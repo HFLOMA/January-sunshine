@@ -464,11 +464,11 @@ export const bluescape: Kit = {
       id: "bluescape.ult", name: "ความภาคภูมิใจของวงศ์ตระกูล", mana: 3, cooldown: 2, // v0.3: มานา 6 → 3
       targets: (ctx) => dirTiles(ctx),
       area: (ctx, t) => (t ? beam(ctx, t, ultLen(ctx.unit)) : []),
-      desc: "ลำแสง 2×6 เลือกทิศได้ (ขึ้น/ลง/ซ้าย/ขวา) ดาเมจ 3 (+20% atk +25% atk ต่อ stack) ไกลขึ้น stack ละ 1 ช่อง ใช้ stack หมด",
+      desc: "ลำแสง 2×6 เลือกทิศได้ (ขึ้น/ลง/ซ้าย/ขวา) ดาเมจ 3 +20% atk · แรงขึ้น 25% ต่อ stack · ไกลขึ้น stack ละ 1 ช่อง ใช้ stack หมด",
       cast(ctx, target) {
         const n = aura(ctx.unit);
         const tiles = beam(ctx, target!, ultLen(ctx.unit));
-        const raw = 3 + stats(ctx.unit).atk * (0.2 + 0.25 * n); // v0.3: +25% based dmg ต่อ stack
+        const raw = (3 + stats(ctx.unit).atk * 0.2) * (1 + 0.25 * n); // ผู้ใช้ 2569-12-11: stack ละ +25% ของดาเมจทั้งลูก
         const hit = ctx.state.units.filter((u) => u.pos && u.team !== ctx.unit.team && inTiles(tiles, u.pos));
         log(ctx, `  {i:blast} ปืนใหญ่ (${n} stack)`);
         for (const e of hit) dealDamage(ctx, ctx.unit, e, raw);

@@ -50,6 +50,21 @@ test("Bluescape ult: ไกลขึ้น stack ละ 1 ช่อง", () => {
   assert.ok(unit(s, "B-hiiro-0").hp < hp0, "ต้องโดนลำแสง");
 });
 
+test("Bluescape ult: stack ละ +25% ของดาเมจทั้งลูก", () => {
+  const hit = (stacks: number) => {
+    let s = game(["bluescape"], ["hiiro"]);
+    const b = place(s, "A-bluescape-0", { x: 7, y: 17 });
+    b.mana = 10;
+    b.stacks.aura = stacks;
+    const h = place(s, "B-hiiro-0", { x: 7, y: 15 });
+    const hp0 = h.hp;
+    s = run(s, { type: "skill", uid: "A-bluescape-0", skillId: "bluescape.ult", target: { x: 7, y: 16 } });
+    return hp0 - unit(s, "B-hiiro-0").hp;
+  };
+  const d0 = hit(0), d4 = hit(4);
+  assert.ok(Math.abs(d4 - d0 * 2) < 0.6, `0 stack ${d0} · 4 stack ${d4} (ควรราว 2 เท่า)`);
+});
+
 test("ปังโกะ ult: atk/spd แปลงเป็นเกราะได้จริง (ไม่ปัดหายเป็น 0)", () => {
   let s = game(["pangko"], ["hiiro"]);
   const p = place(s, "A-pangko-0", { x: 7, y: 16 });
