@@ -201,6 +201,7 @@ export function dealDamage(ctx: Ctx, src: Unit, target: Unit, raw: number, opts:
   target.hp = Math.max(0, round1(target.hp - dmg));
   ctx.events.push({ type: "damaged", uid: target.uid, amount: dmg, by: src.uid, at, crit: opts.crit });
   log(ctx, `  ${nameOf(target)} −${dmg}${opts.crit ? " {i:crit}คริ" : ""} (เหลือ ${target.hp})`);
+  if (dmg > 0) markAssist(ctx, src, target, dmg);
 
   const attacker = src;
   if (opts.lifesteal && dmg > 0) heal(ctx, attacker, dmg * opts.lifesteal);
@@ -213,6 +214,21 @@ export function dealDamage(ctx: Ctx, src: Unit, target: Unit, raw: number, opts:
   }
   if (target.hp <= 0) kill(ctx, attacker, target);
   return dmg;
+}
+
+/** จดว่าใครตีผู้เล่นฝั่งตรงข้ามไว้เท่าไร: ตีรวมถึง 50% max hp นับ assist 6 รอบ ไม่ถึงนับ 3 รอบ (นับจากครั้งล่าสุดที่ตี) */
+function markAssist(ctx: Ctx, src: Unit, target: Unit, dmg: number): void {
+  if (src.team === "N" || target.team === "N" || src.team === target.team) return;
+  const list = (target.assists ??= []);
+  let mark = list.find((m) => m.uid === src.uid);
+  if (!mark || mark.until < ctx.state.turn) {
+    if (mark) list.splice(list.indexOf(mark), 1);
+    mark = { uid: src.uid, dmg: 0, until: 0 };
+    list.push(mark);
+  }
+  mark.dmg = round1(mark.dmg + dmg);
+  const big = mark.dmg >= target.maxHp * RULES.assistBigPct;
+  mark.until = ctx.state.turn + (big ? RULES.assistTurnsBig : RULES.assistTurns);
 }
 
 export function heal(ctx: Ctx, u: Unit, amount: number): void {
@@ -236,6 +252,8 @@ export function kill(ctx: Ctx, killer: Unit, target: Unit): void {
     log(ctx, `  ${nameOf(mesu)} รีเซ็ตคูลดาวน์ อสรพิษกระหายเลือด`);
   }
 
+  const assists = target.assists ?? [];
+  target.assists = [];
   target.pos = null;
   target.statuses = [];
   ctx.events.push({ type: "died", uid: target.uid });
@@ -267,6 +285,14 @@ export function kill(ctx: Ctx, killer: Unit, target: Unit): void {
     killer.gold += RULES.killGold;
   }
   log(ctx, `{i:kill} ${nameOf(target)} ตาย รอเกิด ${RULES.respawnTurns} เทิร์น · ฝั่ง ${team} ฆ่า ${s.kills[team]}/${RULES.killsToWin} (${nameOf(killer)} +${RULES.killGold} เหรียญ)`);
+  if (target.team !== team) {
+    for (const m of assists) {
+      const helper = s.units.find((u) => u.uid === m.uid);
+      if (!helper || helper === killer || helper.team !== team || m.until < s.turn) continue;
+      helper.gold += RULES.assistGold;
+      log(ctx, `  ${nameOf(helper)} ช่วยฆ่า +${RULES.assistGold} เหรียญ`);
+    }
+  }
   if (s.kills[team] >= RULES.killsToWin) declareWinner(ctx, team, "ฆ่าครบ");
 }
 

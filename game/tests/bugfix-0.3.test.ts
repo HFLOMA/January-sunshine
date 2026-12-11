@@ -80,3 +80,39 @@ test("ปังโกะ S1: ค่าใหม่ v0.3 (def 1) กระโด�
   s = run(s, { type: "skill", uid: "A-pangko-0", skillId: "pangko.s1", target: { x: 7, y: 10 } });
   assert.ok(unit(s, "B-hiiro-0").hp < hp0, "ต้องโดนดาเมจ");
 });
+
+test("assist: ตีศัตรูแล้วจดไว้ 3 รอบ (ไม่ถึง 50% max hp) หรือ 6 รอบ (ถึง 50%)", () => {
+  let s = game(["titanKay"], ["hiiro"]);
+  place(s, "A-titanKay-0", { x: 7, y: 10 });
+  place(s, "B-hiiro-0", { x: 7, y: 9 });
+  const turn = s.turn;
+  s = run(s, { type: "attack", uid: "A-titanKay-0", targetUid: "B-hiiro-0" });
+  const mark = unit(s, "B-hiiro-0").assists!.find((m) => m.uid === "A-titanKay-0")!;
+  assert.ok(mark.dmg > 0 && mark.dmg < 10);
+  assert.equal(mark.until, turn + 3);
+
+  let s2 = game(["titanKay"], ["hiiro"]);
+  place(s2, "A-titanKay-0", { x: 7, y: 10 });
+  const h = place(s2, "B-hiiro-0", { x: 7, y: 9 });
+  h.maxHp = 4; h.hp = 4;
+  s2 = run(s2, { type: "attack", uid: "A-titanKay-0", targetUid: "B-hiiro-0" });
+  assert.equal(unit(s2, "B-hiiro-0").assists![0].until, s2.turn + 6);
+});
+
+test("assist: คนช่วยฆ่าได้ 60 · หมดเวลาแล้วไม่ได้ · คนฆ่าได้ 150 ตามเดิม", () => {
+  let s = game(["titanKay", "mesu", "bluescape"], ["hiiro"]);
+  place(s, "A-titanKay-0", { x: 7, y: 10 });
+  place(s, "A-mesu-1", { x: 2, y: 16 });
+  place(s, "A-bluescape-2", { x: 3, y: 16 });
+  const h = place(s, "B-hiiro-0", { x: 7, y: 9 });
+  h.hp = 0.1;
+  h.assists = [
+    { uid: "A-mesu-1", dmg: 5, until: s.turn },
+    { uid: "A-bluescape-2", dmg: 5, until: s.turn - 1 },
+  ];
+  s = run(s, { type: "attack", uid: "A-titanKay-0", targetUid: "B-hiiro-0" });
+  assert.equal(unit(s, "A-titanKay-0").gold, 20 + 150);
+  assert.equal(unit(s, "A-mesu-1").gold, 20 + 60);
+  assert.equal(unit(s, "A-bluescape-2").gold, 20);
+  assert.deepEqual(unit(s, "B-hiiro-0").assists, []);
+});

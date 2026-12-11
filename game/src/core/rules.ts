@@ -29,6 +29,11 @@ export const RULES = {
   killsToWin: 5,
   startGold: 20,
   killGold: 150,
+  /** patch v0.3: ช่วยฆ่าได้ 60 · ตีไว้ไม่ถึง 50% max hp นับ assist 3 รอบ, ถึง 50% นับ 6 รอบ */
+  assistGold: 60,
+  assistTurns: 3,
+  assistTurnsBig: 6,
+  assistBigPct: 0.5,
   shieldTurns: 3, // โล่อยู่ได้ 3 เทิร์น
   defaultSkillCooldown: 2,
 } as const;
