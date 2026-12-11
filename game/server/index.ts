@@ -175,9 +175,9 @@ function commandAllowed(room: Room, cmd: Command, seatId: SeatId): string | null
 /** เลือกตัวของ 2v2: คนละ 1–2 ตัว · ทีมเดียวกันห้ามซ้ำกัน */
 function pickError(room: Room, seatId: SeatId, ids: string[]): string | null {
   if (!ids.every((id) => PLAYABLE_IDS.has(id))) return "ตัวละครไม่ถูกต้อง";
+  if (new Set(ids).size !== ids.length) return "ทีมเดียวกันเลือกตัวซ้ำกันไม่ได้";
   if (room.mode === "1v1") return ids.length === room.size ? null : `ต้องเลือก ${room.size} ตัว`;
   if (ids.length < 1 || ids.length > MAX_PER_PLAYER_2V2) return `เลือกได้ 1–${MAX_PER_PLAYER_2V2} ตัว`;
-  if (new Set(ids).size !== ids.length) return "ทีมเดียวกันเลือกตัวซ้ำกันไม่ได้";
   const mate = room.players[(seatId.length === 1 ? `${seatId}2` : seatId[0]) as SeatId];
   const clash = ids.find((id) => mate?.picks?.includes(id));
   return clash ? "เพื่อนร่วมทีมเลือกตัวนี้แล้ว (ทีมเดียวกันเลือกซ้ำไม่ได้)" : null;

@@ -1,6 +1,6 @@
 // หน้าเลือกตัวละครก่อนเริ่มเกม (1v1)
 // 1) เลือกจำนวนตัวต่อฝั่ง 1–4  2) ฝั่ง A เลือก  3) ฝั่ง B เลือก  4) เริ่มเกม
-// เลือกตัวซ้ำได้ (เพื่อนยืนยัน 2569-11-28)
+// ทีมเดียวกันเลือกตัวซ้ำไม่ได้ (ผู้ใช้บอก 2569-12-11 · เดิม 2569-11-28 ให้ซ้ำได้) · อีกทีมเลือกตัวเดียวกันได้
 // ออนไลน์: แต่ละคนเลือกเฉพาะฝั่งตัวเอง พร้อมกัน ไม่เห็นของอีกฝั่งจนเริ่มเกม
 import { CHARACTERS, PLAYABLE } from "../data/characters";
 import { KITS } from "../data/skills";
@@ -60,7 +60,7 @@ export class PickScreen {
     const mine = this.picks[team];
     const full = mine.length >= this.size;
     const min = this.online?.min ?? this.size;
-    const unique = !!this.online?.unique;
+    const unique = true;
 
     this.root.innerHTML = `
       <div class="pick">
@@ -119,8 +119,9 @@ export class PickScreen {
     this.root.querySelector<HTMLButtonElement>("#next")!.onclick = () => {
       if (this.online) this.onDone(this.picks);
       else if (team === "A" && this.vsBot) {
-        // บอตสุ่มตัว (ซ้ำได้เหมือนกฎ 1v1)
-        this.picks.B = Array.from({ length: this.size }, () => PLAYABLE[Math.floor(Math.random() * PLAYABLE.length)].id);
+        // บอตสุ่มตัวไม่ซ้ำกัน
+        const pool = PLAYABLE.map((c) => c.id).sort(() => Math.random() - 0.5);
+        this.picks.B = pool.slice(0, this.size);
         this.onDone(this.picks);
       }
       else if (team === "A") { this.step = "B"; this.render(); }

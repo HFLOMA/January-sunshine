@@ -87,6 +87,8 @@ async function main(): Promise<void> {
     const afterA = await b.wait("room", (m) => m.room.players.A!.picked);
     check(afterA.room.phase === "pick", "A เลือกแล้ว B ยังเห็นแค่ว่าเลือกเสร็จ (ไม่เห็นว่าตัวไหน)");
     b.send({ t: "pick", defIds: ["mesu", "mesu"] });
+    check((await b.wait("error")).reason.includes("ซ้ำ"), "ทีมเดียวกันเลือกตัวซ้ำ → ไม่รับ");
+    b.send({ t: "pick", defIds: ["mesu", "hiiro"] }); // ซ้ำกับอีกทีมได้
 
     const stA = await a.wait("state");
     const stB = await b.wait("state");
