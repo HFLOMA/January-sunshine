@@ -16,7 +16,7 @@ import { hasStatus, stats } from "../core/effects";
 import { RULES, samePos } from "../core/rules";
 import { LANE_NAMES } from "../data/map";
 import { CHARACTERS } from "../data/characters";
-import { KITS, findSkill } from "../data/skills";
+import { KITS, MAX_WAR, findSkill } from "../data/skills";
 import type { Transport } from "../transport/Transport";
 import type { GameEvent, Pos, Status, TeamId, Unit } from "../core/types";
 import { BoardView, type Highlights } from "./BoardView";
@@ -570,9 +570,9 @@ export class App {
       $("skill-cancel").onclick = () => this.cancelSkill();
     }
 
-    $("buffs").innerHTML = sel && sel.statuses.length
+    $("buffs").innerHTML = (sel ? this.stackChips(sel) : "") + (sel && sel.statuses.length
       ? this.statusChips(sel)
-      : `<small class="muted">ไม่มีบัฟ/ดีบัฟ</small>`;
+      : `<small class="muted">ไม่มีบัฟ/ดีบัฟ</small>`);
     if (sel?.awaitingDeploy && sel.team === s.activeTeam) {
       $("buffs").innerHTML = `<span class="status deploy">${ico("pin")} เลือกช่องสีเขียวหน้าป้อมเพื่อให้ ${this.nameOf(sel)} ลงกระดาน</span>`;
     }
@@ -638,7 +638,7 @@ export class App {
         const why = skillBlocked(s, sel, sk);
         const cd = sel.cooldowns[sk.id] ?? 0;
         return `<button class="r-row" data-skill="${sk.id}" ${why ? "disabled" : ""} title="${why ?? sk.desc}">
-          <b>${["S1", "S2", "Ult"][i]}</b> ${sk.name}
+          <b>${["S1", "S2", "Ult"][i] ?? "+"}</b> ${sk.name}
           <small>${ico("mana")}${sk.mana}${cd ? ` · ${ico("cooldown")}${cd}` : ""}${why ? ` · ${why}` : ""}</small></button>`;
       });
       if (sel.defId === "godGenerator") {
@@ -705,6 +705,7 @@ export class App {
         <div class="hc-head">${def.art ? `<img src="${def.art}" alt="">` : ""}<div><b>${def.name}</b><small class="hc-team hc-${mine ? "me" : u.team === "N" ? "n" : "foe"}">${team}</small></div></div>
         <div class="hc-hp"><i style="width:${pct}%"></i></div><small>HP ${u.hp}/${u.maxHp}${def.monster ? ` · ${ico("gold")} ${def.monster.gold}` : ""}</small>
         <div class="stats"><span>ATK ${st.atk}</span><span>DEF ${st.def}</span><span>SPD ${st.spd}</span><span>ระยะ ${st.range}</span>${def.monster ? "" : `<span>มานา ${mine ? u.mana : "?"}</span>`}</div>
+        ${this.stackChips(u) ? `<div class="hc-status">${this.stackChips(u)}</div>` : ""}
         ${u.statuses.length ? `<div class="hc-status">${this.statusChips(u)}</div>` : `<small class="muted">ไม่มีบัฟ/ดีบัฟ</small>`}
         ${u.items.length ? `<div class="hc-items">${u.items.map((id) => `<span title="${ITEMS[id].name}">${ico(ITEMS[id].icon)}</span>`).join("")}</div>` : ""}`;
     }
@@ -742,17 +743,14 @@ export class App {
   private unitStats(u: Unit): string {
     const st = stats(u);
     const mana = u.team === this.viewer() ? u.mana : "?"; // มานาซ่อนจากคู่แข่ง
-    const extra = [
-      u.stacks.aura !== undefined && `aura ${u.stacks.aura}`,
-      u.stacks.war !== undefined && `warmonger ${u.stacks.war}`,
-    ].filter(Boolean).join(" · ");
+    const extra = this.stackChips(u);
     return `
       <h4>${this.nameOf(u)} <small>${CHARACTERS[u.defId].roles.join(", ")}</small></h4>
       <div class="stats">
         <span>ATK ${st.atk}${hasStatus(u, "mesuFrenzy") ? ` <b class="buffed" title="อสุราเขมือบเทพ">(ตีปกติ ${st.atk * 2})</b>` : ""}</span><span>DEF ${st.def}</span><span>SPD ${st.spd}</span>
         <span>ระยะ ${st.range}</span><span>มานา ${mana}</span>
       </div>
-      ${extra ? `<small>${extra}</small>` : ""}
+      ${extra ? `<div class="hc-status">${extra}</div>` : ""}
       <div class="items"><span>ไอเทม</span>${Array.from({ length: MAX_ITEM_SLOTS }, (_, i) => {
         const it = u.items[i] ? ITEMS[u.items[i]] : undefined;
         return it ? `<i class="full" title="${it.name}: ${it.desc}">${ico(it.icon)}</i>` : "<i></i>";
@@ -803,6 +801,15 @@ export class App {
       </div>`;
   }
 
+  /** patch v0.3 "ดู stack ตัวเอง": stack ของ passive โชว์ตลอด (เป็น 0 ก็โชว์) */
+  private stackChips(u: Unit): string {
+    const chip = (label: string, n: number, max: number) =>
+      `<span class="status stack">${label} <b>${n}/${max}</b> stack</span>`;
+    if (u.defId === "bluescape") return chip("aura farming", u.stacks.aura ?? 0, 10);
+    if (u.defId === "titanKay") return chip("warmonger", u.stacks.war ?? 0, MAX_WAR);
+    return "";
+  }
+
   /** ป้ายสถานะ: ตัวเลขในวงเล็บ = เหลืออีกกี่เทิร์น · god of gold รวมเป็นชั้น */
   private statusChips(u: Unit): string {
     const turns = (t: number) => (t >= 99 ? "" : ` · เหลือ ${t} เทิร์น`);
@@ -831,7 +838,7 @@ export class App {
         const cd = u.cooldowns[sk.id] ?? 0;
         return `<button data-skill="${sk.id}" class="skill ${this.aimingSkill === sk.id ? "aiming" : ""}"
             ${why ? "disabled" : ""} title="${why ?? sk.desc}">
-          <b>${["Skill 1", "Skill 2", "Skill 3 (Ult)"][i]} · ${sk.name}</b>
+          <b>${["Skill 1", "Skill 2", "Skill 3 (Ult)"][i] ?? "เพิ่มเติม"} · ${sk.name}</b>
           <small>${sk.desc}</small>
           <small class="meta">มานา ${sk.mana} · cd ${sk.cooldown}${cd ? ` · ${ico("cooldown")} ${cd}` : ""}${sk.actions === 0 ? " · ไม่ใช้ act" : ""}${why ? ` · ${why}` : ""}</small>
         </button>`;

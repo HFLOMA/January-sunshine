@@ -116,3 +116,44 @@ test("assist: คนช่วยฆ่าได้ 60 · หมดเวลา�
   assert.equal(unit(s, "A-bluescape-2").gold, 20);
   assert.deepEqual(unit(s, "B-hiiro-0").assists, []);
 });
+
+test("v0.3: เกิดใหม่ ผู้เล่น 5 · ครีปป่า 4", async () => {
+  const { RULES } = await import("../src/core/rules");
+  assert.equal(RULES.respawnTurns, 5);
+  assert.equal(RULES.monsterRespawnTurns, 4);
+});
+
+test("v0.3: Titan Kay ult def +2 · ปังโกะ S2 ลด def 50% ระยะ +1", () => {
+  let s = game(["titanKay", "pangko"], ["hiiro"]);
+  const k = place(s, "A-titanKay-0", { x: 7, y: 16 });
+  const p = place(s, "A-pangko-1", { x: 2, y: 16 });
+  place(s, "B-hiiro-0", { x: 7, y: 2 });
+  const kDef = stats(k).def;
+  const pBase = stats(p);
+  s = run(s, { type: "skill", uid: "A-titanKay-0", skillId: "titanKay.ult" });
+  assert.equal(stats(unit(s, "A-titanKay-0")).def, kDef + 2);
+  let s2 = game(["pangko"], ["hiiro"]);
+  place(s2, "A-pangko-0", { x: 2, y: 16 });
+  place(s2, "B-hiiro-0", { x: 7, y: 2 });
+  s2 = run(s2, { type: "skill", uid: "A-pangko-0", skillId: "pangko.s2" });
+  const after = stats(unit(s2, "A-pangko-0"));
+  assert.equal(after.range, pBase.range + 1);
+  assert.ok(after.def < pBase.def + 1); // +1 จาก god of gold แต่โดนลด 50%
+});
+
+test("v0.3: ฮิอิโระ ult เปิด S1 ฟรี · ขยับพายุได้ 1 ครั้งเทิร์นถัดไป · S2 ลงแล้วมีดาเมจ", () => {
+  let s = game(["hiiro"], ["mesu"]);
+  place(s, "A-hiiro-0", { x: 7, y: 12 });
+  const m = place(s, "B-mesu-0", { x: 7, y: 2 });
+  s = run(s, { type: "skill", uid: "A-hiiro-0", skillId: "hiiro.ult", target: { x: 7, y: 9 } });
+  assert.ok(unit(s, "A-hiiro-0").statuses.some((x) => x.kind === "hiiroRapid"));
+  assert.throws(() => run(s, { type: "skill", uid: "A-hiiro-0", skillId: "hiiro.move", target: { x: 7, y: 10 } }), /เทิร์นถัดไป/);
+  s = run(s, { type: "endTurn" });
+  s = run(s, { type: "endTurn" });
+  const hpBefore = unit(s, "B-mesu-0").hp;
+  s = run(s, { type: "skill", uid: "A-hiiro-0", skillId: "hiiro.move", target: { x: 7, y: 10 } });
+  assert.deepEqual(s.zones.find((z) => z.kind === "storm")!.center, { x: 7, y: 10 });
+  assert.equal(unit(s, "B-mesu-0").hp, hpBefore);
+  assert.throws(() => run(s, { type: "skill", uid: "A-hiiro-0", skillId: "hiiro.move", target: { x: 7, y: 11 } }));
+  void m;
+});

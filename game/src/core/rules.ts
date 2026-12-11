@@ -6,7 +6,7 @@ export const RULES = {
   startMana: 5,
   manaPerTurn: 1,
   maxMana: Infinity, // ไม่มีเพดาน
-  respawnTurns: 6,
+  respawnTurns: 5, // patch v0.3 (เดิม 6)
   critMultiplier: 2,
   critChance: 0,
   towerHp: 45, // patch v0.2
@@ -19,7 +19,7 @@ export const RULES = {
   /** เงินรายรอบ (patch v0.2: ทุก 4 เทิร์น ตัวละ 30) */
   incomeEvery: 4,
   incomePerUnit: 30,
-  monsterRespawnTurns: 10, // ⚠️ ยังไม่รู้ค่าจริง
+  monsterRespawnTurns: 4, // patch v0.3 ครีปป่า 4
   /** zuse: เกิดครั้งแรกหลัง 12 เทิร์น และเกิดใหม่ 12 เทิร์นหลังตาย */
   zuseSpawnTurns: 12,
   /** ฆ่า zuse: ฝั่งนั้นได้ตัวละ 120 เหรียญ + พลังกันดาเมจป้อม 1 เลน 4 เทิร์น เก็บไว้ได้ 7 เทิร์น */

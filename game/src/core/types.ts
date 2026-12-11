@@ -119,6 +119,8 @@ export interface Zone {
   turnsLeft: number;
   /** เมล็ด: อีกกี่เทิร์นจะโต */
   growIn?: number;
+  /** พายุฮิอิโระ: รอบที่ใช้ Ult (ขยับได้ 1 ครั้งในรอบถัดไป) · undefined = ขยับไปแล้ว/ขยับไม่ได้ */
+  moveFrom?: number;
 }
 
 export interface GameState {

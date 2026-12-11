@@ -210,7 +210,7 @@ function basicAttack(ctx: Ctx, unit: Unit, target: Unit, free = false): void {
   let hits = 1;
   let mult = 1;
   let lifesteal = 0;
-  if (hasStatus(unit, "hiiroRapid")) { hits = 2; mult = 0.5; }
+  if (hasStatus(unit, "hiiroRapid")) { hits = 2; mult = 0.4; } // v0.3: ดาเมจลด 60%
   if (hasStatus(unit, "mesuFrenzy")) { mult += 1; lifesteal = 1; }
   const triple = getStatus(unit, "tripleNext");
   if (triple && s.turn > (triple.value ?? 0)) { hits = 3; removeStatus(unit, "tripleNext"); }
@@ -220,7 +220,7 @@ function basicAttack(ctx: Ctx, unit: Unit, target: Unit, free = false): void {
     ? [target, ...attackableTargets(s, unit).filter((t) => t !== target)]
     : [target];
   const rage = hasStatus(unit, "kayRage");
-  if (rage) lifesteal = 0.3 + 0.2 * targets.length;
+  if (rage) lifesteal = 0.35 + 0.25 * targets.length; // v0.3
   const st = stats(unit);
   lifesteal += st.lifesteal;
 
@@ -242,7 +242,7 @@ function basicAttack(ctx: Ctx, unit: Unit, target: Unit, free = false): void {
 
   // Yellowscape passive: มีโอกาสตีซ้ำ (ซ้ำต่อได้จนกว่าจะพลาด สูงสุด 5 ครั้ง)
   if (unit.defId === "yellowscape") {
-    const chance = Math.min(0.55, 0.09 * stats(unit).atk);
+    const chance = Math.min(0.45, 0.08 * stats(unit).atk); // v0.3: 8% ต่อ atk สูงสุด 45%
     for (let n = 0; n < 5 && target.pos && random(s) < chance; n++) {
       log(ctx, `  {i:beer} เมาแอ๋ ตีซ้ำ!`);
       dealDamage(ctx, unit, target, stats(unit).atk);

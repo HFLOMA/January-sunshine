@@ -132,11 +132,13 @@ export function stats(u: Unit): Stats {
   let def = u.def + gold + it.def;
   let spd = u.spd + gold + it.spd;
 
+  let rangeBonus = 0;
   if (hasStatus(u, "pangkoDominant")) {
-    // def 50% → เพิ่มเป็น atk และ spd
-    const conv = Math.floor(def * 0.5);
-    atk += conv;
-    spd += conv;
+    // patch v0.3: ลด def ตัวเอง 50% → เพิ่ม spd (25% ของ def) + ระยะตี +1
+    const lost = def * 0.5;
+    spd += Math.round(def * 0.25);
+    def -= lost;
+    rangeBonus += 1;
   }
   if (hasStatus(u, "pangkoAromatic")) {
     // ลด atk 50% และ spd 50% → เพิ่มเกราะ 50% atk + 50% spd (ไฟล์ตัวละคร/patch v0.3)
@@ -150,12 +152,12 @@ export function stats(u: Unit): Stats {
   }
   // Titan Kay passive warmonger
   const war = u.stacks.war ?? 0;
-  let range = u.range;
+  let range = u.range + rangeBonus;
   if (war >= 1) spd += 1;
   if (war >= 2) range += 1;
   if (war >= 3) spd += 1;
   if (war >= 4) atk += 1;
-  if (hasStatus(u, "kayRage")) def += 1;
+  if (hasStatus(u, "kayRage")) def += 2; // patch v0.3 (เดิม +1)
 
   const slow = getStatus(u, "slow");
   if (slow) spd = Math.floor(spd * (1 - (slow.value ?? 0)));

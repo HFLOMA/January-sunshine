@@ -160,7 +160,7 @@ export const hiiro: Kit = {
   skills: [
     {
       id: "hiiro.s1", name: "จิตวิญญาณของมืออาชีพ", mana: 0, cooldown: 6,
-      desc: "4 เทิร์น: ตีปกติ 2 ครั้งต่อการตี แต่ครั้งละ 50% (cd 2 หลังผลหมด)",
+      desc: "4 เทิร์น: ตีปกติ 2 ครั้งต่อการตี แต่ดาเมจลด 60% (cd 2 หลังผลหมด)",
       cast(ctx) {
         addStatus(ctx, ctx.unit, "hiiroRapid", 4);
         log(ctx, `  ความเร็วโจมตี ×2 เป็นเวลา 4 เทิร์น`);
@@ -168,7 +168,8 @@ export const hiiro: Kit = {
     },
     {
       id: "hiiro.s2", name: "all panties is mine", mana: 0, cooldown: 1, moves: true,
-      desc: "กระโดดไปกลางพายุกางเกงใน (ต้องมีพายุอยู่)",
+      area: (ctx, t) => (t ? square(ctx, t, 2) : []),
+      desc: "กระโดดไปกลางพายุกางเกงใน (ต้องมีพายุอยู่) ศัตรูในระยะ 5×5 โดนดาเมจ 1 (+10% atk) และติดเครื่องหมาย 1",
       targets(ctx) {
         return ctx.state.zones
           .filter((z) => z.kind === "storm" && z.ownerUid === ctx.unit.uid)
@@ -181,20 +182,53 @@ export const hiiro: Kit = {
       },
       cast(ctx, target) {
         teleport(ctx, ctx.unit, target!);
+        // patch v0.3: ลงแล้วทำดาเมจ −1 (10% added dmg) + ได้ 1 stack (เครื่องหมาย passive) ในระยะ 5×5
+        for (const e of enemiesIn(ctx, ctx.unit.pos!, 2)) {
+          dealDamage(ctx, ctx.unit, e, 1 + stats(ctx.unit).atk * 0.1);
+          if (e.pos) pantyMark(ctx, e);
+        }
       },
     },
     {
       id: "hiiro.ult", name: "storm of panties", mana: 0, cooldown: 6,
       targets: (ctx) => pointsWithin(ctx, 4),
       area: (ctx, t) => (t ? square(ctx, t, 2) : []),
-      desc: "พายุ 5×5 วางได้รอบตัวไม่เกิน 4 ช่อง 3 เทิร์น: ดาเมจ 1 (+100% atk), ช้าลง 40%, ติดเครื่องหมาย",
+      desc: "พายุ 5×5 วางได้รอบตัวไม่เกิน 4 ช่อง 3 เทิร์น: ดาเมจ 1 (+100% atk), ช้าลง 40%, ติดเครื่องหมาย · เปิด S1 ให้ฟรี · เทิร์นถัดไปขยับพายุได้ 1 ครั้ง",
       cast(ctx, target) {
         addZone(ctx, { kind: "storm", center: target!, radius: 2, turnsLeft: 3 });
-        stormTick(ctx, ctx.state.zones[ctx.state.zones.length - 1]);
+        const zone = ctx.state.zones[ctx.state.zones.length - 1];
+        zone.moveFrom = ctx.state.turn; // patch v0.3: ขยับได้ 1 ครั้งในเทิร์นถัดไป
+        stormTick(ctx, zone);
+        // patch v0.3: ใช้ Ult แล้วได้ผลของ S1 (จิตวิญญาณของมืออาชีพ) โดยไม่ใช้ act
+        addStatus(ctx, ctx.unit, "hiiroRapid", 4);
+        log(ctx, `  + จิตวิญญาณของมืออาชีพ ฟรี (4 เทิร์น)`);
+      },
+    },
+    {
+      id: "hiiro.move", name: "ขยับพายุ", mana: 0, cooldown: 0, actions: 0,
+      desc: "หลังใช้ Ult: ขยับพายุได้ 1 ครั้งในเทิร์นถัดไป (ไม่มีดาเมจ) · ไม่ใช้ act",
+      targets: (ctx) => pointsWithin(ctx, 4),
+      area: (ctx, t) => (t ? square(ctx, t, 2) : []),
+      canUse(ctx) {
+        const z = movableStorm(ctx);
+        if (!z) return "ใช้ได้หลังใช้ Ult (ครั้งเดียว ในเทิร์นถัดไป)";
+        return z.moveFrom! < ctx.state.turn ? null : "ขยับได้ในเทิร์นถัดไป";
+      },
+      cast(ctx, target) {
+        const z = movableStorm(ctx)!;
+        z.center = target!;
+        z.moveFrom = undefined;
+        log(ctx, `  {i:storm} ขยับพายุ (ไม่มีดาเมจ)`);
       },
     },
   ],
 };
+
+/** พายุของตัวนี้ที่ยังขยับได้ (ขยับได้แค่เทิร์นถัดจากที่ใช้ Ult) */
+function movableStorm(ctx: SkillCtx): Zone | undefined {
+  return ctx.state.zones.find((z) => z.kind === "storm" && z.ownerUid === ctx.unit.uid
+    && z.moveFrom !== undefined && ctx.state.turn <= z.moveFrom + 1);
+}
 
 function pantyMark(ctx: SkillCtx, target: Unit): void {
   if (!target.pos) return;
@@ -264,14 +298,14 @@ export const pangko: Kit = {
     },
     {
       id: "pangko.s2", name: "dominant", mana: 0, cooldown: 4,
-      desc: "2 เทิร์น: def 50% แปลงเป็น atk และ spd (ยกเลิกบัฟของ Ult)",
+      desc: "2 เทิร์น: ลด def ตัวเอง 50% · spd +25% ของ def · ระยะตี +1 (ยกเลิกบัฟของ Ult)",
       cast(ctx) {
         removeStatus(ctx.unit, "pangkoAromatic");
         addStatus(ctx, ctx.unit, "pangkoDominant", 2);
       },
     },
     {
-      id: "pangko.ult", name: "complete aromatic", mana: 0, cooldown: 6,
+      id: "pangko.ult", name: "complete aromatic", mana: 0, cooldown: 5, // v0.3: cd 6 → 5
       area: (ctx) => square(ctx, ctx.unit.pos!, 3),
       desc: "ศัตรูในวง 7×7 โดน stun 1 เทิร์น + ดาเมจ 4 (+50% atk) · 3 เทิร์น: atk/spd 50% เป็นเกราะ ตีปกติผลักศัตรู",
       cast(ctx) {
@@ -400,7 +434,7 @@ export const bluescape: Kit = {
       },
     },
     {
-      id: "bluescape.s2", name: "เมื่อครูพี่เท่หรือไม่", mana: 0, cooldown: 3, moves: true,
+      id: "bluescape.s2", name: "เมื่อครูพี่เท่หรือไม่", mana: 1, cooldown: 3, moves: true, // v0.3: มานา 1
       desc: "กระโดดไปช่องไหนก็ได้ในระยะ 5×5 ใช้ 3 stack",
       canUse: (ctx) => (aura(ctx.unit) >= 3 ? null : "ต้องมี aura 3 stack"),
       targets: (ctx) => tilesWithin(ctx, 2, (p) => isFree(ctx.state, p)),
@@ -410,14 +444,14 @@ export const bluescape: Kit = {
       },
     },
     {
-      id: "bluescape.ult", name: "ความภาคภูมิใจของวงศ์ตระกูล", mana: 6, cooldown: 2,
+      id: "bluescape.ult", name: "ความภาคภูมิใจของวงศ์ตระกูล", mana: 3, cooldown: 2, // v0.3: มานา 6 → 3
       targets: (ctx) => dirTiles(ctx),
       area: (ctx, t) => (t ? beam(ctx, t, ultLen(ctx.unit)) : []),
-      desc: "ลำแสง 2×6 เลือกทิศได้ (ขึ้น/ลง/ซ้าย/ขวา) ดาเมจ 3 (+20% atk +20% ต่อ stack) ไกลขึ้น stack ละ 1 ช่อง ใช้ stack หมด",
+      desc: "ลำแสง 2×6 เลือกทิศได้ (ขึ้น/ลง/ซ้าย/ขวา) ดาเมจ 3 (+20% atk +25% atk ต่อ stack) ไกลขึ้น stack ละ 1 ช่อง ใช้ stack หมด",
       cast(ctx, target) {
         const n = aura(ctx.unit);
         const tiles = beam(ctx, target!, ultLen(ctx.unit));
-        const raw = 3 + stats(ctx.unit).atk * (0.2 + 0.2 * n);
+        const raw = 3 + stats(ctx.unit).atk * (0.2 + 0.25 * n); // v0.3: +25% based dmg ต่อ stack
         const hit = ctx.state.units.filter((u) => u.pos && u.team !== ctx.unit.team && inTiles(tiles, u.pos));
         log(ctx, `  {i:blast} ปืนใหญ่ (${n} stack)`);
         for (const e of hit) dealDamage(ctx, ctx.unit, e, raw);
@@ -514,7 +548,7 @@ export const godGenerator: Kit = {
 export const yellowscape: Kit = {
   passive: {
     name: "เมาแอ๋",
-    desc: "หลังตีปกติ มีโอกาสตีซ้ำ 9% ต่อ atk 1 หน่วย (สูงสุด 55%)",
+    desc: "หลังตีปกติ มีโอกาสตีซ้ำ 8% ต่อ atk 1 หน่วย (สูงสุด 45%)",
     // ตีซ้ำจัดการใน basicAttack (game.ts) เพราะต้องวนตีเพิ่ม
     afterBasicHit(ctx) {
       if (hasStatus(ctx.unit, "alcohol")) {
@@ -600,7 +634,7 @@ export const titanKay: Kit = {
     },
     {
       id: "titanKay.ult", name: "ล้างบางมวลมนุษย์", mana: 0, cooldown: 6,
-      desc: "4 เทิร์น: ดูดเลือด 30% (+20% ต่อศัตรูที่โดนตี), +1 def, ตีปกติ +1 true damage, เดิน/ตีซ้ำในเทิร์นได้ · ได้ +1 stack ทันที",
+      desc: "4 เทิร์น: ดูดเลือด 35% (+25% ต่อศัตรูที่โดนตี), +2 def, ตีปกติ +1 true damage, เดิน/ตีซ้ำในเทิร์นได้ · ได้ +1 stack ทันที",
       cast(ctx) {
         addStatus(ctx, ctx.unit, "kayRage", 4);
         ctx.unit.stacks.war = Math.min(MAX_WAR, (ctx.unit.stacks.war ?? 0) + 1);
