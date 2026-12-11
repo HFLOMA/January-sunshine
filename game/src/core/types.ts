@@ -37,6 +37,7 @@ export type ActionKind = "move" | "attack" | "skill";
 /** สถานะที่ติดตัว (บัฟ/ดีบัฟ/เครื่องหมาย) */
 export type StatusKind =
   | "stun"
+  | "rooted" // ตรึง: เดิน/ใช้สกิลเคลื่อนที่ไม่ได้ (ปังโกะ S2)
   | "slow" // value = % ที่ลด spd (0–1)
   | "shield" // value = ดาเมจที่กันได้
   | "goldStack" // ปังโกะ passive: ทุกค่า +1

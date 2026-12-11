@@ -133,12 +133,15 @@ test("v0.3: Titan Kay ult def +2 · ปังโกะ S2 ลด def 50% ระ�
   s = run(s, { type: "skill", uid: "A-titanKay-0", skillId: "titanKay.ult" });
   assert.equal(stats(unit(s, "A-titanKay-0")).def, kDef + 2);
   let s2 = game(["pangko"], ["hiiro"]);
-  place(s2, "A-pangko-0", { x: 2, y: 16 });
-  place(s2, "B-hiiro-0", { x: 7, y: 2 });
-  s2 = run(s2, { type: "skill", uid: "A-pangko-0", skillId: "pangko.s2" });
+  place(s2, "A-pangko-0", { x: 7, y: 12 });
+  place(s2, "B-hiiro-0", { x: 7, y: 9 });
+  s2 = run(s2, { type: "skill", uid: "A-pangko-0", skillId: "pangko.s2", target: { x: 7, y: 9 } });
   const after = stats(unit(s2, "A-pangko-0"));
   assert.equal(after.range, pBase.range + 1);
   assert.ok(after.def < pBase.def + 1); // +1 จาก god of gold แต่โดนลด 50%
+  // ยิงแล้วเป้าโดนตรึง: เดินไม่ได้
+  s2 = run(s2, { type: "endTurn" });
+  assert.throws(() => run(s2, { type: "move", uid: "B-hiiro-0", to: { x: 7, y: 8 } }), /เดินไม่ได้/);
 });
 
 test("v0.3: ฮิอิโระ ult เปิด S1 ฟรี · ขยับพายุได้ 1 ครั้งเทิร์นถัดไป · S2 ลงแล้วมีดาเมจ", () => {

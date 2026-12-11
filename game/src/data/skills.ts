@@ -5,7 +5,7 @@ import {
   addStatus, cheb, dealDamage, footprint, getStatus, hasStatus, heal,
   inBounds, isFree, isMonster, log, occupies, nameOf, removeStatus, stats, teleport, unitsInArea, type Ctx,
 } from "../core/effects";
-import { RULES } from "../core/rules";
+import { RULES, distance } from "../core/rules";
 import type { Pos, TeamId, Unit, Zone } from "../core/types";
 
 export interface SkillCtx extends Ctx {
@@ -298,8 +298,17 @@ export const pangko: Kit = {
     },
     {
       id: "pangko.s2", name: "dominant", mana: 0, cooldown: 4,
-      desc: "2 เทิร์น: ลด def ตัวเอง 50% · spd +25% ของ def · ระยะตี +1 (ยกเลิกบัฟของ Ult)",
-      cast(ctx) {
+      desc: "ยิงลำแสงล็อคเป้าศัตรูในระยะ 4 ช่อง ตรึง 2 เทิร์น · 2 เทิร์น: ลด def ตัวเอง 50%, spd +25% ของ def, ระยะตี +1 (ยกเลิกบัฟของ Ult)",
+      // patch v0.3 + ผู้ใช้ยืนยัน: ยิงแล้วเป้าโดนตรึง
+      targets: (ctx) => ctx.state.units
+        .filter((u) => u.pos && u.team !== ctx.unit.team && distance(ctx.unit.pos!, u.pos) <= 4)
+        .map((u) => u.pos!),
+      cast(ctx, target) {
+        const enemy = unitOn(ctx, target!);
+        if (enemy) {
+          addStatus(ctx, enemy, "rooted", 2);
+          if (hasStatus(enemy, "rooted")) log(ctx, `  ${nameOf(enemy)} ถูกตรึง 2 เทิร์น`);
+        }
         removeStatus(ctx.unit, "pangkoAromatic");
         addStatus(ctx, ctx.unit, "pangkoDominant", 2);
       },
@@ -435,11 +444,10 @@ export const bluescape: Kit = {
     },
     {
       id: "bluescape.s2", name: "เมื่อครูพี่เท่หรือไม่", mana: 1, cooldown: 3, moves: true, // v0.3: มานา 1
-      desc: "กระโดดไปช่องไหนก็ได้ในระยะ 5×5 ใช้ 3 stack",
-      canUse: (ctx) => (aura(ctx.unit) >= 3 ? null : "ต้องมี aura 3 stack"),
+      // ผู้ใช้ยืนยัน: ใช้ stack เฉพาะตอน counter (ใช้ในเทิร์นคู่ต่อสู้ ใช้ 2 stack) · ระบบ counter ยังไม่มี
+      desc: "กระโดดไปช่องไหนก็ได้ในระยะ 5×5 (counter ในเทิร์นคู่ต่อสู้ใช้ 2 stack: ยังไม่มีในเกม)",
       targets: (ctx) => tilesWithin(ctx, 2, (p) => isFree(ctx.state, p)),
       cast(ctx, target) {
-        setAura(ctx.unit, aura(ctx.unit) - 3);
         teleport(ctx, ctx.unit, target!);
       },
     },

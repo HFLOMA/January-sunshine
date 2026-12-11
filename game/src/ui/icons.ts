@@ -24,7 +24,7 @@ const GI_FILE: Record<string, string> = {
   lionPaw: "paw", forestGuard: "pine-tree", tycoonDice: "perspective-dice-six-faces-random", demonFang: "fangs",
   royalThrone: "throne-king", sunCloak: "cape", moonHalberd: "halberd", witchWings: "bat-wing", clover: "clover",
   // สถานะ
-  stun: "knocked-out-stars", slow: "snail", shield: "magic-shield", goldStack: "two-coins", hiiroRapid: "lightning-trio",
+  stun: "knocked-out-stars", rooted: "sunbeams", slow: "snail", shield: "magic-shield", goldStack: "two-coins", hiiroRapid: "lightning-trio",
   pantyMark: "underwear", pangkoDominant: "sunbeams", pangkoAromatic: "vortex", mesuMark: "snake", mesuFrenzy: "blood",
   tripleNext: "beer-stein", regenLost: "heart-plus", alcohol: "beer-bottle", taunted: "enrage", unstoppable: "moai",
   kayRage: "flame", antiHeal: "broken-heart",
@@ -147,5 +147,5 @@ export function fillIconText(ctx: CanvasRenderingContext2D, name: IconName, text
 
 /** สถานะที่โชว์บนตัวละครบนกระดาน + สีไอคอน */
 export const BOARD_STATUS: [kind: string, color: string][] = [
-  ["stun", "#f4a100"], ["slow", "#5c677d"], ["shield", "#3a86ff"], ["taunted", "#d62828"],
+  ["stun", "#f4a100"], ["rooted", "#b08900"], ["slow", "#5c677d"], ["shield", "#3a86ff"], ["taunted", "#d62828"],
 ];

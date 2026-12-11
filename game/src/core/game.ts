@@ -109,6 +109,7 @@ function pendingOf(state: GameState, team: TeamId): Unit[] {
 export function canDoAction(state: GameState, unit: Unit, kind: ActionKind): boolean {
   // Titan Kay ult: เดินหรือตีปกติซ้ำในเทิร์นเดียวได้
   const repeatOk = hasStatus(unit, "kayRage") && (kind === "move" || kind === "attack");
+  if (kind === "move" && hasStatus(unit, "rooted")) return false;
   return (
     canAct(state, unit) &&
     unit.actionsUsed.length < RULES.actionsPerTurn &&
@@ -185,6 +186,7 @@ export function skillBlocked(state: GameState, unit: Unit, skill: SkillDef): str
     if ((skill.actions ?? 1) > RULES.actionsPerTurn - unit.actionsUsed.length) return "action ไม่พอ";
   }
   if (skill.moves && tauntSource(state, unit)) return "โดนยั่วยุ ใช้สกิลเคลื่อนที่ไม่ได้";
+  if (skill.moves && hasStatus(unit, "rooted")) return "ถูกตรึง ใช้สกิลเคลื่อนที่ไม่ได้";
   const cd = unit.cooldowns[skill.id] ?? 0;
   if (cd > 0) return `ติดคูลดาวน์อีก ${cd} เทิร์น`;
   if (unit.mana < skill.mana) return `มานาไม่พอ (ต้องใช้ ${skill.mana})`;

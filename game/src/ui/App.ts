@@ -31,7 +31,7 @@ type Menu = null | "main" | "skills";
 
 // {i:ชื่อ} = ไอคอน (แปลงด้วย withIcons)
 const STATUS_TEXT_RAW: Record<Status["kind"], string> = {
-  stun: "{i:stun} stun", slow: "{i:slow} ช้าลง", shield: "{i:shield} โล่", goldStack: "{i:goldStack} god of gold",
+  stun: "{i:stun} stun", rooted: "{i:rooted} ถูกตรึง", slow: "{i:slow} ช้าลง", shield: "{i:shield} โล่", goldStack: "{i:goldStack} god of gold",
   hiiroRapid: "{i:hiiroRapid} ตีเร็ว ×2", pantyMark: "{i:pantyMark} เครื่องหมาย", pangkoDominant: "{i:pangkoDominant} dominant",
   pangkoAromatic: "{i:pangkoAromatic} aromatic", mesuMark: "{i:mesuMark} กลิ่นเทวา", mesuFrenzy: "{i:mesuFrenzy} อสุรา: ตีปกติแรง ×2 + ดูดเลือด 100% · S1 พุ่ง 4 ช่อง",
   tripleNext: "{i:tripleNext} ตี 3 ครั้งเทิร์นหน้า", regenLost: "{i:regenLost} ฟื้นฟู", alcohol: "{i:alcohol} alcoholism",

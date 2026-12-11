@@ -85,7 +85,7 @@ export function addStatus(
   ctx: Ctx, u: Unit, kind: StatusKind, turns: number,
   opts: { value?: number; source?: string; fresh?: boolean } = {},
 ): void {
-  if ((kind === "slow" || kind === "taunted") && hasStatus(u, "unstoppable")) {
+  if ((kind === "slow" || kind === "taunted" || kind === "rooted") && hasStatus(u, "unstoppable")) {
     log(ctx, `  ${nameOf(u)} unstoppable: ไม่ติด ${kind}`);
     return;
   }
