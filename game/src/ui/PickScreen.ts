@@ -25,6 +25,8 @@ export class PickScreen {
   private size = 3;
   private step: "size" | TeamId = "size";
   private picks: Teams = { A: [], B: [] };
+  /** 2v2: ตัวที่เพื่อนร่วมทีมเลือกไปแล้ว */
+  private taken: string[] = [];
 
   constructor(private root: HTMLElement, private onDone: (teams: Teams) => void, private online?: OnlinePick) {
     if (online) { this.size = online.size; this.step = online.team; }
@@ -35,6 +37,14 @@ export class PickScreen {
     const c = CHARACTERS[id];
     return `<div class="${cls}" style="background:${c.color}">
       ${c.art ? `<img src="${c.art}" alt="">` : `<span>${c.name.slice(0, 2)}</span>`}</div>`;
+  }
+
+  /** 2v2: อัปเดตตัวที่เพื่อนเลือก (ตัวที่เราเลือกซ้ำอยู่จะถูกเอาออก) */
+  setTaken(ids: string[]): void {
+    if (ids.join() === this.taken.join()) return;
+    this.taken = ids;
+    if (this.step !== "size") this.picks[this.step] = this.picks[this.step].filter((id) => !ids.includes(id));
+    this.render();
   }
 
   private render(): void {
@@ -55,12 +65,15 @@ export class PickScreen {
             : `<div class="slot empty">ว่าง</div>`).join("")}
         </div>
         ${team === "B" && !this.online ? `<p class="mini">ฝั่ง A เลือก: ${this.picks.A.map((id) => CHARACTERS[id].name).join(", ")}</p>` : ""}
+        ${this.online?.unique ? `<p class="mini">เพื่อนร่วมทีมเลือก: ${this.taken.length ? this.taken.map((id) => CHARACTERS[id].name).join(", ") : "ยังไม่ได้ยืนยัน"}</p>` : ""}
         <div class="cards">
           ${PLAYABLE.map((c) => {
             const kit = KITS[c.id];
             const count = mine.filter((x) => x === c.id).length;
+            const mate = this.taken.includes(c.id);
             return `
-              <button class="char ${count ? "picked" : ""}" data-id="${c.id}" ${full || (unique && count) ? "disabled" : ""}>
+              <button class="char ${count ? "picked" : ""}" data-id="${c.id}" ${full || (unique && count) || mate ? "disabled" : ""} ${mate ? 'title="เพื่อนร่วมทีมเลือกแล้ว"' : ""}>
+                ${mate ? `<div class="taken">เพื่อน</div>` : ""}
                 ${count > 1 ? `<div class="taken">×${count}</div>` : ""}
                 ${this.portrait(c.id)}
                 <strong>${c.name}</strong>

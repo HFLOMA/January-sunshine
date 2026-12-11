@@ -21,6 +21,8 @@ export interface PlayerInfo {
   picked: boolean;
   /** กดขอเล่นอีกตาแล้ว */
   rematch: boolean;
+  /** ตัวที่เลือกไว้ (ส่งให้เฉพาะเพื่อนร่วมทีม ใน 2v2) */
+  picks?: string[];
 }
 
 export interface RoomInfo {
@@ -34,7 +36,8 @@ export interface RoomInfo {
 
 export type ClientMsg =
   | { t: "create"; size: number; mode?: RoomMode }
-  | { t: "join"; code: string }
+  /** 2v2: team = ฝั่งที่อยากอยู่ (ไม่ใส่ = ให้เซิร์ฟเวอร์ถามกลับด้วย choose) */
+  | { t: "join"; code: string; team?: TeamId }
   | { t: "rejoin"; code: string; token: string }
   | { t: "pick"; defIds: string[] }
   | { t: "cmd"; cmd: Command }
@@ -49,6 +52,8 @@ export type ServerMsg =
   /** เข้าห้องสำเร็จ: เก็บ token ไว้กลับเข้าห้องเดิมตอนเน็ตหลุด/รีเฟรช */
   | { t: "session"; code: string; token: string; team: TeamId; seat: SeatId }
   | { t: "room"; room: RoomInfo }
+  /** 2v2: ให้เลือกฝั่งก่อนเข้าห้อง */
+  | { t: "choose"; room: RoomInfo }
   /** state ที่กรองแล้วสำหรับฝั่งนี้ (ซ่อนมานาฝั่งตรงข้าม) */
   /** mine = uid ที่คนนี้คุมได้ (2v2 คุมแค่ตัวที่ตัวเองเลือก) · msLeft = เวลาที่เหลือของตานี้ */
   | { t: "state"; state: GameState; events: GameEvent[]; seq: number; mine: string[]; msLeft: number | null }

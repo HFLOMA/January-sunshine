@@ -3,7 +3,7 @@ import { LocalTransport, NetworkTransport } from "./transport/Transport";
 import { App } from "./ui/App";
 import { ico } from "./ui/icons";
 import { PickScreen } from "./ui/PickScreen";
-import { renderFatal, renderHome, renderWaiting } from "./ui/Lobby";
+import { renderChooseSide, renderFatal, renderHome, renderWaiting } from "./ui/Lobby";
 import { OnlineClient, clearSession, savedSession } from "./net/OnlineClient";
 import { SEATS, type ClientMsg, type RoomInfo, type SeatId } from "./net/protocol";
 import type { TeamId } from "./core/types";
@@ -40,6 +40,9 @@ function playOnline(first: ClientMsg | null): void {
   let app: App | null = null;
   /** หน้าเลือกตัวที่เปิดอยู่ (กันสร้างซ้ำตอนได้ข้อมูลห้องใหม่ระหว่างเลือก) */
   let picking = false;
+  let pickScreen: PickScreen | null = null;
+  /** 2v2: ห้องที่กำลังเลือกฝั่งอยู่ (ยังไม่ได้นั่ง) */
+  let choosing: RoomInfo | null = null;
   let fatal = false;
   /** เริ่มเกมใหม่หลังกดเล่นอีกตา → ล้างการเลือก/กล้องของเกมก่อน */
   let newGame = false;
@@ -68,6 +71,12 @@ function playOnline(first: ClientMsg | null): void {
     return " " + parts.join(" ");
   };
 
+  /** 2v2: ตัวที่เพื่อนร่วมทีมเลือกแล้ว (เลือกซ้ำไม่ได้) */
+  const mateTaken = (): string[] => {
+    if (!room || !seat || room.mode !== "2v2") return [];
+    return SEATS["2v2"].filter((x) => x !== seat && x[0] === seat![0]).flatMap((x) => room!.players[x]?.picks ?? []);
+  };
+
   const update = () => {
     if (fatal) return;
     if (!room || !team || !seat) {
@@ -83,13 +92,14 @@ function playOnline(first: ClientMsg | null): void {
     showGame(false);
     if (room.phase === "waiting") return renderWaiting(pickRoot, room, seat, "รอเพื่อนเข้าห้อง · ส่งรหัสหรือลิงก์ให้เพื่อน", leave);
     if (room.phase === "pick" && !me?.picked) {
-      if (picking) return;
+      if (picking) { pickScreen?.setTaken(mateTaken()); return; }
       picking = true;
       const myTeam = team;
-      new PickScreen(pickRoot, (teams) => client.send({ t: "pick", defIds: teams[myTeam] }), {
+      pickScreen = new PickScreen(pickRoot, (teams) => client.send({ t: "pick", defIds: teams[myTeam] }), {
         team: myTeam, size: room.size, onBack: leave,
         ...(room.mode === "2v2" ? { min: 1, unique: true, label: `ผู้เล่น ${seat}` } : {}),
       });
+      pickScreen.setTaken(mateTaken());
       return;
     }
     picking = false;
@@ -98,7 +108,11 @@ function playOnline(first: ClientMsg | null): void {
 
   client.on((msg) => {
     switch (msg.t) {
+      case "choose":
+        choosing = msg.room;
+        return renderChooseSide(pickRoot, msg.room, (t) => client.send({ t: "join", code: msg.room.code, team: t }), leave);
       case "session":
+        choosing = null;
         team = msg.team;
         seat = msg.seat;
         history.replaceState(null, "", `${location.pathname}?room=${msg.code}`);
@@ -118,6 +132,11 @@ function playOnline(first: ClientMsg | null): void {
           showGame(false);
           history.replaceState(null, "", location.pathname);
           return renderFatal(pickRoot, msg.reason);
+        }
+        if (choosing && !room) {
+          // 2v2: ฝั่งที่เลือกเต็มแล้ว → ให้เลือกใหม่
+          const c = choosing;
+          return renderChooseSide(pickRoot, c, (t) => client.send({ t: "join", code: c.code, team: t }), leave, msg.reason);
         }
         if (!app || room?.phase !== "play") {
           // error ก่อนเข้าห้อง (เช่น รหัสผิด) → กลับหน้าแรกพร้อมข้อความ

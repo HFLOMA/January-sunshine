@@ -265,3 +265,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .radial.list .r-back .ico { width: 1.1em; height: 1.1em; }
 .radial.list.below { transform: translate(-50%, 40px); }
 .radial.list { max-height: calc(100vh - 16px); overflow: auto; }
+.side-row { justify-content: center; }
+.side-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 36px; font-size: 18px; border-radius: 10px; }
+.side-pick.team-A { border: 2px solid #3a86ff; }
+.side-pick.team-B { border: 2px solid #e5007d; }
+.side-pick small { font-size: 12px; color: #666; }
+.counter-btn { display: block; width: 100%; text-align: left; margin: 2px 0; }

@@ -116,6 +116,26 @@ export function renderWaiting(root: HTMLElement, room: RoomInfo | null, seat: Se
   }
 }
 
+/** 2v2: เลือกฝั่งก่อนเข้าห้อง */
+export function renderChooseSide(root: HTMLElement, room: RoomInfo, onPick: (team: "A" | "B") => void, onBack: () => void, error = ""): void {
+  const side = (team: "A" | "B") => {
+    const seats = SEATS["2v2"].filter((s) => teamOfSeat(s) === team);
+    const n = seats.filter((s) => room.players[s]?.joined).length;
+    return `<button class="side-pick team-${team}" data-team="${team}" ${n >= seats.length ? "disabled" : ""}>
+      <b>ฝั่ง ${team}</b><small>${n}/${seats.length} คน${n >= seats.length ? " · เต็ม" : ""}</small></button>`;
+  };
+  root.innerHTML = `
+    <div class="pick lobby">
+      <h1>January sunshine <span class="tag">2v2</span></h1>
+      <p>ห้อง <b>${esc(room.code)}</b> · เลือกฝั่งที่จะอยู่</p>
+      <div class="sizes side-row">${side("A")}${side("B")}</div>
+      <p class="lobby-error">${esc(error)}</p>
+      <div class="pick-actions center"><button id="back">กลับหน้าแรก</button></div>
+    </div>`;
+  root.querySelectorAll<HTMLButtonElement>("[data-team]").forEach((b) => { b.onclick = () => onPick(b.dataset.team as "A" | "B"); });
+  root.querySelector<HTMLButtonElement>("#back")!.onclick = onBack;
+}
+
 export function renderFatal(root: HTMLElement, reason: string): void {
   root.innerHTML = `
     <div class="pick lobby">

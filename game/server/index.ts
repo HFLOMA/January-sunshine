@@ -74,11 +74,13 @@ function phaseOf(room: Room): RoomInfo["phase"] {
   return seatsOf(room).every((s) => room.players[s]) ? "pick" : "waiting";
 }
 
-function roomInfo(room: Room): RoomInfo {
+/** viewer = ที่นั่งของคนที่จะได้รับ: เห็นตัวที่เพื่อนร่วมทีมเลือก (อีกทีมไม่เห็นจนเริ่มเกม) */
+function roomInfo(room: Room, viewer?: SeatId): RoomInfo {
   const players: RoomInfo["players"] = {};
   for (const s of seatsOf(room)) {
     const p = room.players[s];
-    players[s] = { joined: !!p, connected: !!p?.socket, picked: !!p?.picks, rematch: !!p?.rematch };
+    const mate = viewer && room.mode === "2v2" && teamOfSeat(s) === teamOfSeat(viewer);
+    players[s] = { joined: !!p, connected: !!p?.socket, picked: !!p?.picks, rematch: !!p?.rematch, ...(mate && p?.picks ? { picks: p.picks } : {}) };
   }
   return { code: room.code, mode: room.mode, size: room.size, phase: phaseOf(room), players };
 }
@@ -88,8 +90,7 @@ function eachSocket(room: Room, fn: (ws: WebSocket, seat: SeatId) => void): void
 }
 
 function broadcastRoom(room: Room): void {
-  const msg: ServerMsg = { t: "room", room: roomInfo(room) };
-  eachSocket(room, (ws) => send(ws, msg));
+  eachSocket(room, (ws, s) => send(ws, { t: "room", room: roomInfo(room, s) }));
 }
 
 function sendState(room: Room, events: GameEvent[], only?: SeatId): void {
@@ -221,8 +222,11 @@ function handle(ws: WebSocket, msg: ClientMsg): void {
     case "join": {
       const room = rooms.get(String(msg.code ?? "").trim().toUpperCase());
       if (!room) return send(ws, { t: "error", reason: "ไม่พบห้องนี้" });
-      const free = seatsOf(room).find((s) => !room.players[s]);
-      if (!free || room.state) return send(ws, { t: "error", reason: "ห้องเต็มแล้ว" });
+      if (room.state || seatsOf(room).every((s) => room.players[s])) return send(ws, { t: "error", reason: "ห้องเต็มแล้ว" });
+      // 2v2: ให้เลือกฝั่งเองก่อน
+      if (room.mode === "2v2" && msg.team !== "A" && msg.team !== "B") return send(ws, { t: "choose", room: roomInfo(room) });
+      const free = seatsOf(room).find((s) => !room.players[s] && (room.mode === "1v1" || teamOfSeat(s) === msg.team));
+      if (!free) return send(ws, { t: "error", reason: `ฝั่ง ${msg.team} เต็มแล้ว เลือกอีกฝั่ง` });
       room.players[free] = newPlayer();
       console.log(`[room ${room.code}] มีคนเข้าห้อง (${free})`);
       return seat(ws, room, free, room.players[free]!);
