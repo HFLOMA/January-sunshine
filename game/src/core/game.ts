@@ -234,6 +234,7 @@ function basicAttack(ctx: Ctx, unit: Unit, target: Unit, free = false): void {
   lifesteal += st.lifesteal;
 
   log(ctx, `${nameOf(unit)} ตี ${targets.map(nameOf).join(", ")}${hits > 1 ? ` ×${hits}` : ""}`);
+  for (const t of targets) if (unit.pos && t.pos) ctx.events.push({ type: "attacked", uid: unit.uid, from: { ...unit.pos }, to: { ...t.pos }, hits });
   for (const t of targets) {
     for (let i = 0; i < hits && t.pos; i++) {
       const crit = st.crit > 0 && random(s) < st.crit;
@@ -311,6 +312,7 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       const dmg = Math.round(calcDamage(stats(unit).atk, 0) * mult * 10) / 10; // ⚠️ ป้อมมี def ไหม ยังไม่รู้
       tower.hp = Math.max(0, Math.round((tower.hp - dmg) * 10) / 10);
       unit.actionsUsed.push("attack");
+      ctx.events.push({ type: "attacked", uid: unit.uid, from: { ...unit.pos! }, to: { ...tower.pos }, hits: 1, towerTeam: tower.team });
       ctx.events.push({ type: "towerDamaged", team: tower.team, amount: dmg, by: unit.uid });
       log(ctx, `${nameOf(unit)} ตีป้อมฝั่ง ${tower.team} −${dmg} (เหลือ ${tower.hp})${why.length ? ` · ${why.join(", ")}` : ""}`);
       if (tower.hp <= 0) declareWinner(ctx, unit.team as TeamId, "ตีป้อมแตก");

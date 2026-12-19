@@ -360,6 +360,12 @@ export class App {
           if ("skillFx" in b && b.skillFx(e, land)) return;
           b.flash(e.tiles, caster ? CHARACTERS[caster.defId].color : "#ff9f1c");
         });
+      } else if (e.type === "attacked") {
+        const u = this.unit(e.uid);
+        const color = u ? CHARACTERS[u.defId].color : "#ffffff";
+        const ranged = u ? CHARACTERS[u.defId].range >= 3 : false; // ระยะ 3+ = ยิง · ต่ำกว่า = พุ่งเข้าไปฟัน
+        const style = u?.defId === "hiiro" ? "panty" : "bolt"; // ฮิอิโระปากางเกงใน
+        this.boards().forEach((b) => { if ("attackFx" in b) b.attackFx(e, color, ranged, style); });
       } else if (e.type === "damaged") {
         this.boards().forEach((b) => b.floatText(e.at, `-${e.amount}${e.crit ? "!" : ""}`, e.crit ? "#f77f00" : "#d62828", e.crit ? 20 : 16));
       } else if (e.type === "healed") {
@@ -965,7 +971,7 @@ export class App {
     const turns = (t: number) => (t >= 99 ? "" : ` · เหลือ ${t} เทิร์น`);
     const gold = u.statuses.filter((x) => x.kind === "goldStack");
     const chips = u.statuses.filter((x) => x.kind !== "goldStack")
-      .map((st) => `<span class="status">${STATUS_TEXT[st.kind]}${this.statusValue(st)}${turns(st.turns)}</span>`);
+      .map((st) => `<span class="status">${st.source === "mesu.passive" ? `${ico("curse")} กลายเป็นหิน (stun)` : STATUS_TEXT[st.kind]}${this.statusValue(st)}${turns(st.turns)}</span>`);
     if (gold.length) {
       chips.unshift(`<span class="status">${ico("goldStack")} god of gold ${gold.length} ชั้น (atk/def/spd +${gold.length})${turns(Math.max(...gold.map((g) => g.turns)))}</span>`);
     }

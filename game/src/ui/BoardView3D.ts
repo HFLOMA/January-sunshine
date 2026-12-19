@@ -75,6 +75,10 @@ interface UnitObj {
   hopHeight: number;
   /** ของที่ติดตัวตามสถานะ (ดาว stun, โซ่ rooted, ออร่า) */
   decos: Map<string, Deco>;
+  /** กำลังเป็นหิน (พาสซีฟเมซู) */
+  stone?: boolean;
+  /** ท่าตี: พุ่งไปหาเป้าแล้วกลับ (ประชิด) / ถอยนิดนึง (ยิงไกล) · ท่าโดนตี: สะดุ้งถอยหลัง */
+  jolt?: { dir: THREE.Vector3; t0: number; hits: number; amp: number; delay: number };
   /** ความสูงหัวของโมเดล (หน่วยของโมเดล ก่อนย่อขยาย) */
   headY: number;
 }
@@ -631,6 +635,47 @@ export class BoardView3D {
     return true;
   }
 
+  /** ตีปกติ: ตัวตีพุ่ง/ถอย · กระสุนหรือรอยฟัน · เป้าสะดุ้ง */
+  attackFx(e: { uid: string; from: Pos; to: Pos; hits: number; towerTeam?: string }, color: string, ranged: boolean, style: "bolt" | "panty" = "bolt"): void {
+    const atk = this.units.get(e.uid);
+    const dir = new THREE.Vector3(e.to.x - e.from.x, 0, e.to.y - e.from.y);
+    const dist = dir.length();
+    dir.normalize();
+    const now = performance.now();
+    // ประชิด: พุ่งเข้าไปเกือบถึงเป้า (ระยะ 2 ก็พุ่งไกลขึ้น) · ยิง: ถอยนิดนึงเหมือนแรงสะท้อน
+    if (atk) atk.jolt = { dir, t0: now, hits: e.hits, amp: ranged ? -0.1 : Math.max(0.32, dist - 0.7), delay: 0 };
+    const travel = this.fxl.basicHit(e.from, e.to, color, e.hits, !!e.towerTeam, ranged, style);
+    if (!e.towerTeam) {
+      const victim = [...this.units.values()].find((u) => u.sprite.userData.pos?.x === e.to.x && u.sprite.userData.pos?.y === e.to.y);
+      if (victim) victim.jolt = { dir, t0: now, hits: e.hits, amp: 0.14, delay: travel * 1000 };
+    }
+    this.loop();
+  }
+
+  /** เปลี่ยนทั้งตัวเป็นหิน: สีหินเทาที่ความสว่างเท่าสีเดิม (ยังเห็นรายละเอียดหน้า/ชุด) · คืนสีเดิมตอนหาย */
+  private stoneMats = new Map<string, THREE.MeshLambertMaterial>();
+  private setStone(obj: UnitObj, on: boolean): void {
+    obj.stone = on;
+    obj.model?.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      if (on) {
+        const orig = o.material as THREE.MeshLambertMaterial;
+        if (!orig.color || o.userData.origMat) return;
+        o.userData.origMat = orig;
+        const hsl = { h: 0, s: 0, l: 0 };
+        orig.color.getHSL(hsl);
+        const l = 0.32 + hsl.l * 0.45; // บีบช่วงสว่าง ไม่ให้ดำ/ขาวจัด
+        const key = l.toFixed(2);
+        let m = this.stoneMats.get(key);
+        if (!m) { m = new THREE.MeshLambertMaterial({ color: new THREE.Color().setHSL(0.11, 0.08, l) }); this.stoneMats.set(key, m); }
+        o.material = m;
+      } else if (o.userData.origMat) {
+        o.material = o.userData.origMat;
+        delete o.userData.origMat;
+      }
+    });
+  }
+
   /** เปิด/ปิดฉากมีชีวิต */
   setAmbient(on: boolean): void {
     this.ambientOn = on;
@@ -852,8 +897,14 @@ export class BoardView3D {
         obj.hops = big ? [target.clone()] : hopPath(u.walked, prev, u.pos).map((p) => this.world(p, TOP).add(lift));
       }
       // ของติดตัวตามสถานะ
+      // พาสซีฟเมซู: stun แบบ "กลายเป็นหิน" = ทั้งตัวเป็นสีหิน (ไม่มีดาว)
+      const stone = !!obj.model && u.statuses.some((x) => x.kind === "stun" && x.source === "mesu.passive");
+      if (stone !== !!obj.stone) {
+        this.setStone(obj, stone);
+        this.fxl.petrify(u.pos, !stone);
+      }
       for (const [k, make] of DECOS) {
-        const on = hasStatus(u, k as never);
+        const on = hasStatus(u, k as never) && !(k === "stun" && stone);
         const d = obj.decos.get(k);
         if (on && !d) {
           // ดาว stun ติดไปกับโมเดล (โมเดลเอนหลัง หัวไม่ได้อยู่ตรงเหนือเท้า) · อย่างอื่นอยู่ที่เท้า
@@ -1193,6 +1244,18 @@ export class BoardView3D {
         moving = true;
       }
       u.group.position.set(u.shown.x, u.shown.y + lift, u.shown.z);
+      if (u.jolt) {
+        // แต่ละ hit = พุ่งออกแล้วกลับใน 0.18 วิ ห่างกัน 0.2 วิ
+        const sec = (performance.now() - u.jolt.t0 - u.jolt.delay) / 1000;
+        const total = (u.jolt.hits - 1) * 0.2 + 0.18;
+        if (sec >= total) u.jolt = undefined;
+        else if (sec > 0) {
+          const k = (sec % 0.2) / 0.18;
+          const off = k <= 1 ? Math.sin(k * Math.PI) * u.jolt.amp : 0;
+          u.group.position.addScaledVector(u.jolt.dir, off);
+        }
+        moving = true;
+      }
       if (u.model) {
         const sy = 1 - squash;
         const sx = 1 / Math.sqrt(sy); // ปริมาตรเท่าเดิม: เตี้ยลงก็อ้วนขึ้น

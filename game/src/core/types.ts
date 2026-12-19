@@ -167,6 +167,8 @@ export type Command =
 /** สิ่งที่เกิดขึ้นหลังทำ Command: UI เอาไปเล่นเอฟเฟกต์ได้ */
 export type GameEvent =
   | { type: "moved"; uid: string; from: Pos; to: Pos }
+  /** ตีปกติ (ภาพอย่างเดียว ให้กระดานเล่นท่าตี) · ตีป้อม = towerTeam */
+  | { type: "attacked"; uid: string; from: Pos; to: Pos; hits: number; towerTeam?: TeamId }
   | { type: "damaged"; uid: string; amount: number; by: string; at: Pos; crit?: boolean }
   | { type: "healed"; uid: string; amount: number; at: Pos }
   | { type: "died"; uid: string }

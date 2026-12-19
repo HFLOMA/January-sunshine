@@ -489,6 +489,146 @@ export class FxLayer {
     this.host.shake(0.1);
   }
 
+  // ---------- ตีปกติ ----------
+
+  /** ประกายตอนโดน: แฉกเล็ก ๆ ขาว+สีตัวละคร กระเด็นออก + แสงวาบ */
+  private hitSpark(at: THREE.Vector3, color: string, delay = 0, big = false): void {
+    const mats = [toon("#ffffff"), toon(color)];
+    const ink = inkMat();
+    const g = new THREE.Group();
+    g.position.copy(at);
+    const n = big ? 8 : 6;
+    const bits = Array.from({ length: n }, (_, i) => {
+      const b = outlined(cubeGeo, mats[i % 2], ink, 1.3);
+      const a = (i / n) * TAU + Math.random() * 0.4;
+      const up = (Math.random() - 0.3) * 0.8;
+      g.add(b);
+      return { b, v: new THREE.Vector3(Math.cos(a), up, Math.sin(a)).normalize() };
+    });
+    this.add(g, 0.32, (t) => {
+      const e = ease(t);
+      for (const q of bits) {
+        q.b.position.copy(q.v).multiplyScalar(0.6 * e * (big ? 1.3 : 1));
+        q.b.scale.setScalar(0.13 * (1 - t) + 0.02);
+        q.b.rotation.set(t * 6, t * 4, 0);
+      }
+    }, [...mats, ink], delay);
+    this.glow(at, big ? 1.4 : 0.9, 0.2, delay);
+  }
+
+  /** รอยฟันโค้ง (ระยะประชิด): เสี้ยววงขาวขอบสีตัวละคร กวาดผ่านเป้า */
+  private slash(at: THREE.Vector3, dir: THREE.Vector3, color: string, delay = 0, flip = false): void {
+    const core = flat("#ffffff", 1);
+    const edge = flat(color, 0.9);
+    // วาดทับตัวละครเสมอ (ไม่งั้นโดนตัวเป้าบังจนมองไม่เห็น)
+    core.depthTest = false;
+    edge.depthTest = false;
+    const g = new THREE.Group();
+    const arc = (r0: number, r1: number, m: THREE.Material, order: number) => {
+      // วางเกือบแบนขนานพื้น (กล้องมองจากบน เห็นได้ทุกทิศที่ฟัน) · มุม 0 ของวง = แกน +x
+      const mesh = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 20, 1, -1.0, 2.0).rotateX(-Math.PI / 2), m);
+      mesh.renderOrder = order;
+      g.add(mesh);
+      return mesh;
+    };
+    arc(0.38, 0.6, edge, 9);
+    arc(0.43, 0.54, core, 10);
+    // ให้กลางเสี้ยววงหันไปทางคนตี แล้วกวาดผ่าน · เอียงนิดให้ดูเป็นวงฟันเฉียง
+    const face = Math.atan2(dir.z, -dir.x);
+    const tilt = new THREE.Group();
+    tilt.rotation.x = flip ? 0.35 : -0.35;
+    tilt.add(g);
+    const root = new THREE.Group();
+    root.position.copy(at);
+    root.add(tilt);
+    this.add(root, 0.22, (t) => {
+      g.rotation.y = face + (flip ? -1 : 1) * (0.9 - 1.8 * ease(t));
+      g.scale.setScalar(0.8 + 0.5 * ease(t));
+      core.opacity = 1 - t;
+      edge.opacity = 0.9 * (1 - t);
+    }, [core, edge], delay);
+  }
+
+  /** กระสุน (ระยะไกล): ก้อนเรืองแสงสีตัวละครวิ่งโค้งนิด ๆ ไปหาเป้า */
+  private bolt(from: THREE.Vector3, to: THREE.Vector3, color: string, dur: number, delay = 0): void {
+    const m = toon(color);
+    const inner = toon("#ffffff");
+    const ink = inkMat();
+    const g = outlined(new THREE.OctahedronGeometry(0.16, 0), m, ink, 1.3);
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), inner);
+    g.add(core);
+    const { sprite, mat } = glowSprite();
+    sprite.scale.setScalar(0.9);
+    g.add(sprite);
+    const lift = Math.min(0.6, from.distanceTo(to) * 0.12);
+    this.add(g, dur, (t) => {
+      g.position.lerpVectors(from, to, t);
+      g.position.y += Math.sin(t * Math.PI) * lift;
+      g.rotation.set(t * 10, t * 14, 0);
+      mat.opacity = 0.8;
+    }, [m, inner, ink, mat], delay);
+  }
+
+  /** ตีปกติ: ประชิด = ฟัน 1 ทีต่อ hit · ไกล = ยิงกระสุน · จบด้วยประกายที่เป้า */
+  /** กางเกงในปลิวหมุนไปหาเป้า (ตีปกติฮิอิโระ) */
+  private pantyThrow(from: THREE.Vector3, to: THREE.Vector3, dur: number, delay = 0, i = 0): void {
+    const { mats, band, ink, all } = pantyMats();
+    const p = panty(mats[(i * 2 + Math.floor(Math.random() * 6)) % mats.length], band, ink);
+    p.scale.setScalar(1.7);
+    const g = new THREE.Group();
+    g.add(p);
+    const lift = Math.min(0.8, from.distanceTo(to) * 0.18);
+    this.add(g, dur, (t) => {
+      g.position.lerpVectors(from, to, t);
+      g.position.y += Math.sin(t * Math.PI) * lift;
+      p.rotation.set(-0.9, 0, t * 14); // หน้าหันขึ้นหากล้อง หมุนติ้วเหมือนจานร่อน
+    }, all, delay);
+  }
+
+  basicHit(from: Pos, to: Pos, color: string, hits: number, onTower: boolean, ranged: boolean, style: "bolt" | "panty" = "bolt"): number {
+    const a = this.host.world(from, CHEST);
+    const b = this.host.world(to, onTower ? TOP + 0.9 : CHEST);
+    const dir = b.clone().sub(a).setY(0).normalize();
+    const gap = 0.2;
+    const travel = ranged ? Math.min(style === "panty" ? 0.45 : 0.35, (style === "panty" ? 0.14 : 0.08) + a.distanceTo(b) * 0.05) : 0.09; // ประชิด: ฟันโดนตอนพุ่งไปสุด
+    for (let i = 0; i < hits; i++) {
+      const d = i * gap;
+      if (ranged && style === "panty") this.pantyThrow(a.clone().addScaledVector(dir, 0.3), b, travel, d, i);
+      else if (ranged) this.bolt(a.clone().addScaledVector(dir, 0.3), b, color, travel, d);
+      else this.slash(b.clone().addScaledVector(dir, -0.1), dir, color, d + 0.06, i % 2 === 1);
+      this.hitSpark(b, color, d + travel, onTower);
+    }
+    setTimeout(() => this.host.shake(onTower ? 0.05 : 0.025), travel * 1000);
+    return travel;
+  }
+
+  /** กลายเป็นหิน (พาสซีฟเมซู): ฝุ่นหินเทา ๆ ฟุ้งรอบตัว + เศษหินร่วง */
+  petrify(at: Pos, breaking = false): void {
+    const c = this.host.world(at, TOP + 0.4);
+    const m = toon(breaking ? "#b9b3a6" : "#8f897d");
+    const ink = inkMat();
+    const g = new THREE.Group();
+    g.position.copy(c);
+    const n = breaking ? 12 : 9;
+    const bits = Array.from({ length: n }, (_, i) => {
+      const b = outlined(cubeGeo, m, ink, 1.25);
+      const a = (i / n) * TAU + Math.random() * 0.5;
+      g.add(b);
+      return { b, a, up: breaking ? 1.6 + Math.random() : 0.6 + Math.random() * 0.4, r: breaking ? 0.9 : 0.45, s: 0.08 + Math.random() * 0.06 };
+    });
+    this.add(g, breaking ? 0.6 : 0.5, (t) => {
+      for (const q of bits) {
+        // โค้งขึ้นแล้วตกตามแรงโน้มถ่วง
+        const y = q.up * t - 2.6 * t * t;
+        q.b.position.set(Math.cos(q.a) * q.r * ease(t), y, Math.sin(q.a) * q.r * ease(t));
+        q.b.scale.setScalar(q.s * (1 - t * 0.6));
+        q.b.rotation.set(t * 5, q.a, t * 3);
+      }
+    }, [m, ink]);
+    this.ring(this.host.world(at, TOP), 0.3, breaking ? 1.2 : 0.9, 0.4, 0, breaking ? "#d8d2c2" : "#8f897d");
+    if (breaking) this.host.shake(0.04);
+  }
+
   /** Ult complete aromatic: คลื่นทองวิ่งออกทีละวงจนสุด 7×7 · กรอบสี่เหลี่ยมขยาย · ฝุ่นทองหมุน · จอสั่น */
   pangkoUlt(center: Pos, tiles: Pos[]): void {
     const c = this.host.world(center, TOP);

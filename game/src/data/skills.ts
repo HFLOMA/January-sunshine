@@ -356,7 +356,7 @@ export const mesu: Kit = {
       if (!me.pos || !mover.pos || mover.team === me.team) return;
       if ((me.cooldowns["mesu.passive"] ?? 0) > 0 || cheb(me.pos, mover.pos) > 2) return;
       // stun ทันทีในเทิร์นของศัตรูเอง → เสีย action ที่เหลือของเทิร์นนี้ แล้วหมดตอนจบเทิร์น
-      addStatus(ctx, mover, "stun", 1, { fresh: false });
+      addStatus(ctx, mover, "stun", 1, { fresh: false, source: "mesu.passive" }); // source: กระดานโชว์เป็น "กลายเป็นหิน"
       me.cooldowns["mesu.passive"] = 4;
       log(ctx, `{i:curse} เนตรต้องสาป! ${nameOf(mover)} โดน stun`);
     },

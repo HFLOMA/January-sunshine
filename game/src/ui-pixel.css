@@ -234,6 +234,10 @@ body.ui-pixel #drawer .shop-item.ok:hover { background: #f1ffe3; }
 body.ui-pixel #drawer .shop-item.no:disabled { filter: none; opacity: 1; background: #efe2c6; }
 body.ui-pixel #drawer .shop-item.no:disabled .icon, body.ui-pixel #drawer .shop-item.no:disabled .si-body { opacity: .65; }
 
+/* ---------- ฟอนต์ ---------- */
+body.ui-pixel, body.ui-pixel button, body.ui-pixel input, body.ui-pixel select { font-family: "Mitr", "Noto Sans Thai", "Segoe UI", sans-serif; }
+body.ui-pixel b, body.ui-pixel h4, body.ui-pixel h5, body.ui-pixel strong { font-weight: 500; }
+
 /* จอแคบ: กรอบบางลงนิด */
 @media (max-width: 760px) {
   body.ui-pixel { --px-u: 2px; }

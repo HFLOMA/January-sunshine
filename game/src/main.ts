@@ -1,5 +1,9 @@
 import "./style.css";
 import "./ui-pixel.css";
+// ฟอนต์ไทย Mitr (ทรงมน เข้ากับเกมการ์ตูน) ฝังมากับเกม · โหลดเฉพาะตัวอักษรที่ใช้ (ไทย/อังกฤษ)
+import "@fontsource/mitr/400.css";
+import "@fontsource/mitr/500.css";
+import "@fontsource/mitr/600.css";
 import { LocalTransport, NetworkTransport } from "./transport/Transport";
 import { App } from "./ui/App";
 import { ico } from "./ui/icons";
