@@ -13,7 +13,7 @@ import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 import type { Highlights } from "./BoardView";
 import { Ambient, WIND, windMaterial, type AmbientSpots } from "./ambient";
 import { FxLayer, pantyOrbit, stormDeco, lotusDeco, PANGKO_JUMP, goldAura, rootChains, stunStars, type Deco, MESU_DASH, snakeEye, hairSnakes, mugOrbit, healMotes, boozeSwirl,
-  type HitStyle, snowFieldDeco, dollDeco, shadowDeco, iceBlock, frostAura, charmHalo, buffAura, LING_COLORS } from "./skillFx";
+  type HitStyle, lotusBudDeco, snowFieldDeco, dollDeco, shadowDeco, iceBlock, frostAura, charmHalo, buffAura, LING_COLORS } from "./skillFx";
 
 /** ความสูงผิวช่องที่เดินได้ */
 const TOP = 0.5;
@@ -992,8 +992,8 @@ export class BoardView3D {
         }
       }
       if (z.kind === "seed") {
-        this.icon(z.center, "seed", TOP + 0.3, 0.4);
-        this.icon(z.center, String(z.growIn), TOP + 0.75, 0.3);
+        // ดอกบัวตูม (โมเดลค้างบนสนาม) + ตัวเลขรอบที่เหลือก่อนบาน
+        this.icon(z.center, String(z.growIn), TOP + 0.95, 0.3);
         continue;
       }
       if (z.kind === "shadow") continue;
@@ -1027,14 +1027,17 @@ export class BoardView3D {
     // เกล็ดหิมะ / ตุ๊กตา / เงา: สร้างตามชนิด+ขนาด · ย้ายแบบนุ่ม ๆ (ตุ๊กตาเดินได้)
     const zAlive = new Set<number>();
     for (const z of state.zones) {
-      if (z.kind !== "snow" && z.kind !== "doll" && z.kind !== "shadow") continue;
+      if (z.kind !== "snow" && z.kind !== "doll" && z.kind !== "shadow" && z.kind !== "seed") continue;
       zAlive.add(z.id);
-      const key = `${z.kind}:${z.rx ?? z.radius}:${z.ry ?? z.radius}`;
+      const key = z.kind === "seed" ? `seed:${z.growIn}` : `${z.kind}:${z.rx ?? z.radius}:${z.ry ?? z.radius}`;
       let rec = this.zoneDecos.get(z.id);
       const to = this.world(z.center, 0);
       if (rec && rec.key !== key) { this.scene.remove(rec.d); rec.d.userData.dispose(); rec = undefined; }
       if (!rec) {
-        const d = z.kind === "snow" ? snowFieldDeco(z.rx ?? 1, z.ry ?? 1) : z.kind === "doll" ? dollDeco() : shadowDeco();
+        const d = z.kind === "snow" ? snowFieldDeco(z.rx ?? 1, z.ry ?? 1)
+          : z.kind === "doll" ? dollDeco()
+          : z.kind === "seed" ? lotusBudDeco(Math.max(0, Math.min(1, 1 - (z.growIn ?? 3) / 3)))
+          : shadowDeco();
         d.position.set(to.x, d.position.y, to.z);
         rec = { d, key };
         this.zoneDecos.set(z.id, rec);

@@ -1977,6 +1977,21 @@ export function boozeSwirl(): Deco {
   }, [mat, foam]);
 }
 
+/** เมล็ดของ God:Generator ที่อยู่บนกระดาน: ดอกบัวตูมบนใบบัว โตขึ้นตามรอบที่เหลือ (grow 0 = เพิ่งปลูก → 1 = ใกล้บาน) */
+export function lotusBudDeco(grow: number): Deco {
+  const m = lotusMats();
+  const g = new THREE.Group();
+  const { g: flower, open } = lotus(m);
+  open(0.05 + grow * 0.3);
+  flower.scale.setScalar(0.75 + grow * 0.45);
+  g.add(flower);
+  g.position.y = TOP + 0.02;
+  return deco(g, (sec) => {
+    flower.rotation.y = sec * 0.2;
+    flower.position.y = Math.sin(sec * 1.8) * 0.015;
+  }, m.all);
+}
+
 /** ดอกไม้ของ God:Generator ที่อยู่บนกระดาน: ดอกบัวบาน ส่ายช้า ๆ + แสงชมพูที่พื้น (ขนาดตามรัศมีพื้นที่) */
 export function lotusDeco(radius: number): Deco {
   const m = lotusMats();
