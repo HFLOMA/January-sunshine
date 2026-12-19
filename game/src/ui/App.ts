@@ -191,11 +191,11 @@ export class App {
     // บันทึกเกม: อยู่ใต้ป้ายรอบ/Act's left (บนซ้าย) ไม่ไปบังแผงทีมเราด้านล่าง
     $("hud-top").appendChild($("log"));
     toggle("btn-log", "log");
-    // ฉากมีชีวิต: เปิด/ปิด (ค่าเริ่มต้น = เปิด · จำไว้ในเครื่อง) · มีผลเฉพาะกระดาน 3D
-    $("btn-ambient").classList.toggle("on", localStorage.getItem("js-ambient") !== "0");
+    // ฉากมีชีวิต: เข้าเกมมาเปิดเสมอ (ผู้ใช้ไม่อยากเจอแบบปิดค้าง) · กดปิดได้ แต่มีผลแค่รอบนี้ ไม่จำ
+    localStorage.removeItem("js-ambient"); // ล้างค่าที่เวอร์ชันก่อนเคยจำไว้
+    $("btn-ambient").classList.add("on");
     $("btn-ambient").onclick = () => {
-      const on = localStorage.getItem("js-ambient") === "0";
-      localStorage.setItem("js-ambient", on ? "1" : "0");
+      const on = !$("btn-ambient").classList.contains("on");
       $("btn-ambient").classList.toggle("on", on);
       this.boards().forEach((b) => { if ("setAmbient" in b) b.setAmbient(on); });
     };

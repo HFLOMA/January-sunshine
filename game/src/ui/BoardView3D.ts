@@ -150,7 +150,7 @@ export class BoardView3D {
   private shakeAmt = 0;
   private decoCount = 0;
   /** ฉากมีชีวิต (น้ำไหล ต้นไม้ไหว ผีเสื้อ ...) · ปิดได้จากปุ่มบนขวา · จำไว้ในเครื่อง */
-  private ambientOn = localStorage.getItem("js-ambient") !== "0";
+  private ambientOn = true; // เปิดเสมอตอนเข้าเกม
   private ambient!: Ambient;
   private windTime!: { value: number };
   private lastAmbient = 0;
@@ -708,7 +708,6 @@ export class BoardView3D {
   setAmbient(on: boolean): void {
     this.ambientOn = on;
     this.ambient.group.visible = on;
-    localStorage.setItem("js-ambient", on ? "1" : "0");
     this.loop();
   }
 
