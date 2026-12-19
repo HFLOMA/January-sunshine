@@ -181,8 +181,10 @@ function home(error = ""): void {
     onLocal: () => playLocal(),
     onBot: () => playLocal(true),
     onCreate: (size, mode) => playOnline({ t: "create", size, mode }),
-    onJoin: (code) => playOnline({ t: "join", code }),
-  }, error);
+    // พิมพ์รหัสห้องเดิมที่เคยอยู่ = กลับที่นั่งเดิม (ไม่ใช่เข้าเป็นคนใหม่)
+    onJoin: (code) => (savedSession()?.code === code ? playOnline(null) : playOnline({ t: "join", code })),
+    onRejoin: savedSession() ? () => playOnline(null) : undefined,
+  }, error, savedSession()?.code);
 }
 
 // ทดลองหน้าตากระดานตอนพัฒนา: /?demo → เข้าเกมจอเดียวทันที ลงตัวละครให้แล้ว

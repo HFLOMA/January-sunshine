@@ -8,16 +8,28 @@ export interface Session {
   token: string;
 }
 
+/** จำห้องไว้นานเท่าที่เซิร์ฟเวอร์ยังเก็บห้อง (ห้องร้าง 3 ชม. ถูกลบ) */
+const SESSION_MAX_AGE = 3 * 60 * 60 * 1000;
+
+// เก็บใน localStorage (ไม่ใช่ sessionStorage): ปิดแท็บ / มือถือปิดเบราว์เซอร์ทิ้ง / เปิดลิงก์ในแท็บใหม่ ก็ยังกลับเข้าห้องเดิมได้
 export function savedSession(): Session | null {
   try {
-    const s = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "null");
-    return s && typeof s.code === "string" && typeof s.token === "string" ? s : null;
+    const raw = localStorage.getItem(SESSION_KEY) ?? sessionStorage.getItem(SESSION_KEY); // sessionStorage = ของเวอร์ชันเก่า
+    const s = JSON.parse(raw ?? "null");
+    if (!s || typeof s.code !== "string" || typeof s.token !== "string") return null;
+    if (typeof s.at === "number" && Date.now() - s.at > SESSION_MAX_AGE) { clearSession(); return null; }
+    return { code: s.code, token: s.token };
   } catch {
     return null;
   }
 }
 
+function saveSession(s: Session): void {
+  localStorage.setItem(SESSION_KEY, JSON.stringify({ ...s, at: Date.now() }));
+}
+
 export function clearSession(): void {
+  localStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(SESSION_KEY);
 }
 
@@ -130,10 +142,13 @@ export class OnlineClient {
         if (msg.seq > this.seq) this.send({ t: "sync" });
         return;
       }
-      if (msg.t === "state") this.seq = msg.seq;
+      if (msg.t === "state") {
+        this.seq = msg.seq;
+        if (this.session) saveSession(this.session); // ยังเล่นอยู่ = ต่ออายุที่จำไว้
+      }
       if (msg.t === "session") {
         this.session = { code: msg.code, token: msg.token };
-        sessionStorage.setItem(SESSION_KEY, JSON.stringify(this.session));
+        saveSession(this.session);
       }
       if (msg.t === "error" && msg.fatal) {
         clearSession();

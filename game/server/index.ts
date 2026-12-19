@@ -235,7 +235,7 @@ function handle(ws: WebSocket, msg: ClientMsg): void {
     case "rejoin": {
       const room = rooms.get(String(msg.code ?? ""));
       const s = room && seatsOf(room).find((x) => room.players[x]?.token === msg.token);
-      if (!room || !s) return send(ws, { t: "error", reason: "ห้องนี้ปิดไปแล้ว", fatal: true });
+      if (!room || !s) return send(ws, { t: "error", reason: "กลับเข้าห้องเดิมไม่ได้: ห้องนี้ปิดไปแล้ว (จบเกม / มีคนออก / ร้างเกิน 3 ชม. / เซิร์ฟเวอร์เพิ่งรีสตาร์ท)", fatal: true });
       return seat(ws, room, s, room.players[s]!);
     }
 

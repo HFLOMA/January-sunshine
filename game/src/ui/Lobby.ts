@@ -7,17 +7,20 @@ export interface LobbyActions {
   onBot: () => void;
   onCreate: (size: number, mode: RoomMode) => void;
   onJoin: (code: string) => void;
+  /** มีห้องที่ค้างไว้ (หลุด/ปิดแท็บ) → ปุ่มกลับเข้าห้องเดิม */
+  onRejoin?: () => void;
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function renderHome(root: HTMLElement, actions: LobbyActions, error = ""): void {
+export function renderHome(root: HTMLElement, actions: LobbyActions, error = "", savedCode = ""): void {
   let size = 3;
   let mode: RoomMode = "1v1";
   const urlCode = new URLSearchParams(location.search).get("room")?.toUpperCase() ?? "";
   root.innerHTML = `
     <div class="pick lobby">
       <h1>January sunshine <span class="tag">beta</span></h1>
+      ${actions.onRejoin && savedCode ? `<div class="rejoin-bar"><span>มีเกมค้างอยู่ในห้อง <b>${esc(savedCode)}</b></span><button id="rejoin" class="primary">กลับเข้าห้องเดิม</button></div>` : ""}
       <div class="lobby-grid">
         <section class="lobby-card">
           <h3>ออนไลน์</h3>
@@ -79,6 +82,8 @@ export function renderHome(root: HTMLElement, actions: LobbyActions, error = "")
   root.querySelector<HTMLButtonElement>("#join")!.onclick = join;
   root.querySelector<HTMLButtonElement>("#create")!.onclick = () => actions.onCreate(size, mode);
   root.querySelector<HTMLButtonElement>("#local")!.onclick = actions.onLocal;
+  const rejoin = root.querySelector<HTMLButtonElement>("#rejoin");
+  if (rejoin && actions.onRejoin) rejoin.onclick = actions.onRejoin;
   root.querySelector<HTMLButtonElement>("#bot")!.onclick = actions.onBot;
   if (urlCode) root.querySelector<HTMLButtonElement>("#join")!.focus();
 }

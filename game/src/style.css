@@ -378,3 +378,6 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   #skillbar .sb-btn { min-width: 0; flex: 1 1 0; padding: 4px 6px; font-size: 11px; }
   #skillbar .sb-short { font-size: 10px; }
 }
+
+/* หน้าแรก: มีเกมค้างอยู่ → กลับเข้าห้องเดิม */
+.rejoin-bar { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin: 0 auto 14px; padding: 10px 14px; max-width: 560px; background: #fff3c4; border: 2px solid #e0b84a; border-radius: 10px; }
