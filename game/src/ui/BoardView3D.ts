@@ -21,6 +21,8 @@ const TOP = 0.5;
 const MARGIN = 12;
 const FENCE = 2;
 const CAMP_TO = 7;
+/** วงนอกสุด: ภูเขา (ห่างขอบสนามตั้งแต่กี่ช่อง) · แม่น้ำไหลออกไปตกเป็นน้ำตกที่ตีนเขา */
+const MOUNT = 9;
 const TEAM_COLOR: Record<Side, string> = { A: "#3a86ff", B: "#ff006e", N: "#9a8c98" };
 const YAW = 0.28;
 const PITCH = 1.07;
@@ -37,6 +39,16 @@ function hash(x: number, y: number, k = 0): number {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
+/** noise นุ่ม ๆ (ตาราง 3 ช่อง) ไว้ทำความสูงภูเขาให้เป็นยอด ๆ ไม่ใช่กำแพงเรียบ */
+function smoothNoise(x: number, y: number): number {
+  const gx = x / 3, gy = y / 3;
+  const ix = Math.floor(gx), iy = Math.floor(gy);
+  const s = (t: number) => t * t * (3 - 2 * t);
+  const fx = s(gx - ix), fy = s(gy - iy);
+  const a = hash(ix, iy, 91), b = hash(ix + 1, iy, 91), c = hash(ix, iy + 1, 91), d = hash(ix + 1, iy + 1, 91);
+  return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
+}
+
 
 function shade(hex: string, amt: number): THREE.Color {
   const c = new THREE.Color(hex);
@@ -225,7 +237,7 @@ export class BoardView3D {
     // face = ทิศที่ประตูเต็นท์หัน (ไปทางกองไฟ/สนาม)
     const campsA: { x: number; y: number; face: Face; tents: number }[] = [
       { x: -5, y: 14, face: "px", tents: 2 },
-      { x: 5, y: MAP_HEIGHT + 3, face: "nz", tents: 1 },
+      { x: 8, y: MAP_HEIGHT + 3, face: "nz", tents: 1 },
     ];
     const flip = (f: Face): Face => ({ px: "nx", nx: "px", pz: "nz", nz: "pz" } as const)[f];
     const camps = [
@@ -282,8 +294,43 @@ export class BoardView3D {
           continue;
         }
 
-        // ทุ่งหญ้า (ในแผนที่ = คอลัมน์ 0/15, นอกแผนที่ = ขอบตกแต่ง)
+        // แม่น้ำนอกสนาม: ไหลต่อจากในแผนที่ออกไปทั้งสองปลาย → ถึงตีนเขาเป็นน้ำตกขั้นบันได
+        if (!inMap && RIVER_COLS.includes(x) && (y < 0 || y >= MAP_HEIGHT)) {
+          const out = y < 0 ? -y : y - (MAP_HEIGHT - 1); // ห่างขอบแผนที่กี่ช่อง
+          const toMap = y < 0 ? 1 : -1; // ทิศ z ที่หันเข้าสนาม
+          if (out < MOUNT) {
+            add(x, -0.4, y, 1, 0.6, 1, "#3e6f8a");
+            add(x, 0.02, y, 1, 0.12, 1, shade("#6fc0dc", (r - 0.5) * 0.06), WIND.water);
+            if (r < 0.12) add(x + (r - 0.06) * 4, 0.1, y, 0.22, 0.08, 0.1, "#e8f7fb", WIND.wave);
+            if (out === MOUNT - 1) {
+              // ฟองน้ำที่ฐานน้ำตก
+              for (let i = 0; i < 4; i++) add(x + (hash(x, y, i + 51) - 0.5) * 0.8, 0.12, y - toMap * (0.25 + hash(x, y, i + 57) * 0.2), 0.2, 0.1, 0.16, "#f4fbfd", WIND.wave);
+            } else spots.river.push(new THREE.Vector3(x, 0, y));
+            continue;
+          }
+          const step = out - MOUNT + 1;
+          const h = TOP - 0.1 + step * 0.9;
+          const below = step === 1 ? 0.08 : TOP - 0.1 + (step - 1) * 0.9;
+          add(x, (h - 1.2) / 2, y, 1, h + 1.2, 1, "#6f7369");
+          add(x, h - 0.05, y, 1, 0.12, 1, shade("#6fc0dc", (r - 0.5) * 0.06), WIND.water);
+          // ม่านน้ำตกด้านที่หันเข้าสนาม
+          add(x, (below + h) / 2, y + toMap * 0.52, 1, h - below, 0.08, "#c9ecf7", WIND.fall);
+          continue;
+        }
+
+        // ทุ่งหญ้า (ในแผนที่ = คอลัมน์ 0/15, นอกแผนที่ = ขอบตกแต่ง) · วงนอกสุด = ภูเขา
         const dist = inMap ? 0 : Math.max(-x, x - (MAP_WIDTH - 1), -y, y - (MAP_HEIGHT - 1), 0);
+        const mt = dist >= MOUNT ? Math.min(4.2, (dist - MOUNT + 1) * (0.55 + 0.9 * smoothNoise(x, y)) + smoothNoise(x + 40, y) * 0.7) : 0;
+        if (dist >= MOUNT) {
+          const mtop = TOP - 0.1 + 0.6 + mt;
+          const snow = mt > 2.7, rock = mt > 1.0;
+          const color = snow ? shade("#f2f5f7", (r - 0.5) * 0.04) : rock ? shade((x + y) % 2 ? "#8d9189" : "#80857d", (r - 0.5) * 0.08) : shade((x + y) % 2 ? "#6fa553" : "#679c4c", (r - 0.5) * 0.06);
+          add(x, (mtop - 1.2) / 2, y, 1, mtop + 1.2, 1, rock ? "#6f7369" : "#8a6f4e");
+          add(x, mtop - 0.06, y, 1, 0.12, 1, color);
+          if (!rock && r < 0.5) this.tree(add, x + (hash(x, y, 31) - 0.5) * 0.3, mtop, y + (hash(x, y, 37) - 0.5) * 0.3, 0.1 + hash(x, y, 41) * 0.9);
+          else if (rock && !snow && r < 0.18) add(x, mtop + 0.12, y, 0.4, 0.24, 0.35, "#9a9e96");
+          continue;
+        }
         const forest = dist > CAMP_TO;
         const top = TOP - 0.1 + (dist > FENCE && r > 0.7 && !reserved.has(`${x},${y}`) ? 0.25 : 0) + (forest ? Math.min(0.6, (dist - CAMP_TO) * 0.12) : 0);
         const grass = shade(forest ? ((x + y) % 2 ? "#6fa553" : "#679c4c") : (x + y) % 2 ? "#8cc26a" : "#82b862", (r - 0.5) * 0.06);

@@ -49,7 +49,8 @@ export class App {
   private board: BoardView;
   /** กระดาน 3D (โหลดทีหลัง) · 2D ยังวาดอยู่เสมอเพราะใช้ทำมินิแมพ */
   private board3d: BoardView3D | null = null;
-  private use3d = localStorage.getItem(VIEW_KEY) !== "2d";
+  /** ใช้กระดาน 3D เสมอ (โหมด 2D เอาออกแล้ว · เหลือแค่เป็นทางสำรองตอนเครื่องเปิด 3D ไม่ได้) */
+  private use3d = true;
   private selectedUid: string | null = null;
   private inspectUid: string | null = null;
   private mode: Mode = "act";
@@ -81,8 +82,8 @@ export class App {
 
   constructor(private transport: Transport) {
     this.board = new BoardView($<HTMLCanvasElement>("board"), $<HTMLCanvasElement>("minimap"), () => this.render());
-    $("view-toggle").onclick = () => this.setView(!this.use3d);
-    this.setView(this.use3d);
+    localStorage.removeItem(VIEW_KEY);
+    this.setView(true);
     setInterval(() => this.tickTimer(), 500);
 
     // คลิก/แตะ = ทำ action · กดค้าง = การ์ดข้อมูลตัวละคร · ลาก = เลื่อนกล้อง (3D) · 2 นิ้ว = ซูม
@@ -290,22 +291,20 @@ export class App {
   }
 
   private boards(): (BoardView | BoardView3D)[] {
-    return this.use3d && this.board3d ? [this.board, this.board3d] : [this.board];
+    return this.use3d && this.board3d ? [this.board3d] : [this.board];
   }
 
-  /** สลับกระดาน 2D / 3D (จำค่าไว้ในเครื่อง) */
+  /** use3d = false เฉพาะตอนเครื่องเปิด 3D ไม่ได้ (ทางสำรอง) */
   private setView(use3d: boolean): void {
     this.use3d = use3d;
-    localStorage.setItem(VIEW_KEY, use3d ? "3d" : "2d");
     if (use3d && !this.board3d) {
       import("./BoardView3D")
         .then((m) => { this.board3d = new m.BoardView3D($<HTMLCanvasElement>("board3d"), () => this.renderBoard()); this.setView(this.use3d); })
         .catch((err) => { console.error(err); this.message = "เครื่องนี้เปิดกระดาน 3D ไม่ได้ ใช้ 2D แทน"; this.setView(false); });
     }
-    const show3d = use3d && !!this.board3d;
-    $("board").hidden = show3d;
-    $("board3d").hidden = !show3d;
-    $("view-toggle").innerHTML = use3d ? `${ico("view2d")} 2D` : `${ico("view3d")} 3D`;
+    // ระหว่างรอโหลด 3D ไม่โชว์ 2D แทน (เคยทำให้จอแวบเป็น 2D)
+    $("board").hidden = use3d;
+    $("board3d").hidden = !use3d || !this.board3d;
     this.renderBoard();
   }
 
@@ -422,7 +421,7 @@ export class App {
     };
     // ตาอีกฝั่ง: กล้องตามตัวที่อีกฝั่งกำลังเล่น
     const cam = this.currentCam();
-    this.board.render(s, this.viewer(), hl, cam);
+    if (!this.use3d) this.board.render(s, this.viewer(), hl, cam);
     if (this.use3d) this.board3d?.render(s, this.viewer(), hl, cam);
   }
 

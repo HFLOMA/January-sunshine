@@ -6,7 +6,7 @@
 import * as THREE from "three";
 
 /** ชนิดการขยับของกล่องพื้น (ส่งเป็น attribute ต่อกล่อง) */
-export const WIND = { none: 0, leaf: 1, grass: 2, water: 3, wave: 4, flag: 5, fire: 6 } as const;
+export const WIND = { none: 0, leaf: 1, grass: 2, water: 3, wave: 4, flag: 5, fire: 6, fall: 7 } as const;
 
 /** วัสดุพื้นที่ขยับตามเวลาได้ · ตั้ง uniforms.uTime.value ทุกเฟรม */
 export function windMaterial(): { mat: THREE.MeshLambertMaterial; uTime: { value: number } } {
@@ -39,7 +39,7 @@ export function windMaterial(): { mat: THREE.MeshLambertMaterial; uTime: { value
         } else if (aWind > 3.5 && aWind < 4.5) { // คลื่นเล็กบนน้ำ: ลอยขึ้นลง + ไหลไปตามน้ำ
           mvPosition.y += sin(uTime * 2.0 + ip.z * 1.7) * 0.015;
           mvPosition.z += sin(uTime * 0.6 + ip.x * 2.0) * 0.18;
-        } else if (aWind > 5.5) {                // เปลวไฟ: ยืด-หดสั่นไหว ยอดไหวมากกว่าโคน
+        } else if (aWind > 5.5 && aWind < 6.5) { // เปลวไฟ: ยืด-หดสั่นไหว ยอดไหวมากกว่าโคน
           float f = sin(uTime * 11.0 + ip.x * 7.0 + ip.z * 3.0) * 0.5 + sin(uTime * 17.0 + ip.z * 5.0) * 0.5;
           mvPosition.y += f * 0.06 * up;
           mvPosition.x += sin(uTime * 9.0 + ip.z * 4.0) * 0.03 * up;
@@ -67,6 +67,12 @@ export function windMaterial(): { mat: THREE.MeshLambertMaterial; uTime: { value
           float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
           float tw = sin(uTime * (1.5 + h * 2.0) + h * 40.0);
           diffuseColor.rgb += step(0.97, h) * smoothstep(0.85, 1.0, tw) * 0.35;
+        } else if (vWind > 6.5) {
+          // น้ำตก: ริ้วสว่างไหลลงเร็ว ๆ แต่ละแนวตั้งเหลื่อมกัน
+          float lane = floor(vWorld.x * 6.0 + vWorld.z * 6.0);
+          float ph = fract(sin(lane * 12.9898) * 43758.5453);
+          float f = fract(vWorld.y * 1.6 + uTime * (1.6 + ph) + ph * 7.0);
+          diffuseColor.rgb += smoothstep(0.55, 0.95, f) * 0.22;
         }`);
   };
   return { mat, uTime };

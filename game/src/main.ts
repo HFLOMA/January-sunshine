@@ -191,8 +191,6 @@ function home(error = ""): void {
 // /?demo&zuse → มี zuse บนกระดาน + ฝั่ง A มีพลัง zuse + ป้อม B กันเลนกลางอยู่
 async function demo(): Promise<void> {
   const params = new URLSearchParams(location.search);
-  const view = params.get("view"); // ?demo&view=2d
-  if (view) localStorage.setItem("js-board-view", view);
   const { freeSpawnTiles } = await import("./core/game");
   // ?demo&fx&yellow → ฝั่ง B เป็นเมซู + เยลโลว์สเคป (แทน Titan Kay)
   const transport = new LocalTransport({ A: ["hiiro", "pangko"], B: ["mesu", params.has("yellow") ? "yellowscape" : "titanKay"] });
