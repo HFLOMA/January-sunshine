@@ -6,7 +6,7 @@
 import * as THREE from "three";
 
 /** ชนิดการขยับของกล่องพื้น (ส่งเป็น attribute ต่อกล่อง) */
-export const WIND = { none: 0, leaf: 1, grass: 2, water: 3, wave: 4, flag: 5 } as const;
+export const WIND = { none: 0, leaf: 1, grass: 2, water: 3, wave: 4, flag: 5, fire: 6 } as const;
 
 /** วัสดุพื้นที่ขยับตามเวลาได้ · ตั้ง uniforms.uTime.value ทุกเฟรม */
 export function windMaterial(): { mat: THREE.MeshLambertMaterial; uTime: { value: number } } {
@@ -39,6 +39,10 @@ export function windMaterial(): { mat: THREE.MeshLambertMaterial; uTime: { value
         } else if (aWind > 3.5 && aWind < 4.5) { // คลื่นเล็กบนน้ำ: ลอยขึ้นลง + ไหลไปตามน้ำ
           mvPosition.y += sin(uTime * 2.0 + ip.z * 1.7) * 0.015;
           mvPosition.z += sin(uTime * 0.6 + ip.x * 2.0) * 0.18;
+        } else if (aWind > 5.5) {                // เปลวไฟ: ยืด-หดสั่นไหว ยอดไหวมากกว่าโคน
+          float f = sin(uTime * 11.0 + ip.x * 7.0 + ip.z * 3.0) * 0.5 + sin(uTime * 17.0 + ip.z * 5.0) * 0.5;
+          mvPosition.y += f * 0.06 * up;
+          mvPosition.x += sin(uTime * 9.0 + ip.z * 4.0) * 0.03 * up;
         } else if (aWind > 4.5) {                // ธง: เป็นคลื่นจากเสาไปปลายธง
           float u = transformed.x + 0.5;
           mvPosition.z += sin(uTime * 5.0 - u * 5.0 + ip.x) * 0.07 * u;
@@ -84,6 +88,8 @@ export interface AmbientSpots {
   bridgePosts: THREE.Vector3[];
   mapW: number;
   mapH: number;
+  /** กองไฟ (ควันลอย) */
+  fires: THREE.Vector3[];
   /** ขอบเขตฉาก (ให้นกบินผ่าน) */
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
 }
@@ -103,6 +109,10 @@ export class Ambient {
   private nextRipple = 1;
   private nextFlock = 12;
   private rippleGeo = new THREE.RingGeometry(0.8, 1, 24).rotateX(-Math.PI / 2);
+  private smoke: { m: THREE.Mesh; t0: number; from: THREE.Vector3; drift: number }[] = [];
+  private smokeGeo = new THREE.BoxGeometry(1, 1, 1);
+  private smokeMat = new THREE.MeshLambertMaterial({ color: "#d9d4cc", transparent: true, opacity: 0.55, depthWrite: false });
+  private nextSmoke = 0;
 
   constructor(private spots: AmbientSpots) {
     const colors = ["#ffffff", "#ffd166", "#f4a259", "#ef8fb1", "#a0d8ef", "#ffffff", "#ffd166", "#c3a6ff"];
@@ -148,6 +158,27 @@ export class Ambient {
     this.updateButterflies(t, dt);
     this.updateWater(t);
     this.updateFlock(t);
+    this.updateSmoke(t);
+  }
+
+  /** ควันกองไฟ: ก้อนเทาเล็ก ๆ ลอยขึ้น ขยาย แล้วจาง (ใช้วัสดุร่วม หมุนเวียนก้อนเดิม) */
+  private updateSmoke(t: number): void {
+    if (this.spots.fires.length && t > this.nextSmoke && this.smoke.length < 24) {
+      const f = pick(this.spots.fires);
+      const m = new THREE.Mesh(this.smokeGeo, this.smokeMat);
+      this.group.add(m);
+      this.smoke.push({ m, t0: t, from: f, drift: rand(-0.3, 0.3) });
+      this.nextSmoke = t + 0.25;
+    }
+    const DUR = 2.6;
+    this.smoke = this.smoke.filter((p) => {
+      const k = (t - p.t0) / DUR;
+      if (k >= 1) { this.group.remove(p.m); return false; }
+      p.m.position.set(p.from.x + p.drift * k + Math.sin(t * 2 + p.t0) * 0.08, p.from.y + 0.4 + k * 1.6, p.from.z + p.drift * 0.5 * k);
+      p.m.scale.setScalar(0.08 + k * 0.22 * (1 - k * 0.5));
+      p.m.rotation.set(k * 2, p.t0, 0);
+      return true;
+    });
   }
 
   private updateButterflies(t: number, dt: number): void {

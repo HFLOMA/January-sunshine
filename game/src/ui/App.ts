@@ -497,13 +497,10 @@ export class App {
     const a = this.board3d.groundAt(from.x, from.y);
     const b = this.board3d.groundAt(to.x, to.y);
     if (!a || !b) return;
-    const s = this.state();
     const cam = this.currentCam();
     const ahead = this.viewer() === "A" ? -2 : 2; // ต้องตรงกับ BoardView3D.render
-    this.camera = {
-      x: Math.max(2.5, Math.min(s.width - 3.5, cam.x + a.x - b.x)),
-      y: Math.max(4 - ahead, Math.min(s.height - 5 - ahead, cam.y + a.y - b.y)),
-    };
+    // ลากไปดูแคมป์รอบสนามได้ แต่หยุดที่ขอบโลก (กระดานคำนวณจากขนาดจอ/ซูมตอนนี้)
+    this.camera = this.board3d.clampFocus({ x: cam.x + a.x - b.x, y: cam.y + a.y - b.y }, ahead);
     this.renderBoard();
     this.board3d.snapCamera();
   }

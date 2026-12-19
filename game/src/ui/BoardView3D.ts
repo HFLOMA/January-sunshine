@@ -17,7 +17,10 @@ import { FxLayer, pantyOrbit, stormDeco, PANGKO_JUMP, goldAura, rootChains, stun
 /** ความสูงผิวช่องที่เดินได้ */
 const TOP = 0.5;
 /** ขอบตกแต่งรอบแผนที่ (ช่อง) */
-const MARGIN = 5;
+/** ทุ่งรอบสนาม (ช่อง): 1–2 ลานหญ้า + รั้ว · 3–7 แคมป์ (เต็นท์ กองไฟ ถัง เป้า) · 8+ ป่าทึบ */
+const MARGIN = 12;
+const FENCE = 2;
+const CAMP_TO = 7;
 const TEAM_COLOR: Record<Side, string> = { A: "#3a86ff", B: "#ff006e", N: "#9a8c98" };
 const YAW = 0.28;
 const PITCH = 1.07;
@@ -144,7 +147,7 @@ export class BoardView3D {
     // เงาคำนวณใหม่เฉพาะตอนมีของขยับ (ตัวละครเดิน/สถานะเปลี่ยน) ไม่ใช่ทุกเฟรม: ประหยัดที่สุดตอนเปิดฉากมีชีวิต
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
-    this.scene.background = new THREE.Color("#fdf1d6");
+    this.scene.background = new THREE.Color("#2f5a2a"); // สีป่าเข้ม: ถ้าเผลอเห็นเลยขอบก็ยังดูเป็นป่า ไม่ใช่ช่องขาว
 
     this.setupLights();
     this.buildTerrain();
@@ -163,7 +166,7 @@ export class BoardView3D {
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       this.userZoomed = true;
-      this.ppu = Math.min(MAX_PPU, Math.max(MIN_PPU, this.ppu * (e.deltaY > 0 ? 0.9 : 1.1)));
+      this.ppu = this.clampPpu(this.ppu * (e.deltaY > 0 ? 0.9 : 1.1));
       this.updateCamera();
       this.draw();
     }, { passive: false });
@@ -190,7 +193,7 @@ export class BoardView3D {
     const boxes: Box[] = [];
     const add: AddBox = (x, y, z, sx, sy, sz, color, wind = WIND.none) =>
       boxes.push({ x, y, z, sx, sy, sz, color: typeof color === "string" ? new THREE.Color(color) : color, wind });
-    const spots: AmbientSpots = { meadow: [], river: [], bridgePosts: [], mapW: MAP_WIDTH, mapH: MAP_HEIGHT, bounds: { minX: -MARGIN + 1, maxX: MAP_WIDTH + MARGIN - 2, minZ: -MARGIN + 1, maxZ: MAP_HEIGHT + MARGIN - 2 } };
+    const spots: AmbientSpots = { meadow: [], river: [], bridgePosts: [], fires: [], mapW: MAP_WIDTH, mapH: MAP_HEIGHT, bounds: { minX: -MARGIN + 1, maxX: MAP_WIDTH + MARGIN - 2, minZ: -MARGIN + 1, maxZ: MAP_HEIGHT + MARGIN - 2 } };
     /** คอลัมน์พื้นจาก -1 ถึงความสูง top */
     const column = (x: number, z: number, top: number, color: THREE.Color | string, side?: string) => {
       add(x, (top - 1.2) / 2, z, 1, top + 1.2, 1, side ?? "#8a6f4e");
@@ -249,12 +252,23 @@ export class BoardView3D {
 
         // ทุ่งหญ้า (ในแผนที่ = คอลัมน์ 0/15, นอกแผนที่ = ขอบตกแต่ง)
         const dist = inMap ? 0 : Math.max(-x, x - (MAP_WIDTH - 1), -y, y - (MAP_HEIGHT - 1), 0);
-        const edge = dist >= MARGIN - 1;
-        const top = TOP - 0.1 + (dist >= 2 && r > 0.7 ? 0.25 : 0) - (edge ? 0.35 : 0);
-        const grass = shade((x + y) % 2 ? "#8cc26a" : "#82b862", (r - 0.5) * 0.06);
+        const forest = dist > CAMP_TO;
+        const top = TOP - 0.1 + (dist > FENCE && r > 0.7 ? 0.25 : 0) + (forest ? Math.min(0.6, (dist - CAMP_TO) * 0.12) : 0);
+        const grass = shade(forest ? ((x + y) % 2 ? "#6fa553" : "#679c4c") : (x + y) % 2 ? "#8cc26a" : "#82b862", (r - 0.5) * 0.06);
         column(x, y, top, grass);
 
+        // รั้วไม้ล้อมสนาม (วงที่ FENCE) · เว้นช่องตรงกลางของแต่ละด้านเป็นทางเข้า
+        if (dist === FENCE) this.fence(add, x, y, top);
+        // แคมป์รอบสนาม
+        if (dist > FENCE && dist <= CAMP_TO && this.campProp(add, x, y, top, r, spots)) continue;
+        // ป่าทึบรอบนอก: ยิ่งไกลยิ่งแน่น
+        if (forest) {
+          if (r < 0.45 + (dist - CAMP_TO) * 0.08) this.tree(add, x + (hash(x, y, 31) - 0.5) * 0.3, top, y + (hash(x, y, 37) - 0.5) * 0.3, 0.1 + hash(x, y, 41) * 0.9);
+          continue;
+        }
+
         // ของตกแต่ง: อยู่ห่างเลนอย่างน้อย 2 ช่อง จะได้ไม่บังตัวละคร
+        const edge = false;
         if (dist >= 1 && !edge) spots.meadow.push(new THREE.Vector3(x, top, y));
         // ใบหญ้าไหว (นอกแผนที่เท่านั้น ในเลนสะอาด)
         if (dist >= 1 && !edge && r >= 0.3 && r < 0.62) {
@@ -265,8 +279,8 @@ export class BoardView3D {
             add(gx, top + h / 2, gz, 0.045, h, 0.045, shade("#6aab4c", (hash(x, y, i) - 0.5) * 0.1), WIND.grass);
           }
         }
-        if (dist >= 2 && !edge) {
-          if (r < 0.22) this.tree(add, x, top, y, r);
+        if (dist > FENCE && !edge) {
+          if (r < 0.12) this.tree(add, x, top, y, r * 2);
           else if (r < 0.3) add(x + 0.15, top + 0.12, y - 0.1, 0.35, 0.24, 0.3, "#a9a49a"); // หิน
         }
         if (r > 0.82 && (dist >= 1 || inMap)) {
@@ -315,6 +329,89 @@ export class BoardView3D {
     this.scene.add(this.ambient.group);
   }
 
+  /** รั้วไม้: เสาทุกช่อง + ราวสองเส้นตามแนวรั้ว · มุมต่อกัน */
+  private fence(add: AddBox, x: number, y: number, top: number): void {
+    const x0 = -FENCE, x1 = MAP_WIDTH - 1 + FENCE, y0 = -FENCE, y1 = MAP_HEIGHT - 1 + FENCE;
+    // ทางเข้ากลางด้านซ้าย/ขวา (แนวแม่น้ำกลาง) เว้นไว้ให้ดูเป็นลาน ไม่ใช่กรง
+    const midY = Math.floor(MAP_HEIGHT / 2);
+    if ((x === x0 || x === x1) && Math.abs(y - midY) <= 1) return;
+    const wood = shade("#9a6a3c", (hash(x, y, 5) - 0.5) * 0.1);
+    add(x, top + 0.3, y, 0.14, 0.6, 0.14, shade("#7a5230", 0));
+    add(x, top + 0.62, y, 0.18, 0.06, 0.18, "#5e3f22");
+    const horiz = y === y0 || y === y1;
+    const vert = x === x0 || x === x1;
+    for (const h of [0.22, 0.44]) {
+      if (horiz) add(x, top + h, y, 1, 0.08, 0.06, wood);
+      if (vert) add(x, top + h, y, 0.06, 0.08, 1, wood);
+    }
+  }
+
+  /** ของในแคมป์ (วางตามตารางห่าง ๆ ไม่ซ้อนกัน) · คืน true = ช่องนี้มีของใหญ่ ไม่ต้องใส่หญ้า/ต้นไม้ */
+  private campProp(add: AddBox, x: number, y: number, top: number, r: number, spots: AmbientSpots): boolean {
+    // ฝั่งของใคร: ครึ่งล่าง = ทีม A (ฟ้า) · ครึ่งบน = ทีม B (ชมพู)
+    const team: TeamId = y >= MAP_HEIGHT / 2 ? "A" : "B";
+    const k = hash(x, y, 99);
+    const onGrid = ((x + 40) % 3 === 0) && ((y + 40) % 3 === 0);
+    if (!onGrid) return false;
+    if (k < 0.38) { this.tent(add, x, y, top, team, hash(x, y, 7)); return true; }
+    if (k < 0.52) { this.campfire(add, x, y, top); spots.fires.push(new THREE.Vector3(x, top, y)); return true; }
+    if (k < 0.64) {
+      // ถังไม้ 2–3 ใบ
+      for (let i = 0; i < 2 + (r > 0.5 ? 1 : 0); i++) {
+        const bx = x + (i - 1) * 0.32, bz = y + (i % 2) * 0.25;
+        add(bx, top + 0.2, bz, 0.28, 0.4, 0.28, "#9a6a3c");
+        add(bx, top + 0.12, bz, 0.3, 0.05, 0.3, "#5e5e66");
+        add(bx, top + 0.3, bz, 0.3, 0.05, 0.3, "#5e5e66");
+      }
+      return true;
+    }
+    if (k < 0.74) {
+      // เป้าซ้อมยิง (หันเข้าสนาม)
+      add(x, top + 0.35, y, 0.08, 0.7, 0.08, "#7a5230");
+      add(x, top + 0.75, y, 0.55, 0.55, 0.08, "#f6efdc");
+      add(x, top + 0.75, y, 0.38, 0.38, 0.1, TEAM_COLOR[team]);
+      add(x, top + 0.75, y, 0.16, 0.16, 0.12, "#ffd166");
+      return true;
+    }
+    if (k < 0.82) {
+      // กองฟืน
+      for (let i = 0; i < 3; i++) add(x, top + 0.08 + i * 0.13, y + (i % 2 ? 0.06 : 0), 0.8 - i * 0.15, 0.13, 0.14, shade("#8a5a30", i * 0.05));
+      for (let i = 0; i < 2; i++) add(x, top + 0.14 + i * 0.13, y + 0.2, 0.7 - i * 0.2, 0.13, 0.14, "#7a4e28");
+      return true;
+    }
+    return false;
+  }
+
+  /** เต็นท์ทรงสามเหลี่ยม (ขั้นบันได voxel) สีทีม + ประตูเข้ม + ธงเล็กบนยอด */
+  private tent(add: AddBox, x: number, y: number, top: number, team: TeamId, r: number): void {
+    const c = TEAM_COLOR[team];
+    const along = r < 0.5; // หันตามแนว x หรือ z
+    const L = 1.3;
+    for (let i = 0; i < 5; i++) {
+      const w = 1.25 - i * 0.24;
+      const col = shade(c, (i % 2 ? 0.04 : -0.04) + (i === 4 ? 0.1 : 0));
+      add(x, top + 0.11 + i * 0.2, y, along ? L : w, 0.2, along ? w : L, col);
+    }
+    // ประตู
+    const door = along ? [x + L / 2, y] : [x, y + L / 2];
+    add(door[0], top + 0.3, door[1], along ? 0.05 : 0.4, 0.55, along ? 0.4 : 0.05, "#2b1d0e");
+    add(x, top + 1.25, y, 0.05, 0.5, 0.05, "#6b4f35");
+    add(x + 0.13, top + 1.4, y, 0.24, 0.16, 0.03, "#fff3c4", WIND.flag);
+  }
+
+  /** กองไฟ: หินล้อม + ฟืน + เปลวไฟ (ไหวด้วย shader) */
+  private campfire(add: AddBox, x: number, y: number, top: number): void {
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      add(x + Math.cos(a) * 0.34, top + 0.06, y + Math.sin(a) * 0.34, 0.14, 0.12, 0.14, shade("#9a958a", (hash(x, y, i) - 0.5) * 0.1));
+    }
+    add(x, top + 0.07, y, 0.5, 0.08, 0.1, "#6b4426");
+    add(x, top + 0.07, y, 0.1, 0.08, 0.5, "#6b4426");
+    add(x, top + 0.2, y, 0.3, 0.26, 0.3, "#ff8c1a", WIND.fire);
+    add(x, top + 0.34, y, 0.18, 0.3, 0.18, "#ffd166", WIND.fire);
+    add(x, top + 0.48, y, 0.08, 0.16, 0.08, "#fff3c4", WIND.fire);
+  }
+
   private tree(add: AddBox, x: number, top: number, z: number, r: number): void {
     const h = 0.5 + r * 2;
     add(x, top + h / 2, z, 0.2, h, 0.2, "#7a5230");
@@ -330,7 +427,43 @@ export class BoardView3D {
     return new THREE.Vector3(p.x, h, p.y);
   }
 
+  /** ครึ่งความกว้าง/ยาวบนพื้นที่จอมองเห็น (ตามแกนโลก) ที่ ppu นี้ */
+  private footprint(ppu: number): { ex: number; ez: number } {
+    const w = this.canvas.clientWidth || 352;
+    const h = this.canvas.clientHeight || 572;
+    const hw = w / 2 / ppu;
+    const hf = h / 2 / ppu / Math.sin(PITCH); // ขอบบน-ล่างของจอ ตกบนพื้นไกลกว่าเพราะกล้องเอียง
+    const c = Math.abs(Math.cos(this.yaw)), s = Math.abs(Math.sin(this.yaw));
+    return { ex: c * hw + s * hf, ez: s * hw + c * hf };
+  }
+
+  /** ขอบโลก (เผื่อเข้ามา 1.5 ช่อง ไม่ให้เห็นข้างกล่องริมสุด) */
+  private static readonly WORLD = { x0: -MARGIN + 1, x1: MAP_WIDTH + MARGIN - 2, z0: -MARGIN + 1, z1: MAP_HEIGHT + MARGIN - 2 };
+
+  /** ซูมออกได้สุดแค่ที่จอยังอยู่ในโลก */
+  private clampPpu(v: number): number {
+    const W = BoardView3D.WORLD;
+    const a = this.footprint(1);
+    const need = Math.max(a.ex / ((W.x1 - W.x0) / 2), a.ez / ((W.z1 - W.z0) / 2));
+    return Math.min(MAX_PPU, Math.max(MIN_PPU, need, v));
+  }
+
+  /** จุดที่กล้องมอง → เลื่อนเข้ามาจนขอบจอไม่เลยขอบโลก */
+  private clampView(x: number, z: number): { x: number; z: number } {
+    const W = BoardView3D.WORLD;
+    const { ex, ez } = this.footprint(this.ppu);
+    const cl = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+    return { x: cl(x, W.x0 + ex, W.x1 - ex), z: cl(z, W.z0 + ez, W.z1 - ez) };
+  }
+
+  /** ใช้จาก App ตอนลากจอ: จุดโฟกัส (ก่อนบวก ahead) ที่ถูกจำกัดแล้ว · ลากชนขอบแล้วหยุด ไม่สะสมระยะที่มองไม่เห็น */
+  clampFocus(p: Pos, ahead: number): Pos {
+    const c = this.clampView(p.x, p.y + ahead);
+    return { x: c.x, y: c.z - ahead };
+  }
+
   private updateCamera(): void {
+    this.ppu = this.clampPpu(this.ppu);
     const w = this.canvas.clientWidth || 352;
     const h = this.canvas.clientHeight || 572;
     const hw = w / 2 / this.ppu;
@@ -338,7 +471,8 @@ export class BoardView3D {
     Object.assign(this.cam, { left: -hw, right: hw, top: hh, bottom: -hh });
     this.cam.updateProjectionMatrix();
     const d = 40;
-    const t = this.camShown;
+    const v = this.clampView(this.camShown.x, this.camShown.z);
+    const t = new THREE.Vector3(v.x, this.camShown.y, v.z);
     this.cam.position.set(
       t.x + Math.sin(this.yawShown) * Math.cos(PITCH) * d,
       t.y + Math.sin(PITCH) * d,
@@ -356,7 +490,7 @@ export class BoardView3D {
     if (w && h && (size.x !== w || size.y !== h)) {
       this.renderer.setSize(w, h, false);
       // ซูมเริ่มต้นตามขนาดจอ: ช่องใหญ่ (จำนวนช่องเท่าเดิม) · จอสูงเห็นราว 9–10 แถว · มือถือเห็นราว 6 ช่องกว้าง
-      if (!this.userZoomed) this.ppu = Math.min(MAX_PPU, Math.max(MIN_PPU, Math.min(h / 9.5, w / 6)));
+      if (!this.userZoomed) this.ppu = this.clampPpu(Math.min(h / 9.5, w / 6));
     }
   }
 
@@ -374,7 +508,7 @@ export class BoardView3D {
   /** ซูม (นิ้วถ่าง/หุบบนมือถือ) */
   zoomBy(factor: number): void {
     this.userZoomed = true;
-    this.ppu = Math.min(MAX_PPU, Math.max(MIN_PPU, this.ppu * factor));
+    this.ppu = this.clampPpu(this.ppu * factor);
     this.updateCamera();
     this.draw();
   }
@@ -477,11 +611,8 @@ export class BoardView3D {
     // กล้อง: ไม่ให้เลยขอบแผนที่มากเกินไป
     // มองล้ำหน้าตัวที่เลือกไปทางศัตรูนิดหน่อย จะได้เห็นทางข้างหน้า
     const ahead = viewer === "A" ? -2 : 2;
-    this.camTarget.set(
-      Math.max(2.5, Math.min(MAP_WIDTH - 3.5, camera.x)),
-      TOP,
-      Math.max(4, Math.min(MAP_HEIGHT - 5, camera.y + ahead)),
-    );
+    const v = this.clampView(camera.x, camera.y + ahead);
+    this.camTarget.set(v.x, TOP, v.z);
     this.buildTowers(state, hl);
     this.buildUnits(state, hl);
     this.buildHighlights(state, hl);
