@@ -211,6 +211,8 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 /* ลิ้นชักข้อมูล (ข้อมูลตัว / สกิลเต็ม / ร้านค้า) */
 #drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(360px, 100vw); background: #f6f1e7; z-index: 40; overflow: auto;
   padding: 48px 12px 12px; box-shadow: -4px 0 16px rgba(0,0,0,.3); display: flex; flex-direction: column; gap: 8px; }
+#hud-top #log { position: static; width: min(420px, calc(100vw - 20px)); max-height: 32vh; overflow: auto; }
+#dev-reset { position: fixed; left: 50%; top: 6px; transform: translateX(-50%); z-index: 999; padding: 6px 12px; font-weight: bold; }
 #drawer-close { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; padding: 0; border-radius: 10px; }
 
 /* ล่าง: ทีมเรา (ซ้าย) · ข้อความ/ยืนยันสกิล (กลาง) · จบตา (ขวา) */

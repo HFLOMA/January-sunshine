@@ -188,6 +188,8 @@ export class App {
       }
       this.render();
     };
+    // บันทึกเกม: อยู่ใต้ป้ายรอบ/Act's left (บนซ้าย) ไม่ไปบังแผงทีมเราด้านล่าง
+    $("hud-top").appendChild($("log"));
     toggle("btn-log", "log");
     toggle("btn-info", "drawer", () => { if ($("drawer").hidden) this.shopOpen = false; });
     $("drawer-close").onclick = () => { $("drawer").hidden = true; $("btn-info").classList.remove("on"); this.shopOpen = false; this.render(); };

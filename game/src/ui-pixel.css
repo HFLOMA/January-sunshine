@@ -199,3 +199,12 @@ body.ui-pixel #drawer button.skill, body.ui-pixel #drawer .shop-item button { te
 body.ui-pixel #game button small { color: inherit; opacity: .8; }
 body.ui-pixel #game #team { outline: none; }
 body.ui-pixel #drawer .passive { border-radius: 0; background: #fbf1dc; color: #3b2414; box-shadow: 0 0 0 2px #8a4318; }
+
+/* ปุ่มรีเซ็ตของหน้าทดลอง (dev) */
+body.ui-pixel #dev-reset {
+  border: none; border-radius: 0; background: var(--px-btn); color: var(--px-ink); font-weight: 700;
+  box-shadow: inset 0 2px 0 0 #ffe08a, inset 0 -3px 0 0 var(--px-btn-lo),
+    0 -2px 0 0 var(--px-ink), 0 2px 0 0 var(--px-ink), -2px 0 0 0 var(--px-ink), 2px 0 0 0 var(--px-ink), 0 5px 0 0 rgba(42, 22, 8, .5);
+}
+body.ui-pixel #dev-reset:active { transform: translate(-50%, 3px); }
+body.ui-pixel #hud-top #log { font-size: 13px; line-height: 1.5; }

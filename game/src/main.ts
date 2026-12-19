@@ -231,8 +231,8 @@ function setupFxDemo(transport: LocalTransport): void {
   };
   reset();
   const b = document.createElement("button");
+  b.id = "dev-reset";
   b.textContent = "รีเซ็ต (เติมมานา/ล้าง cd)";
-  b.style.cssText = "position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:999;padding:6px 12px;font-weight:bold";
   b.onclick = reset;
   document.body.appendChild(b);
 }
