@@ -170,7 +170,24 @@ export class App {
       $("btn-skillbar").classList.toggle("on", this.skillBar);
       this.render();
     };
-    toggle("btn-map", "minimap");
+    // ปุ่มร้านค้า: เปิด/ปิดลิ้นชักร้านค้าของตัวที่เลือก (ยังไม่ได้เลือก = ตัวแรกของเรา) · แทนปุ่มแผนที่ย่อเดิม
+    $("btn-shop").onclick = () => {
+      if (this.shopOpen && !$("drawer").hidden) {
+        this.shopOpen = false;
+        $("drawer").hidden = true;
+        $("btn-info").classList.remove("on");
+      } else {
+        if (!this.selected()) {
+          const mine = this.state().units.find((u) => u.team === this.viewer() && this.controls(u));
+          if (mine) this.select(mine);
+        }
+        this.setMenu(null);
+        this.shopOpen = true;
+        $("drawer").hidden = false;
+        $("btn-info").classList.add("on");
+      }
+      this.render();
+    };
     toggle("btn-log", "log");
     toggle("btn-info", "drawer", () => { if ($("drawer").hidden) this.shopOpen = false; });
     $("drawer-close").onclick = () => { $("drawer").hidden = true; $("btn-info").classList.remove("on"); this.shopOpen = false; this.render(); };
@@ -659,6 +676,7 @@ export class App {
     }
 
     $("shop").classList.toggle("on", this.shopOpen);
+    $("btn-shop").classList.toggle("on", this.shopOpen && !$("drawer").hidden);
     $<HTMLButtonElement>("shop").disabled = !sel;
     $("skills").innerHTML = !sel ? "" : this.shopOpen ? this.shopPanel(sel) : this.skillList(sel);
     $("skills").querySelectorAll<HTMLButtonElement>("[data-skill]").forEach((b) => {

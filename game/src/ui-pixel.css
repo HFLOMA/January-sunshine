@@ -120,6 +120,14 @@ body.ui-pixel #toolbar button.on { background: var(--px-btn); color: var(--px-in
     inset 0 2px 0 0 #ffe08a, inset 0 -3px 0 0 var(--px-btn-lo),
     0 -2px 0 0 var(--px-ink), 0 2px 0 0 var(--px-ink), -2px 0 0 0 var(--px-ink), 2px 0 0 0 var(--px-ink); transform: translateY(2px); }
 
+/* ร้านค้า: ปุ่มทองเด่นกว่าปุ่มเครื่องมืออื่น */
+body.ui-pixel #toolbar #btn-shop:not(.on) { background: var(--px-btn); color: var(--px-ink); box-shadow:
+    inset 0 2px 0 0 #ffe08a, inset 0 -3px 0 0 var(--px-btn-lo),
+    0 -2px 0 0 var(--px-ink), 0 2px 0 0 var(--px-ink), -2px 0 0 0 var(--px-ink), 2px 0 0 0 var(--px-ink),
+    0 5px 0 0 rgba(42, 22, 8, .5); }
+body.ui-pixel #toolbar #btn-shop.on { background: #6fcf4a; }
+body.ui-pixel #game #view-toggle { border-radius: 0; }
+
 /* จบตา: ปุ่มใหญ่สีเขียว */
 body.ui-pixel #game #end-turn {
   background: #6fcf4a; color: var(--px-ink); font-size: 16px; border-radius: 0;

@@ -200,6 +200,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 #toolbar button, #game #view-toggle { position: static; width: 40px; height: 40px; padding: 0; font-size: 18px; border-radius: 10px; opacity: 1;
   background: rgba(255,253,247,.94); border: 1px solid #c9b48a; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
 #game #view-toggle { font-size: 12px; width: auto; padding: 0 8px; }
+#toolbar #btn-shop { width: auto; padding: 0 10px; font-size: 14px; font-weight: 700; }
 #toolbar button.on { background: #f4d9a6; }
 
 /* แผนที่ย่อ / บันทึก: เปิดจากปุ่ม */
