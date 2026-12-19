@@ -225,7 +225,7 @@ function setupFxDemo(transport: LocalTransport): void {
       u.mana = 99;
       u.cooldowns = {};
       u.actionsUsed = [];
-      u.statuses = u.statuses.filter((x) => x.kind === "stun" || x.kind === "rooted" || x.kind === "pangkoAromatic");
+      u.statuses = u.statuses.filter((x) => x.kind === "stun" || x.kind === "rooted" || x.kind === "pangkoAromatic" || x.kind === "hiiroRapid");
     }
     transport.devRefresh();
   };

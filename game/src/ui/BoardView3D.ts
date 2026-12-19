@@ -12,7 +12,7 @@ import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable, laneOf } from "../da
 import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 import type { Highlights } from "./BoardView";
 import { Ambient, WIND, windMaterial, type AmbientSpots } from "./ambient";
-import { FxLayer, PANGKO_JUMP, goldAura, rootChains, stunStars, type Deco } from "./skillFx";
+import { FxLayer, pantyOrbit, stormDeco, PANGKO_JUMP, goldAura, rootChains, stunStars, type Deco } from "./skillFx";
 
 /** ความสูงผิวช่องที่เดินได้ */
 const TOP = 0.5;
@@ -80,6 +80,7 @@ const DECOS: [status: string, make: (head: number) => Deco][] = [
   ["stun", (h) => stunStars(h)],
   ["rooted", () => rootChains()],
   ["pangkoAromatic", () => goldAura()],
+  ["hiiroRapid", (h) => pantyOrbit(h)],
 ];
 
 /** เวลากระโดด 1 ช่อง (วินาที) / ความสูง (หน่วยช่อง) */
@@ -125,6 +126,8 @@ export class BoardView3D {
   private fxl: FxLayer;
   /** ตัวที่จะกระโดดไกลรอบหน้า (สกิลกระโดด) */
   private bigJumps = new Set<string>();
+  /** พายุฮิอิโระที่ค้างบนกระดาน (zone id → โมเดล) · ขยับพายุ = เลื่อนไปช้า ๆ */
+  private storms = new Map<number, Deco>();
   private shakeAmt = 0;
   private decoCount = 0;
   /** ฉากมีชีวิต (น้ำไหล ต้นไม้ไหว ผีเสื้อ ...) · ปิดได้จากปุ่มบนขวา · จำไว้ในเครื่อง */
@@ -437,6 +440,13 @@ export class BoardView3D {
         break;
       case "pangko.s2": this.fxl.pangkoS2(from, e.target ?? from); break;
       case "pangko.ult": this.fxl.pangkoUlt(from, e.tiles); break;
+      case "hiiro.s1": this.fxl.hiiroS1(from); break;
+      case "hiiro.s2":
+        if (!land) return false;
+        this.bigJumps.add(e.uid);
+        this.fxl.hiiroS2(from, land, e.tiles);
+        break;
+      case "hiiro.ult": this.fxl.hiiroUlt(e.target ?? from, e.tiles); break;
       default: return false;
     }
     this.loop();
@@ -527,13 +537,30 @@ export class BoardView3D {
         this.icon(z.center, String(z.growIn), TOP + 0.75, 0.3);
         continue;
       }
-      const color = z.kind === "storm" ? "#9b5de5" : "#6a994e";
+      const color = z.kind === "storm" ? "#f08cbc" : "#6a994e";
       for (let dy = -z.radius; dy <= z.radius; dy++)
         for (let dx = -z.radius; dx <= z.radius; dx++) {
           const p = { x: z.center.x + dx, y: z.center.y + dy };
           if (p.x >= 0 && p.y >= 0 && p.x < state.width && p.y < state.height) this.mark(p, color, 0.32);
         }
     }
+
+    // พายุ: สร้าง/ย้าย/ลบโมเดลให้ตรงกับ zone
+    const alive = new Set<number>();
+    for (const z of state.zones) {
+      if (z.kind !== "storm") continue;
+      alive.add(z.id);
+      let d = this.storms.get(z.id);
+      const to = this.world(z.center, 0);
+      if (!d) {
+        d = stormDeco();
+        d.position.set(to.x, d.position.y, to.z);
+        this.storms.set(z.id, d);
+        this.scene.add(d);
+      }
+      d.userData.to = to;
+    }
+    for (const [id, d] of this.storms) if (!alive.has(id)) { this.scene.remove(d); d.userData.dispose(); this.storms.delete(id); }
 
     for (const p of hl.moves) { this.mark(p, "#2ecc40", 0.62, TOP + 0.02, 0.9); this.outline(p, "#1b7a2a"); }
     for (const p of hl.attackRange ?? []) this.mark(p, "#ff3b30", 0.2);
@@ -941,6 +968,13 @@ export class BoardView3D {
         this.fxl.update(now);
         this.decoCount = 0;
         for (const u of this.units.values()) for (const d of u.decos.values()) { d.userData.tick(now / 1000); this.decoCount++; }
+        for (const d of this.storms.values()) {
+          const to = d.userData.to as THREE.Vector3;
+          d.position.x += (to.x - d.position.x) * Math.min(1, dt * 4);
+          d.position.z += (to.z - d.position.z) * Math.min(1, dt * 4);
+          d.userData.tick(now / 1000);
+          this.decoCount++;
+        }
         if (moving) this.renderer.shadowMap.needsUpdate = true;
         this.draw();
       }

@@ -48,9 +48,10 @@ body.ui-pixel #game h4, body.ui-pixel #hovercard b { color: var(--px-gold); text
 
 /* ---------- แผงเกาะขอบจอ ---------- */
 body.ui-pixel #hud-top { top: 6px; left: 6px; }
-body.ui-pixel #game #enemy { top: 6px; right: 6px; padding: 10px 12px; }
+body.ui-pixel #game #enemy { top: 6px; right: 6px; padding: 10px 12px; box-sizing: border-box; width: 244px; }
 body.ui-pixel #bottom { left: 6px; right: 6px; bottom: 6px; }
-body.ui-pixel #toolbar { top: 6px; right: 250px; }
+/* เว้นห่างกล่องศัตรู (6 + 244) + กรอบพิกเซลที่ยื่นออก + ช่องว่าง */
+body.ui-pixel #toolbar { top: 6px; right: 264px; }
 
 /* แถบบนซ้าย: ป้ายรอบ/ตาใคร (แดงไม้ขอบทอง เหมือนหน้าเมนู แต่เป็นพิกเซล) */
 body.ui-pixel #game #turn {
