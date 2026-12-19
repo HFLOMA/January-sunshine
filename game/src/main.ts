@@ -195,8 +195,38 @@ async function demo(): Promise<void> {
     s.zuseCharge.A = s.turn + 7;
     s.laneShield.B[1] = s.turn + 3;
   }
+  if (params.has("fx")) setupFxDemo(transport);
   showGame(true);
   new App(transport);
+}
+
+// /?demo&fx → ทดลองเอฟเฟกต์สกิล: ปังโกะยืนกลางแผนที่ มีศัตรูอยู่ใกล้ ๆ · ปุ่ม "รีเซ็ต" = เติมมานา ล้าง cd ให้กดสกิลซ้ำได้เรื่อย ๆ
+function setupFxDemo(transport: LocalTransport): void {
+  const place: Record<string, { x: number; y: number }> = { pangko: { x: 7, y: 10 }, hiiro: { x: 6, y: 12 }, mesu: { x: 7, y: 8 }, titanKay: { x: 9, y: 9 } };
+  const reset = () => {
+    const s = transport.getState();
+    s.activeTeam = "A";
+    s.activeUid = null;
+    s.acted = [];
+    for (const u of s.units) {
+      if (place[u.defId] && u.team !== "N") {
+        u.pos = { ...place[u.defId] };
+        u.awaitingDeploy = false;
+        u.hp = u.maxHp;
+      }
+      u.mana = 99;
+      u.cooldowns = {};
+      u.actionsUsed = [];
+      u.statuses = u.statuses.filter((x) => x.kind === "stun" || x.kind === "rooted" || x.kind === "pangkoAromatic");
+    }
+    transport.devRefresh();
+  };
+  reset();
+  const b = document.createElement("button");
+  b.textContent = "รีเซ็ต (เติมมานา/ล้าง cd)";
+  b.style.cssText = "position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:999;padding:6px 12px;font-weight:bold";
+  b.onclick = reset;
+  document.body.appendChild(b);
 }
 
 // รีเฟรชหน้าระหว่างเล่นออนไลน์ → กลับเข้าห้องเดิม

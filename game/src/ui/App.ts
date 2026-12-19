@@ -313,10 +313,16 @@ export class App {
   /** เล่นเอฟเฟกต์ตาม event ที่ได้จากกฎ */
   private playFx(events: GameEvent[]): void {
     const s = this.state();
-    for (const e of events) {
+    events.forEach((e, i) => {
       if (e.type === "skillCast") {
         const caster = this.unit(e.uid);
-        this.boards().forEach((b) => b.flash(e.tiles, caster ? CHARACTERS[caster.defId].color : "#ff9f1c"));
+        // สกิลที่ย้ายตัว: ตำแหน่งที่ลง = event "moved" ถัดไปของตัวเดียวกัน
+        const moved = events.slice(i + 1).find((x) => x.type === "moved" && x.uid === e.uid);
+        const land = moved?.type === "moved" ? moved.to : undefined;
+        this.boards().forEach((b) => {
+          if ("skillFx" in b && b.skillFx(e, land)) return;
+          b.flash(e.tiles, caster ? CHARACTERS[caster.defId].color : "#ff9f1c");
+        });
       } else if (e.type === "damaged") {
         this.boards().forEach((b) => b.floatText(e.at, `-${e.amount}${e.crit ? "!" : ""}`, e.crit ? "#f77f00" : "#d62828", e.crit ? 20 : 16));
       } else if (e.type === "healed") {
@@ -326,7 +332,7 @@ export class App {
       } else if (e.type === "towerDamaged") {
         this.boards().forEach((b) => b.floatText(s.towers[e.team].pos, `-${e.amount}`, "#d62828"));
       }
-    }
+    });
   }
 
   /** วาดเฉพาะกระดาน (ตอนเมาส์ขยับ ไม่ต้องสร้าง HTML ใหม่ทั้งหน้า) */

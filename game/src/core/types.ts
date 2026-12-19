@@ -171,7 +171,7 @@ export type GameEvent =
   | { type: "healed"; uid: string; amount: number; at: Pos }
   | { type: "died"; uid: string }
   | { type: "respawned"; uid: string; at: Pos }
-  | { type: "skillCast"; uid: string; skillId: string; tiles: Pos[] }
+  | { type: "skillCast"; uid: string; skillId: string; tiles: Pos[]; from?: Pos; target?: Pos }
   | { type: "towerDamaged"; team: TeamId; amount: number; by: string }
   | { type: "turnStarted"; team: TeamId; turn: number }
   | { type: "gameOver"; winner: TeamId };

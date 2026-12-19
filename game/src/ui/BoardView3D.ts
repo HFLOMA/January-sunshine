@@ -11,6 +11,7 @@ import { BOARD_STATUS, drawIcon, fillIconText, hasIcon } from "./icons";
 import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable, laneOf } from "../data/map";
 import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 import type { Highlights } from "./BoardView";
+import { FxLayer, PANGKO_JUMP, goldAura, rootChains, stunStars, type Deco } from "./skillFx";
 
 /** ความสูงผิวช่องที่เดินได้ */
 const TOP = 0.5;
@@ -63,7 +64,19 @@ interface UnitObj {
   hopT: number;
   /** ยุบตัวตอนลงพื้น 1 → 0 */
   land: number;
+  /** เวลา/ความสูงต่อการกระโดด 1 ครั้ง (กระโดดไกลจากสกิลใช้ค่าใหญ่กว่าเดินปกติ) */
+  hopTime: number;
+  hopHeight: number;
+  /** ของที่ติดตัวตามสถานะ (ดาว stun, โซ่ rooted, ออร่า) */
+  decos: Map<string, Deco>;
 }
+
+/** สถานะ → ของที่ติดตัว · head = ความสูงหัว */
+const DECOS: [status: string, make: (head: number) => Deco][] = [
+  ["stun", (h) => stunStars(h)],
+  ["rooted", () => rootChains()],
+  ["pangkoAromatic", () => goldAura()],
+];
 
 /** เวลากระโดด 1 ช่อง (วินาที) / ความสูง (หน่วยช่อง) */
 const HOP_TIME = 0.2;
@@ -105,6 +118,11 @@ export class BoardView3D {
   private raf = 0;
   private raycaster = new THREE.Raycaster();
   private towerKey = "";
+  private fxl: FxLayer;
+  /** ตัวที่จะกระโดดไกลรอบหน้า (สกิลกระโดด) */
+  private bigJumps = new Set<string>();
+  private shakeAmt = 0;
+  private decoCount = 0;
 
   constructor(private canvas: HTMLCanvasElement, onReady: () => void) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -116,6 +134,7 @@ export class BoardView3D {
     this.setupLights();
     this.buildTerrain();
     this.scene.add(this.dynamic, this.towersGroup);
+    this.fxl = new FxLayer({ scene: this.scene, world: (p, h) => this.world(p, h), shake: (k) => { this.shakeAmt = Math.max(this.shakeAmt, k); this.loop(); } });
 
     for (const def of Object.values(CHARACTERS)) {
       if (!def.art) continue;
@@ -286,7 +305,9 @@ export class BoardView3D {
       t.y + Math.sin(PITCH) * d,
       t.z + Math.cos(this.yawShown) * Math.cos(PITCH) * d,
     );
-    this.cam.lookAt(t);
+    const o = new THREE.Vector3((Math.random() - 0.5) * 2, 0, (Math.random() - 0.5) * 2).multiplyScalar(this.shakeAmt);
+    this.cam.position.add(o);
+    this.cam.lookAt(t.clone().add(o));
   }
 
   private resize(): void {
@@ -366,6 +387,24 @@ export class BoardView3D {
   flash(tiles: Pos[], color: string): void {
     this.fx.push({ kind: "flash", tiles, color, t0: performance.now(), dur: 750 });
     this.loop();
+  }
+
+  /** เอฟเฟกต์เฉพาะสกิล · คืน false ถ้าสกิลนี้ยังไม่มี (ให้ใช้ช่องกะพริบแทน) */
+  skillFx(e: { uid: string; skillId: string; tiles: Pos[]; from?: Pos; target?: Pos }, land?: Pos): boolean {
+    const from = e.from;
+    if (!from) return false;
+    switch (e.skillId) {
+      case "pangko.s1":
+        if (!land) return false;
+        this.bigJumps.add(e.uid);
+        this.fxl.pangkoS1(from, land);
+        break;
+      case "pangko.s2": this.fxl.pangkoS2(from, e.target ?? from); break;
+      case "pangko.ult": this.fxl.pangkoUlt(from, e.tiles); break;
+      default: return false;
+    }
+    this.loop();
+    return true;
   }
 
   floatText(at: Pos, text: string, color: string, size = 16): void {
@@ -556,7 +595,24 @@ export class BoardView3D {
         const lift = target.clone().sub(this.world(u.pos, TOP));
         obj.hopFrom.copy(obj.shown);
         obj.hopT = 0;
-        obj.hops = hopPath(u.walked, prev, u.pos).map((p) => this.world(p, TOP).add(lift));
+        const big = this.bigJumps.delete(u.uid);
+        obj.hopTime = big ? PANGKO_JUMP.time : HOP_TIME;
+        obj.hopHeight = big ? PANGKO_JUMP.height : HOP_HEIGHT;
+        obj.hops = big ? [target.clone()] : hopPath(u.walked, prev, u.pos).map((p) => this.world(p, TOP).add(lift));
+      }
+      // ของติดตัวตามสถานะ
+      for (const [k, make] of DECOS) {
+        const on = hasStatus(u, k as never);
+        const d = obj.decos.get(k);
+        if (on && !d) {
+          const nd = make(obj.model ? 1.35 : 0.75);
+          obj.decos.set(k, nd);
+          obj.group.add(nd);
+        } else if (!on && d) {
+          obj.group.remove(d);
+          d.userData.dispose();
+          obj.decos.delete(k);
+        }
       }
       obj.target.copy(target);
       obj.sprite.userData.pos = { ...u.pos };
@@ -574,6 +630,7 @@ export class BoardView3D {
     }
     for (const [uid, obj] of this.units) {
       if (seen.has(uid)) continue;
+      obj.decos.forEach((d) => d.userData.dispose());
       this.scene.remove(obj.group);
       obj.sprite.material.map?.dispose();
       obj.sprite.material.dispose();
@@ -649,7 +706,7 @@ export class BoardView3D {
     sprite.renderOrder = 6;
     group.add(sprite);
     return { group, sprite, model: model ?? undefined, key: "", shown: new THREE.Vector3(), target: new THREE.Vector3(),
-      hops: [], hopFrom: new THREE.Vector3(), hopT: 0, land: 0 };
+      hops: [], hopFrom: new THREE.Vector3(), hopT: 0, land: 0, hopTime: HOP_TIME, hopHeight: HOP_HEIGHT, decos: new Map() };
   }
 
   // ---------- รูปบน canvas ----------
@@ -784,8 +841,11 @@ export class BoardView3D {
       last = now;
       const moving = this.step(dt);
       this.drawFx(now);
+      this.fxl.update(now);
+      this.decoCount = 0;
+      for (const u of this.units.values()) for (const d of u.decos.values()) { d.userData.tick(now / 1000); this.decoCount++; }
       this.draw();
-      this.raf = moving || this.fx.length ? requestAnimationFrame(tick) : 0;
+      this.raf = moving || this.fx.length || this.fxl.busy || this.decoCount ? requestAnimationFrame(tick) : 0;
     };
     this.raf = requestAnimationFrame(tick);
   }
@@ -804,14 +864,14 @@ export class BoardView3D {
       if (u.hops.length) {
         // กระโดดดึ๋ง ๆ ทีละช่อง: ย่อตัวก่อนกระโดด → ยืดตัวกลางอากาศ → ยุบตอนลงพื้น
         moving = true;
-        u.hopT += dt / HOP_TIME;
+        u.hopT += dt / u.hopTime;
         while (u.hopT >= 1 && u.hops.length) { u.hopFrom.copy(u.hops.shift()!); u.hopT -= 1; }
         if (!u.hops.length) { u.shown.copy(u.hopFrom); u.hopT = 0; u.land = 1; }
         else {
           const t = u.hopT;
           const e = t * t * (3 - 2 * t);
           u.shown.lerpVectors(u.hopFrom, u.hops[0], e);
-          lift = HOP_HEIGHT * 4 * t * (1 - t);
+          lift = u.hopHeight * 4 * t * (1 - t);
           squash = t < 0.15 ? 0.22 * (1 - t / 0.15) : -0.12 * Math.sin(((t - 0.15) / 0.85) * Math.PI);
         }
       } else if (u.shown.distanceToSquared(u.target) > 1e-4) {
@@ -833,6 +893,7 @@ export class BoardView3D {
       // หันหน้าเข้ากล้อง (เอียง 3/4 นิดนึงให้เห็นความหนา)
       if (u.model) u.model.rotation.y = this.yawShown + 0.35;
     }
+    if (this.shakeAmt > 0.003) { this.shakeAmt *= Math.exp(-dt * 9); moving = true; } else this.shakeAmt = 0;
     return moving;
   }
 

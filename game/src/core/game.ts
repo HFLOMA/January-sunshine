@@ -336,7 +336,7 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       if (skill.actions === 2 && !counter) unit.actionsUsed.push("move");
       const sctx = skillCtx(ctx, unit);
       const tiles = skillArea(state, unit, skill, cmd.target);
-      ctx.events.push({ type: "skillCast", uid: unit.uid, skillId: skill.id, tiles });
+      ctx.events.push({ type: "skillCast", uid: unit.uid, skillId: skill.id, tiles, from: unit.pos ? { ...unit.pos } : undefined, target: cmd.target });
       log(ctx, `{i:skill} ${nameOf(unit)} ใช้ ${skill.name}`);
       skill.cast(sctx, cmd.target);
       KITS[unit.defId]?.passive.afterSkill?.(sctx);

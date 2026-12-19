@@ -125,6 +125,12 @@ export class LocalTransport implements Transport {
     this.listeners.push(listener);
   }
 
+  /** ตอนพัฒนา: แก้ state ตรง ๆ แล้วให้หน้าจอวาดใหม่ */
+  devRefresh(): void {
+    this.syncTimer();
+    this.listeners.forEach((l) => l(this.state, []));
+  }
+
   onError(): void {
     // จอเดียว: error คืนทันทีจาก send() อยู่แล้ว
   }
