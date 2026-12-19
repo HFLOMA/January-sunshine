@@ -24,6 +24,9 @@ import { ico, withIcons } from "./icons";
 import type { BoardView3D } from "./BoardView3D";
 
 const VIEW_KEY = "js-board-view";
+export const AMBIENT_KEY = "js-ambient-v2";
+/** ฉากมีชีวิตเปิดไหม: ไม่เคยตั้ง = เปิด */
+export const ambientPref = () => localStorage.getItem(AMBIENT_KEY) !== "0";
 
 /** act = เดิน/ตีจากการกดกระดาน · plant = God:Generator วางเมล็ด */
 type Mode = "act" | "plant";
@@ -191,11 +194,13 @@ export class App {
     // บันทึกเกม: อยู่ใต้ป้ายรอบ/Act's left (บนซ้าย) ไม่ไปบังแผงทีมเราด้านล่าง
     $("hud-top").appendChild($("log"));
     toggle("btn-log", "log");
-    // ฉากมีชีวิต: เข้าเกมมาเปิดเสมอ (ผู้ใช้ไม่อยากเจอแบบปิดค้าง) · กดปิดได้ แต่มีผลแค่รอบนี้ ไม่จำ
-    localStorage.removeItem("js-ambient"); // ล้างค่าที่เวอร์ชันก่อนเคยจำไว้
-    $("btn-ambient").classList.add("on");
+    // ฉากมีชีวิต: ครั้งแรกเปิดเสมอ · ผู้เล่นกดปิดเอง = จำไว้ (เข้ารอบหน้าก็ปิด) จนกว่าจะกดเปิดอีก
+    // key ใหม่ (v2): ค่า "ปิด" เก่าที่ค้างจากตอนทดสอบไม่มีผล
+    localStorage.removeItem("js-ambient");
+    $("btn-ambient").classList.toggle("on", ambientPref());
     $("btn-ambient").onclick = () => {
       const on = !$("btn-ambient").classList.contains("on");
+      localStorage.setItem(AMBIENT_KEY, on ? "1" : "0");
       $("btn-ambient").classList.toggle("on", on);
       this.boards().forEach((b) => { if ("setAmbient" in b) b.setAmbient(on); });
     };

@@ -150,7 +150,7 @@ export class BoardView3D {
   private shakeAmt = 0;
   private decoCount = 0;
   /** ฉากมีชีวิต (น้ำไหล ต้นไม้ไหว ผีเสื้อ ...) · ปิดได้จากปุ่มบนขวา · จำไว้ในเครื่อง */
-  private ambientOn = true; // เปิดเสมอตอนเข้าเกม
+  private ambientOn = localStorage.getItem("js-ambient-v2") !== "0"; // ไม่เคยตั้ง = เปิด (ค่าเดียวกับ App.AMBIENT_KEY)
   private ambient!: Ambient;
   private windTime!: { value: number };
   private lastAmbient = 0;
