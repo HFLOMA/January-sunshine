@@ -1,0 +1,193 @@
+/* ======================================================================
+   ธีม UI พิกเซล (ในเกม) · เปิดอยู่เมื่อ <body class="ui-pixel">
+   แนวคิด: กรอบไม้หนาเป็นขั้นบันได (มุมแหว่งแบบพิกเซล) · เงาแข็งไม่เบลอ · ปุ่มกดแล้วยุบ
+   · แผงเกาะขอบจอ (ไม่ลอยกลางอากาศ) · สีไม้/ส้ม/ทอง เข้ากับป้ายในหน้าเมนู
+   ปิดธีม (กลับไปหน้าตาเดิม): localStorage js-ui = "classic" หรือเปิด /?ui=classic
+   ====================================================================== */
+body.ui-pixel {
+  --px-ink: #2a1608;
+  --px-frame: #c96f2c;
+  --px-frame-hi: #f0a45a;
+  --px-frame-lo: #8a4318;
+  --px-panel: #4a2c18;
+  --px-panel-hi: #5e3a21;
+  --px-panel-lo: #351e0f;
+  --px-text: #fbe8c8;
+  --px-dim: #d9b48a;
+  --px-gold: #ffd166;
+  --px-btn: #f2b544;
+  --px-btn-lo: #a8650c;
+  --px-u: 3px; /* 1 พิกเซลของ UI */
+}
+
+/* ---------- กรอบมาตรฐาน: ขอบดำแหว่งมุม + ขอบไม้ + เงาแข็ง ---------- */
+body.ui-pixel #game .box,
+body.ui-pixel #game #turn,
+body.ui-pixel #game #acts,
+body.ui-pixel #game #msg,
+body.ui-pixel #game #actions .tips,
+body.ui-pixel #game #confirm,
+body.ui-pixel #game #log,
+body.ui-pixel .radial.list,
+body.ui-pixel #hovercard {
+  border: none; border-radius: 0;
+  background: var(--px-panel);
+  color: var(--px-text);
+  box-shadow:
+    inset 0 0 0 var(--px-u) var(--px-frame),
+    inset 0 calc(var(--px-u) * 2) 0 0 var(--px-frame-hi),
+    inset 0 calc(var(--px-u) * -2) 0 0 var(--px-frame-lo),
+    0 calc(var(--px-u) * -1) 0 0 var(--px-ink),
+    0 var(--px-u) 0 0 var(--px-ink),
+    calc(var(--px-u) * -1) 0 0 0 var(--px-ink),
+    var(--px-u) 0 0 0 var(--px-ink),
+    0 calc(var(--px-u) * 3) 0 0 rgba(42, 22, 8, .45);
+}
+body.ui-pixel #game small, body.ui-pixel #hovercard small { color: var(--px-dim); }
+body.ui-pixel #game h4, body.ui-pixel #hovercard b { color: var(--px-gold); text-shadow: 2px 2px 0 var(--px-ink); letter-spacing: .3px; }
+
+/* ---------- แผงเกาะขอบจอ ---------- */
+body.ui-pixel #hud-top { top: 6px; left: 6px; }
+body.ui-pixel #game #enemy { top: 6px; right: 6px; padding: 10px 12px; }
+body.ui-pixel #bottom { left: 6px; right: 6px; bottom: 6px; }
+body.ui-pixel #toolbar { top: 6px; right: 250px; }
+
+/* แถบบนซ้าย: ป้ายรอบ/ตาใคร (แดงไม้ขอบทอง เหมือนหน้าเมนู แต่เป็นพิกเซล) */
+body.ui-pixel #game #turn {
+  background: #7a2333; color: #fff3d6; padding: 8px 14px;
+  box-shadow:
+    inset 0 0 0 var(--px-u) #e9c46a,
+    inset 0 calc(var(--px-u) * 2) 0 0 #a8394c,
+    inset 0 calc(var(--px-u) * -2) 0 0 #4d1220,
+    0 calc(var(--px-u) * -1) 0 0 var(--px-ink), 0 var(--px-u) 0 0 var(--px-ink),
+    calc(var(--px-u) * -1) 0 0 0 var(--px-ink), var(--px-u) 0 0 0 var(--px-ink),
+    0 calc(var(--px-u) * 3) 0 0 rgba(42, 22, 8, .45);
+  text-shadow: 2px 2px 0 var(--px-ink);
+}
+body.ui-pixel #game #turn small { color: #f4d9a6; }
+body.ui-pixel .team-tag { border-radius: 0; box-shadow: 0 0 0 2px var(--px-ink); text-shadow: 1px 1px 0 var(--px-ink); }
+body.ui-pixel #game #acts { padding: 6px 12px; font-weight: 700; }
+body.ui-pixel #game #acts b { color: var(--px-gold); font-size: 16px; }
+
+/* ---------- แถว HP: รูปสี่เหลี่ยมขอบดำ + หลอดเลือดแบบช่อง ๆ ---------- */
+body.ui-pixel #game #team, body.ui-pixel #game #enemy { padding: 10px 12px; }
+body.ui-pixel #game #team h4, body.ui-pixel #game #enemy h4 { font-size: 13px; margin-bottom: 6px; }
+body.ui-pixel .hp-row { border-radius: 0; padding: 4px; }
+body.ui-pixel .hp-row.active { background: var(--px-panel-hi); box-shadow: inset 0 0 0 2px var(--px-gold); }
+body.ui-pixel .hp-name { color: var(--px-text); font-weight: 700; }
+body.ui-pixel .hp-name small { color: var(--px-dim); font-weight: 400; }
+body.ui-pixel .avatar { border-radius: 0; box-shadow: 0 0 0 2px var(--px-ink), 0 0 0 4px var(--px-frame-lo); margin: 2px; }
+body.ui-pixel .hp-bar {
+  height: 10px; border-radius: 0; margin-top: 2px;
+  background: var(--px-panel-lo);
+  box-shadow: 0 -2px 0 0 var(--px-ink), 0 2px 0 0 var(--px-ink), -2px 0 0 0 var(--px-ink), 2px 0 0 0 var(--px-ink);
+}
+body.ui-pixel .hp-bar div {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 7px, rgba(42, 22, 8, .55) 7px 9px),
+    linear-gradient(#8ff06a 0 35%, #4cbb3c 35% 75%, #2f8a2a 75%);
+}
+body.ui-pixel #game #enemy .hp-bar div {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 7px, rgba(42, 22, 8, .55) 7px 9px),
+    linear-gradient(#ff8a7a 0 35%, #e04a3a 35% 75%, #a8261c 75%);
+}
+body.ui-pixel .hp-gold { color: var(--px-gold) !important; }
+
+/* ---------- ปุ่ม: ก้อนพิกเซล มีเงาล่าง กดแล้วยุบ ---------- */
+body.ui-pixel #game button {
+  border: none; border-radius: 0; font-weight: 700;
+  background: var(--px-btn); color: var(--px-ink);
+  box-shadow:
+    inset 0 2px 0 0 #ffe08a, inset 0 -3px 0 0 var(--px-btn-lo),
+    0 -2px 0 0 var(--px-ink), 0 2px 0 0 var(--px-ink), -2px 0 0 0 var(--px-ink), 2px 0 0 0 var(--px-ink),
+    0 5px 0 0 rgba(42, 22, 8, .5);
+  transition: transform .05s;
+}
+body.ui-pixel #game button:hover:not(:disabled) { filter: brightness(1.08); }
+body.ui-pixel #game button:active:not(:disabled) { transform: translateY(3px); }
+body.ui-pixel #game button:disabled { filter: grayscale(.7); opacity: .6; }
+
+/* ปุ่มเครื่องมือบนขวา: ก้อนไม้สี่เหลี่ยม */
+body.ui-pixel #toolbar button, body.ui-pixel #game #view-toggle {
+  background: var(--px-frame); color: var(--px-text);
+  box-shadow:
+    inset 0 2px 0 0 var(--px-frame-hi), inset 0 -3px 0 0 var(--px-frame-lo),
+    0 -2px 0 0 var(--px-ink), 0 2px 0 0 var(--px-ink), -2px 0 0 0 var(--px-ink), 2px 0 0 0 var(--px-ink),
+    0 5px 0 0 rgba(42, 22, 8, .5);
+}
+body.ui-pixel #toolbar button.on { background: var(--px-btn); color: var(--px-ink); box-shadow:
+    inset 0 2px 0 0 #ffe08a, inset 0 -3px 0 0 var(--px-btn-lo),
+    0 -2px 0 0 var(--px-ink), 0 2px 0 0 var(--px-ink), -2px 0 0 0 var(--px-ink), 2px 0 0 0 var(--px-ink); transform: translateY(2px); }
+
+/* จบตา: ปุ่มใหญ่สีเขียว */
+body.ui-pixel #game #end-turn {
+  background: #6fcf4a; color: var(--px-ink); font-size: 16px; border-radius: 0;
+  box-shadow:
+    inset 0 3px 0 0 #b4f08f, inset 0 -4px 0 0 #2f8a2a,
+    0 -3px 0 0 var(--px-ink), 0 3px 0 0 var(--px-ink), -3px 0 0 0 var(--px-ink), 3px 0 0 0 var(--px-ink),
+    0 7px 0 0 rgba(42, 22, 8, .5);
+}
+
+/* ข้อความเตือน (แดง) / วิธีเล่น / ยืนยันสกิล */
+body.ui-pixel #game #msg { background: #a8261c; padding: 6px 14px; text-shadow: 1px 1px 0 var(--px-ink); }
+body.ui-pixel #game #actions .tips { padding: 8px 12px; }
+body.ui-pixel #game #confirm { padding: 8px 12px; gap: 10px; }
+body.ui-pixel #game #confirm .primary { background: #6fcf4a; }
+
+/* ---------- เมนูรอบตัว: ก้อนเพชรขอบดำ เงาแข็ง ---------- */
+body.ui-pixel .radial > button { text-shadow: 2px 2px 0 var(--px-ink); }
+body.ui-pixel .radial > button::before {
+  border: none; border-radius: 0;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .35), 0 0 0 3px var(--px-ink), 4px 4px 0 3px rgba(42, 22, 8, .45);
+}
+body.ui-pixel .radial.list { padding: 8px; gap: 6px; }
+body.ui-pixel .radial.list .r-head { color: var(--px-gold); font-weight: 700; }
+body.ui-pixel .radial.list .r-row {
+  border: none; border-radius: 0; background: var(--px-panel-hi); color: var(--px-text);
+  box-shadow: 0 0 0 2px var(--px-ink), inset 0 -3px 0 0 var(--px-panel-lo);
+}
+body.ui-pixel .radial.list .r-row:hover:not(:disabled) { background: #74482a; }
+body.ui-pixel .radial.list .r-back { background: var(--px-panel-lo); }
+
+/* ปุ่มสกิลแบบลัด */
+body.ui-pixel #skillbar .sb-btn {
+  border: none; border-radius: 0; background: var(--px-panel); color: var(--px-text);
+  box-shadow:
+    inset 0 0 0 var(--px-u) var(--px-frame), inset 0 -6px 0 0 var(--px-frame-lo),
+    0 -2px 0 0 var(--px-ink), 0 2px 0 0 var(--px-ink), -2px 0 0 0 var(--px-ink), 2px 0 0 0 var(--px-ink),
+    0 5px 0 0 rgba(42, 22, 8, .5);
+  padding: 8px 12px 10px;
+}
+body.ui-pixel #skillbar .sb-btn:hover:not(:disabled) { background: var(--px-panel-hi); }
+body.ui-pixel #skillbar .sb-btn.aiming { background: var(--px-btn); color: var(--px-ink); }
+body.ui-pixel #skillbar .sb-btn b, body.ui-pixel #skillbar .sb-short { color: var(--px-gold); }
+body.ui-pixel #skillbar .sb-btn.aiming b, body.ui-pixel #skillbar .sb-btn.aiming .sb-short { color: var(--px-ink); }
+
+/* ---------- การ์ดตอนชี้ / บันทึก / แผนที่ย่อ ---------- */
+body.ui-pixel #hovercard { padding: 10px 12px; }
+body.ui-pixel #hovercard .hc-head img { border-radius: 0; border: none; box-shadow: 0 0 0 2px var(--px-ink), 0 0 0 4px var(--px-frame-lo); margin: 2px; }
+body.ui-pixel #hovercard .hc-hp { height: 8px; border-radius: 0; background: var(--px-panel-lo); box-shadow: 0 0 0 2px var(--px-ink); }
+body.ui-pixel #hovercard .hc-hp i { background: repeating-linear-gradient(90deg, transparent 0 7px, rgba(42, 22, 8, .55) 7px 9px), linear-gradient(#8ff06a 0 40%, #4cbb3c 40%); }
+body.ui-pixel .status { border-radius: 0; background: var(--px-panel-hi); color: var(--px-text); box-shadow: 0 0 0 2px var(--px-ink); margin: 3px; }
+body.ui-pixel .status .ico { color: var(--px-gold); }
+body.ui-pixel #game #log { padding: 10px 12px; }
+body.ui-pixel #game #minimap { border-radius: 0; box-shadow: 0 0 0 3px var(--px-frame), 0 0 0 6px var(--px-ink), 0 9px 0 3px rgba(42, 22, 8, .45); }
+
+/* ---------- ลิ้นชักข้อมูล: กระดาษในกรอบไม้ ---------- */
+body.ui-pixel #drawer { background: #f3e2c0; box-shadow: inset 6px 0 0 0 var(--px-frame), inset 9px 0 0 0 var(--px-ink); padding-left: 22px; }
+body.ui-pixel #drawer .box { background: #fbf1dc; color: #3b2414; box-shadow: 0 0 0 2px #8a4318, 0 4px 0 0 rgba(42, 22, 8, .3); }
+body.ui-pixel #drawer h4 { color: #7a2333; text-shadow: none; }
+body.ui-pixel #drawer small { color: #7a5a3a; }
+body.ui-pixel #drawer .status { background: #fff3c4; color: #3b2414; box-shadow: 0 0 0 2px #8a4318; }
+body.ui-pixel #drawer .status .ico { color: #7a5c00; }
+body.ui-pixel #drawer button.skill, body.ui-pixel #drawer .shop-item button { text-align: left; }
+
+/* จอแคบ: กรอบบางลงนิด */
+@media (max-width: 760px) {
+  body.ui-pixel { --px-u: 2px; }
+  body.ui-pixel #toolbar { top: auto; right: 6px; }
+}
+body.ui-pixel #game button small { color: inherit; opacity: .8; }
+body.ui-pixel #game #team { outline: none; }
+body.ui-pixel #drawer .passive { border-radius: 0; background: #fbf1dc; color: #3b2414; box-shadow: 0 0 0 2px #8a4318; }

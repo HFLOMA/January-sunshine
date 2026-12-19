@@ -1,4 +1,5 @@
 import "./style.css";
+import "./ui-pixel.css";
 import { LocalTransport, NetworkTransport } from "./transport/Transport";
 import { App } from "./ui/App";
 import { ico } from "./ui/icons";
@@ -7,6 +8,13 @@ import { renderChooseSide, renderFatal, renderHome, renderWaiting } from "./ui/L
 import { OnlineClient, clearSession, savedSession } from "./net/OnlineClient";
 import { SEATS, type ClientMsg, type RoomInfo, type SeatId } from "./net/protocol";
 import type { TeamId } from "./core/types";
+
+// ธีม UI พิกเซล (ค่าเริ่มต้น) · /?ui=classic หรือ /?ui=pixel = สลับแล้วจำไว้ในเครื่อง
+{
+  const ui = new URLSearchParams(location.search).get("ui");
+  if (ui === "classic" || ui === "pixel") localStorage.setItem("js-ui", ui);
+  document.body.classList.toggle("ui-pixel", localStorage.getItem("js-ui") !== "classic");
+}
 
 const pickRoot = document.getElementById("pick")!;
 const gameRoot = document.getElementById("game")!;
