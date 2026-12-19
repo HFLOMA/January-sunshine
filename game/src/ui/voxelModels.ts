@@ -355,18 +355,34 @@ function elisha(): THREE.Group {
   const hair = "#8fd3c6", hairDark = "#6bb8ab", skin = "#f8e1d0";
   const white = "#eef4ff", light = "#9fc0f2", royal = "#3a6fd8", deep = "#2a4fb8";
   body(g, { skin, top: light, pants: skin, shoe: "#bcd9f5", arms: false });
-  // ชุด: อกขาว (เปิดไหล่) → ตัวฟ้าอ่อน → กระโปรงบานสองชั้นน้ำเงิน
+  // ชุดบอลกาวน์ทรงระฆัง (สง่าขึ้น): อกขาวเปิดไหล่ เอวคอด แล้วบานลงเป็นชั้น ๆ ไล่สีขาว → ฟ้า → น้ำเงินเข้ม
   box(g, -3.05, 6.3, -1.55, 6.1, 1.2, 3.1, white);
-  box(g, -3.6, 3.0, -2.1, 7.2, 1.3, 4.2, royal);
-  box(g, -4.0, 1.8, -2.5, 8.0, 1.3, 5.0, deep);
-  box(g, -3.7, 1.6, 2.45, 1.4, 0.5, 0.1, light); // ลายระบายชายกระโปรง
-  box(g, 0.6, 1.6, 2.45, 1.6, 0.5, 0.1, light);
+  box(g, -2.7, 5.0, -1.3, 5.4, 1.3, 2.6, "#dbe8fb"); // เอวคอด
+  box(g, -2.8, 4.8, 1.25, 5.6, 0.3, 0.15, "#8fb6ff"); // สายคาดเอว
+  // บานค่อย ๆ (ชั้นถี่ ไม่เป็นขั้นบันได) แคบกว่าเดิม จะได้ดูเพรียว
+  const tiers = ["#d6e4fa", "#c3d8f7", "#aac6f3", light, "#7fa3ea", "#6f97e6", "#5480de", royal, "#3260cc", deep];
+  tiers.forEach((c, i) => {
+    const r = 2.9 + i * 0.2;
+    box(g, -r, 4.6 - (i + 1) * 0.44, -r * 0.7, r * 2, 0.5, r * 1.4, c);
+  });
+  // ระบายชายกระโปรงเป็นลอน ๆ รอบตัว + ชายหลังยาวกว่าหน้านิดหนึ่ง (กระโปรงพลิ้ว)
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const x = Math.sin(a) * 4.7, z = Math.cos(a) * 3.2;
+    box(g, x - 0.6, 0.0 + (i % 2) * 0.2, z - 0.5, 1.2, 0.55, 1.0, i % 2 ? "#3b66cf" : deep);
+  }
+  box(g, -2.6, 0.0, -4.4, 5.2, 1.0, 1.0, "#244aa8");
+  // ประกายน้ำแข็งบนกระโปรง
+  for (const [x, y, z] of [[-3.0, 2.1, 2.9], [2.2, 3.0, 2.4], [0.3, 1.0, 3.3], [-1.6, 3.6, 2.2], [3.0, 1.4, 2.8]])
+    box(g, x, y, z, 0.4, 0.4, 0.15, "#e9f6ff");
   // แขนเปลือย + แขนพองขาวที่ต้นแขน · มือแนบอก (ตามรูป)
   box(g, -4.5, 3.4, -0.8, 1.5, 3.4, 1.6, skin);
   box(g, 3, 3.4, -0.8, 1.5, 3.4, 1.6, skin);
-  box(g, -4.9, 5.6, -1.1, 2.0, 1.5, 2.2, white);
-  box(g, 2.9, 5.6, -1.1, 2.0, 1.5, 2.2, white);
-  box(g, -1.6, 5.4, 1.5, 1.4, 1.0, 0.6, skin);
+  box(g, -5.2, 5.4, -1.3, 2.4, 1.9, 2.6, white); // แขนพอง
+  box(g, 2.8, 5.4, -1.3, 2.4, 1.9, 2.6, white);
+  box(g, -5.0, 5.6, -1.1, 0.6, 0.6, 0.6, "#dbe8fb");
+  box(g, -1.6, 5.4, 1.5, 1.4, 1.0, 0.6, skin); // มือแนบอก
+  box(g, 0.4, 5.7, 1.5, 1.2, 0.9, 0.6, skin);
   // ผม: ด้านบน หลัง ข้าง หน้าม้าปัดข้าง + มวยหลัง + ปอยผมปลิวยาว
   box(g, -3.3, 12.6, -3.3, 6.6, 1.3, 6.6, hair);
   box(g, -3.3, 8.6, -3.4, 6.6, 4.2, 1, hair);
@@ -375,18 +391,21 @@ function elisha(): THREE.Group {
   box(g, -3.3, 11.6, 2.9, 4.4, 1.2, 0.5, hair);
   box(g, 1.1, 12.0, 2.9, 2.2, 0.8, 0.5, hair);
   box(g, -2.0, 9.8, -4.7, 4.0, 3.2, 1.4, hairDark); // มวย
-  for (const [x, y, z, s] of [[1.6, 8.6, -4.6, 0.7], [2.4, 7.4, -5.2, 0.65], [3.2, 6.4, -5.9, 0.6], [3.6, 5.2, -6.6, 0.55], [3.2, 4.2, -7.2, 0.5]])
+  for (const [x, y, z, s] of [[1.6, 8.6, -4.6, 0.7], [2.4, 7.4, -5.2, 0.65], [3.2, 6.4, -5.9, 0.6], [3.6, 5.2, -6.6, 0.55], [3.2, 4.2, -7.2, 0.5], [2.4, 3.3, -7.8, 0.45], [1.6, 2.6, -8.2, 0.4]])
     box(g, x, y, z, s, 1.2, s, hair);
+  for (const [x, y, z, s] of [[-1.8, 8.8, -4.6, 0.6], [-2.6, 7.6, -5.1, 0.55], [-3.1, 6.4, -5.6, 0.5], [-3.0, 5.2, -6.1, 0.45]])
+    box(g, x, y, z, s, 1.2, s, hairDark); // ปอยผมปลิวเส้นที่สอง
   // ปิ่นดอกไม้ขาวฟ้าที่มวย
   box(g, 2.2, 11.0, -3.6, 1.4, 1.4, 1.0, "#dbe9ff");
   box(g, 2.6, 11.4, -3.7, 0.6, 0.6, 0.2, "#8fb6ff");
   box(g, 2.9, 10.0, -3.4, 0.4, 0.4, 0.4, "#c7dcff");
-  // มงกุฎน้ำแข็ง
-  box(g, -1.8, 13.7, 1.0, 3.6, 0.4, 0.5, "#cfeeff");
-  box(g, -0.45, 14.0, 1.0, 0.9, 1.0, 0.5, "#e6f7ff");
-  box(g, -1.6, 14.0, 1.0, 0.5, 0.5, 0.5, "#e6f7ff");
-  box(g, 1.1, 14.0, 1.0, 0.5, 0.5, 0.5, "#e6f7ff");
-  box(g, -0.25, 14.3, 1.45, 0.5, 0.5, 0.15, "#6fb8ff");
+  // มงกุฎน้ำแข็ง (สูงขึ้น ยอดแหลมกลาง + ยอดรองสองข้าง)
+  box(g, -2.2, 13.7, 1.0, 4.4, 0.45, 0.5, "#cfeeff");
+  box(g, -0.5, 14.1, 1.0, 1.0, 1.0, 0.5, "#e6f7ff");
+  box(g, -0.3, 15.1, 1.0, 0.6, 0.8, 0.5, "#e6f7ff");
+  box(g, -0.12, 15.9, 1.05, 0.24, 0.5, 0.4, "#ffffff");
+  for (const x of [-1.9, 1.2]) { box(g, x, 14.1, 1.0, 0.7, 0.7, 0.5, "#e6f7ff"); box(g, x + 0.15, 14.8, 1.0, 0.4, 0.4, 0.45, "#ffffff"); }
+  box(g, -0.3, 14.4, 1.45, 0.6, 0.6, 0.15, "#6fb8ff");
   // ตาฟ้า + ปากเล็ก
   eyes(g, "#3f6fd8");
   box(g, -0.4, 8.4, 3.0, 0.8, 0.25, 0.2, "#c9566b");
@@ -397,7 +416,7 @@ function elisha(): THREE.Group {
 function ariana(): THREE.Group {
   const g = new THREE.Group();
   const armor = "#2a1f33", plate = "#3d2c4f", spike = "#4a3260", glow = "#c58cff";
-  const hair = "#2f4a3a", cape = "#a3202a", capeDark = "#7d1820", cloth = "#2c4a9a";
+  const hair = "#3a4842", cape = "#a3202a", capeDark = "#7d1820", cloth = "#2c4a9a";
   body(g, { skin: "#efd2c8", top: armor, pants: armor, shoe: "#1a1222" });
   // ผ้าคลุมแดงด้านหลัง + พาดไหล่ซ้าย
   box(g, -3.5, 0.8, -2.3, 7.0, 6.8, 0.6, cape);
@@ -424,7 +443,7 @@ function ariana(): THREE.Group {
   box(g, 2.8, 9.2, -3, 0.6, 3.6, 5.4, hair);
   box(g, 1.8, 10.6, 2.9, 1.4, 2.0, 0.5, hair); // ผมข้างแก้มขวา (ไม่ถึงตา)
   box(g, -3.2, 11.6, 2.9, 6.4, 1.0, 0.5, hair);
-  for (const x of [-4.3, 3.0]) for (let i = 0; i < 4; i++) box(g, x, 8.4 - i * 1.5, 0.4, 1.3, 1.4, 1.3, i % 2 ? "#243a2d" : hair);
+  for (const x of [-4.3, 3.0]) for (let i = 0; i < 4; i++) box(g, x, 8.4 - i * 1.5, 0.4, 1.3, 1.4, 1.3, i % 2 ? "#2c3833" : hair);
   // หน้า: ตาม่วงแดงหรี่ทั้งสองข้าง + ยิ้มมุมปาก
   box(g, -2.1, 9.7, 3.0, 1.3, 0.8, 0.2, "#8a2a6a");
   box(g, -1.8, 10.0, 3.1, 0.4, 0.3, 0.1, "#ffffff");
@@ -491,6 +510,22 @@ function inked(g: THREE.Group, x0: number, y0: number, z0: number, w: number, h:
   for (const x of [x0 - t / 2, x1 - t / 2]) for (const y of [y0 - t / 2, y1 - t / 2]) box(g, x, y, z0, t, t, d, INK);
 }
 
+/** ท่อกลมเรียบตามเส้นโค้ง (หน่วย voxel) + ขอบดำแบบลายเส้น (เปลือกด้านหลังใหญ่กว่านิดหนึ่ง) */
+function inkedTube(g: THREE.Group, pts: [number, number, number][], r: number, fill: string, ink = 0.3): void {
+  const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x * V, y * V, z * V)));
+  const body = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, r * V, 14, false), mat(fill));
+  body.castShadow = true;
+  const line = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, (r + ink) * V, 14, false), new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }));
+  g.add(body, line);
+  // ปิดปลายท่อเป็นโดมกลม
+  const end = pts[pts.length - 1];
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(r * V, 14, 10), mat(fill));
+  const capLine = new THREE.Mesh(new THREE.SphereGeometry((r + ink) * V, 14, 10), new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }));
+  cap.position.set(end[0] * V, end[1] * V, end[2] * V);
+  capLine.position.copy(cap.position);
+  g.add(cap, capLine);
+}
+
 /** ตัวสติ๊กแมน: ขา ลำตัว หัว (แขนแต่ละตัวทำเอง) · คืนตำแหน่งหน้า z */
 function stickman(g: THREE.Group): void {
   box(g, -1.6, 0, -0.3, 0.6, 4.6, 0.6, INK);
@@ -514,14 +549,11 @@ function harmStretch(): THREE.Group {
   stickman(g);
   stickArms(g);
   // ท่อขาวขอบดำ (มุกของเพื่อน): ออกจากเป้า ตั้งขึ้นตรงหน้าตัว เยื้องข้างหัวนิดหนึ่ง ปลายงอเป็นตะขอ
-  const tube: [number, number, number][] = [
-    [-0.55, 3.6, 0.8], [-1.2, 4.9, 1.9], [-2.0, 6.6, 2.5], [-2.7, 8.4, 2.8], [-3.2, 10.2, 3.0],
-    [-3.5, 12.0, 3.0], [-3.6, 13.8, 2.9], [-3.5, 15.5, 2.8],
-  ];
-  for (const [x, y, z] of tube) inked(g, x, y, z, 1.1, 1.9, 1.1, "#ffffff", 0.26);
-  inked(g, -3.5, 17.1, 3.3, 1.1, 1.0, 1.4, "#ffffff", 0.26);
-  inked(g, -3.5, 16.3, 4.6, 1.1, 1.0, 1.1, "#ffffff", 0.26);
-  inked(g, -3.5, 15.2, 4.9, 1.1, 1.1, 1.0, "#ffffff", 0.26);
+  // ท่อกลมเรียบ (เดิมต่อกล่องเป็นขั้น ๆ ดูหยัก) · โค้งขึ้นนุ่ม ๆ แล้วงอปลายเป็นตะขอ
+  inkedTube(g, [
+    [0, 4.0, 0.6], [-0.6, 5.2, 1.8], [-1.6, 7.0, 2.6], [-2.6, 9.4, 3.1], [-3.1, 12.0, 3.3],
+    [-3.1, 14.6, 3.4], [-3.0, 16.6, 3.9], [-3.0, 17.6, 5.0], [-3.0, 17.2, 6.0], [-3.0, 16.1, 6.3],
+  ], 0.6, "#ffffff", 0.28);
   // ตาจุดมองขึ้น
   box(g, -1.4, 11.6, 2.8, 0.7, 0.7, 0.2, INK);
   box(g, 0.6, 11.4, 2.8, 0.7, 0.7, 0.2, INK);
@@ -532,7 +564,14 @@ function harmStretch(): THREE.Group {
 function harmChainsaw(): THREE.Group {
   const g = new THREE.Group();
   stickman(g);
-  stickArms(g);
+  // แขนไขว้หลัง (เอามือไปข้างหลัง ให้เลื่อยเด่น): ไหล่ → เฉียงลงไปหลัง → มือมาชนกันกลางหลัง
+  for (const sx of [-1, 1]) {
+    box(g, sx < 0 ? -1.8 : 0.3, 7.6, -0.3, 1.5, 0.5, 0.5, INK);
+    box(g, sx * 1.6 - 0.25, 6.6, -1.0, 0.5, 1.2, 0.5, INK);
+    box(g, sx * 1.3 - 0.25, 5.6, -1.7, 0.5, 1.2, 0.5, INK);
+    box(g, sx * 0.9 - 0.25, 4.9, -2.3, 0.5, 0.9, 0.5, INK);
+  }
+  box(g, -0.9, 4.8, -2.5, 1.8, 0.5, 0.6, INK); // มือประสานกันข้างหลัง
   // หน้า: ตาจุด + ยิ้ม
   box(g, -1.4, 11.2, 2.8, 0.6, 0.6, 0.2, INK);
   box(g, 0.8, 11.2, 2.8, 0.6, 0.6, 0.2, INK);
@@ -550,9 +589,9 @@ function harmChainsaw(): THREE.Group {
     box(saw, x + 0.4, -1.5, -0.25, 0.6, 0.7, 0.5, "#c9ccd2");
   }
   box(saw, 9.0, -0.6, -0.25, 0.7, 1.2, 0.5, "#c9ccd2");
-  // ตัวเครื่องอยู่ที่เป้าพอดี · ใบชี้ไปข้างหน้า (+z) เฉียงขึ้น เยื้องข้างนิดให้กล้องเห็นใบ
-  saw.position.set(0, 4.0 * 0.075, 0.9 * 0.075);
-  saw.rotation.set(0, -Math.PI / 2 + 0.75, 0.7);
+  // ตัวเครื่องอยู่กึ่งกลางเป้า · ใบชี้ตรงไปข้างหน้า (+z) เชิดขึ้น
+  saw.position.set(0, 4.0 * V, 1.0 * V);
+  saw.rotation.set(0, -Math.PI / 2, 0.55);
   g.add(saw);
   return g;
 }
