@@ -46,6 +46,7 @@ function shade(hex: string, amt: number): THREE.Color {
 }
 
 interface Box { x: number; y: number; z: number; sx: number; sy: number; sz: number; color: THREE.Color; wind: number }
+type Face = "px" | "nx" | "pz" | "nz";
 type AddBox = (x: number, y: number, z: number, sx: number, sy: number, sz: number, c: THREE.Color | string, wind?: number) => void;
 
 type Fx =
@@ -203,6 +204,20 @@ export class BoardView3D {
     const spawn = new Map<string, TeamId>();
     for (const t of ["A", "B"] as TeamId[]) for (const p of spawnTiles(t)) spawn.set(`${p.x},${p.y}`, t);
 
+    // แคมป์พักแรม: ฝั่งละ 2 หย่อม (เต็นท์ 1–2 หลังหันเข้ากองไฟ + ขอนนั่ง) · ฝั่ง B = หมุน 180° ของฝั่ง A
+    // face = ทิศที่ประตูเต็นท์หัน (ไปทางกองไฟ/สนาม)
+    const campsA: { x: number; y: number; face: Face; tents: number }[] = [
+      { x: -5, y: 14, face: "px", tents: 2 },
+      { x: 5, y: MAP_HEIGHT + 3, face: "nz", tents: 1 },
+    ];
+    const flip = (f: Face): Face => ({ px: "nx", nx: "px", pz: "nz", nz: "pz" } as const)[f];
+    const camps = [
+      ...campsA.map((c) => ({ ...c, team: "A" as TeamId })),
+      ...campsA.map((c) => ({ x: MAP_WIDTH - 1 - c.x, y: MAP_HEIGHT - 1 - c.y, face: flip(c.face), tents: c.tents, team: "B" as TeamId })),
+    ];
+    const reserved = new Set<string>();
+    for (const c of camps) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) reserved.add(`${c.x + dx},${c.y + dy}`);
+
     for (let y = -MARGIN; y < MAP_HEIGHT + MARGIN; y++)
       for (let x = -MARGIN; x < MAP_WIDTH + MARGIN; x++) {
         const inMap = x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT;
@@ -253,14 +268,15 @@ export class BoardView3D {
         // ทุ่งหญ้า (ในแผนที่ = คอลัมน์ 0/15, นอกแผนที่ = ขอบตกแต่ง)
         const dist = inMap ? 0 : Math.max(-x, x - (MAP_WIDTH - 1), -y, y - (MAP_HEIGHT - 1), 0);
         const forest = dist > CAMP_TO;
-        const top = TOP - 0.1 + (dist > FENCE && r > 0.7 ? 0.25 : 0) + (forest ? Math.min(0.6, (dist - CAMP_TO) * 0.12) : 0);
+        const top = TOP - 0.1 + (dist > FENCE && r > 0.7 && !reserved.has(`${x},${y}`) ? 0.25 : 0) + (forest ? Math.min(0.6, (dist - CAMP_TO) * 0.12) : 0);
         const grass = shade(forest ? ((x + y) % 2 ? "#6fa553" : "#679c4c") : (x + y) % 2 ? "#8cc26a" : "#82b862", (r - 0.5) * 0.06);
         column(x, y, top, grass);
 
         // รั้วไม้ล้อมสนาม (วงที่ FENCE) · เว้นช่องตรงกลางของแต่ละด้านเป็นทางเข้า
         if (dist === FENCE) this.fence(add, x, y, top);
         // แคมป์รอบสนาม
-        if (dist > FENCE && dist <= CAMP_TO && this.campProp(add, x, y, top, r, spots)) continue;
+        const nearCamp = reserved.has(`${x},${y}`);
+        if (dist > FENCE && dist <= CAMP_TO && !nearCamp && this.campProp(add, x, y, top, r)) continue;
         // ป่าทึบรอบนอก: ยิ่งไกลยิ่งแน่น
         if (forest) {
           if (r < 0.45 + (dist - CAMP_TO) * 0.08) this.tree(add, x + (hash(x, y, 31) - 0.5) * 0.3, top, y + (hash(x, y, 37) - 0.5) * 0.3, 0.1 + hash(x, y, 41) * 0.9);
@@ -279,8 +295,8 @@ export class BoardView3D {
             add(gx, top + h / 2, gz, 0.045, h, 0.045, shade("#6aab4c", (hash(x, y, i) - 0.5) * 0.1), WIND.grass);
           }
         }
-        if (dist > FENCE && !edge) {
-          if (r < 0.12) this.tree(add, x, top, y, r * 2);
+        if (dist > FENCE && !edge && !nearCamp) {
+          if (r < 0.16) this.tree(add, x, top, y, r * 2);
           else if (r < 0.3) add(x + 0.15, top + 0.12, y - 0.1, 0.35, 0.24, 0.3, "#a9a49a"); // หิน
         }
         if (r > 0.82 && (dist >= 1 || inMap)) {
@@ -293,6 +309,12 @@ export class BoardView3D {
           }
         }
       }
+
+    for (const c of camps) {
+      const top = TOP - 0.1;
+      this.campSite(add, c.x, c.y, top, c.face, c.tents, c.team);
+      spots.fires.push(new THREE.Vector3(c.x, top, c.y));
+    }
 
     // ลานหลังป้อม: ธงสีทีม
     for (const team of ["A", "B"] as TeamId[]) {
@@ -346,17 +368,12 @@ export class BoardView3D {
     }
   }
 
-  /** ของในแคมป์ (วางตามตารางห่าง ๆ ไม่ซ้อนกัน) · คืน true = ช่องนี้มีของใหญ่ ไม่ต้องใส่หญ้า/ต้นไม้ */
-  private campProp(add: AddBox, x: number, y: number, top: number, r: number, spots: AmbientSpots): boolean {
-    // ฝั่งของใคร: ครึ่งล่าง = ทีม A (ฟ้า) · ครึ่งบน = ทีม B (ชมพู)
+  /** ของเล็ก ๆ ประปรายรอบสนาม (ถัง เป้า กองฟืน) · คืน true = ช่องนี้มีของแล้ว */
+  private campProp(add: AddBox, x: number, y: number, top: number, r: number): boolean {
     const team: TeamId = y >= MAP_HEIGHT / 2 ? "A" : "B";
     const k = hash(x, y, 99);
-    const onGrid = ((x + 40) % 3 === 0) && ((y + 40) % 3 === 0);
-    if (!onGrid) return false;
-    if (k < 0.38) { this.tent(add, x, y, top, team, hash(x, y, 7)); return true; }
-    if (k < 0.52) { this.campfire(add, x, y, top); spots.fires.push(new THREE.Vector3(x, top, y)); return true; }
-    if (k < 0.64) {
-      // ถังไม้ 2–3 ใบ
+    if (((x + 40) % 4 !== 0) || ((y + 40) % 4 !== 0)) return false;
+    if (k < 0.1) {
       for (let i = 0; i < 2 + (r > 0.5 ? 1 : 0); i++) {
         const bx = x + (i - 1) * 0.32, bz = y + (i % 2) * 0.25;
         add(bx, top + 0.2, bz, 0.28, 0.4, 0.28, "#9a6a3c");
@@ -365,27 +382,54 @@ export class BoardView3D {
       }
       return true;
     }
-    if (k < 0.74) {
-      // เป้าซ้อมยิง (หันเข้าสนาม)
+    if (k < 0.18) {
       add(x, top + 0.35, y, 0.08, 0.7, 0.08, "#7a5230");
       add(x, top + 0.75, y, 0.55, 0.55, 0.08, "#f6efdc");
       add(x, top + 0.75, y, 0.38, 0.38, 0.1, TEAM_COLOR[team]);
       add(x, top + 0.75, y, 0.16, 0.16, 0.12, "#ffd166");
       return true;
     }
-    if (k < 0.82) {
-      // กองฟืน
+    if (k < 0.26) {
       for (let i = 0; i < 3; i++) add(x, top + 0.08 + i * 0.13, y + (i % 2 ? 0.06 : 0), 0.8 - i * 0.15, 0.13, 0.14, shade("#8a5a30", i * 0.05));
-      for (let i = 0; i < 2; i++) add(x, top + 0.14 + i * 0.13, y + 0.2, 0.7 - i * 0.2, 0.13, 0.14, "#7a4e28");
       return true;
     }
     return false;
   }
 
+  /** หย่อมแคมป์: กองไฟกลาง · เต็นท์ 1–2 หลังอยู่หลังไฟ หันประตูเข้าหาไฟ · ขอนไม้นั่งฝั่งตรงข้าม · ถังกับฟืนข้าง ๆ */
+  private campSite(add: AddBox, x: number, y: number, top: number, face: Face, tents: number, team: TeamId): void {
+    const dir = { px: [1, 0], nx: [-1, 0], pz: [0, 1], nz: [0, -1] }[face];
+    const side = [-dir[1], dir[0]]; // ตั้งฉาก
+    this.campfire(add, x, y, top);
+    // เต็นท์อยู่ด้านหลังไฟ (ตรงข้ามทิศที่หัน)
+    const offs = tents === 1 ? [0] : [-1, 1];
+    for (const o of offs) {
+      const tx = x - dir[0] * 1.8 + side[0] * o * 1.1;
+      const ty = y - dir[1] * 1.8 + side[1] * o * 1.1;
+      this.tent(add, tx, ty, top, team, face);
+    }
+    // ขอนไม้นั่งหน้ากองไฟ 2 ท่อน
+    for (const o of [-1, 1]) {
+      const lx = x + dir[0] * 0.9 + side[0] * o * 0.55;
+      const ly = y + dir[1] * 0.9 + side[1] * o * 0.55;
+      const alongX = dir[0] === 0;
+      add(lx, top + 0.1, ly, alongX ? 0.6 : 0.18, 0.18, alongX ? 0.18 : 0.6, "#7a4e28");
+    }
+    // ถังไม้กับฟืนข้างเต็นท์
+    const bx = x - dir[0] * 1.2 + side[0] * (tents === 1 ? 1.3 : 2.1);
+    const by = y - dir[1] * 1.2 + side[1] * (tents === 1 ? 1.3 : 2.1);
+    add(bx, top + 0.2, by, 0.28, 0.4, 0.28, "#9a6a3c");
+    add(bx, top + 0.12, by, 0.3, 0.05, 0.3, "#5e5e66");
+    add(bx, top + 0.3, by, 0.3, 0.05, 0.3, "#5e5e66");
+    const wx = x - side[0] * 1.4, wy = y - side[1] * 1.4;
+    for (let i = 0; i < 3; i++) add(wx, top + 0.07 + i * 0.12, wy, dir[0] === 0 ? 0.14 : 0.7 - i * 0.15, 0.12, dir[0] === 0 ? 0.7 - i * 0.15 : 0.14, shade("#8a5a30", i * 0.05));
+  }
+
   /** เต็นท์ทรงสามเหลี่ยม (ขั้นบันได voxel) สีทีม + ประตูเข้ม + ธงเล็กบนยอด */
-  private tent(add: AddBox, x: number, y: number, top: number, team: TeamId, r: number): void {
+  private tent(add: AddBox, x: number, y: number, top: number, team: TeamId, face: Face): void {
     const c = TEAM_COLOR[team];
-    const along = r < 0.5; // หันตามแนว x หรือ z
+    const along = face === "px" || face === "nx"; // สันหลังคาตามแนวที่ประตูหัน
+    const sgn = face === "px" || face === "pz" ? 1 : -1;
     const L = 1.3;
     for (let i = 0; i < 5; i++) {
       const w = 1.25 - i * 0.24;
@@ -393,7 +437,7 @@ export class BoardView3D {
       add(x, top + 0.11 + i * 0.2, y, along ? L : w, 0.2, along ? w : L, col);
     }
     // ประตู
-    const door = along ? [x + L / 2, y] : [x, y + L / 2];
+    const door = along ? [x + (sgn * L) / 2, y] : [x, y + (sgn * L) / 2];
     add(door[0], top + 0.3, door[1], along ? 0.05 : 0.4, 0.55, along ? 0.4 : 0.05, "#2b1d0e");
     add(x, top + 1.25, y, 0.05, 0.5, 0.05, "#6b4f35");
     add(x + 0.13, top + 1.4, y, 0.24, 0.16, 0.03, "#fff3c4", WIND.flag);
