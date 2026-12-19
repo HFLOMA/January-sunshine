@@ -12,7 +12,7 @@ import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable, laneOf } from "../da
 import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 import type { Highlights } from "./BoardView";
 import { Ambient, WIND, windMaterial, type AmbientSpots } from "./ambient";
-import { FxLayer, pantyOrbit, stormDeco, PANGKO_JUMP, goldAura, rootChains, stunStars, type Deco, MESU_DASH, snakeEye, hairSnakes, mugOrbit, healMotes, boozeSwirl } from "./skillFx";
+import { FxLayer, pantyOrbit, stormDeco, lotusDeco, PANGKO_JUMP, goldAura, rootChains, stunStars, type Deco, MESU_DASH, snakeEye, hairSnakes, mugOrbit, healMotes, boozeSwirl } from "./skillFx";
 
 /** ความสูงผิวช่องที่เดินได้ */
 const TOP = 0.5;
@@ -159,6 +159,11 @@ export class BoardView3D {
   private dashes = new Set<string>();
   /** พายุฮิอิโระที่ค้างบนกระดาน (zone id → โมเดล) · ขยับพายุ = เลื่อนไปช้า ๆ */
   private storms = new Map<number, Deco>();
+  /** ดอกไม้ God:Generator บนกระดาน (ตาม zone id) */
+  private lotuses = new Map<number, Deco>();
+  /** เมล็ด/ดอกไม้ที่วาดอยู่ตอนนี้ (Ult ใช้หาจุดระเบิด เพราะ state ใหม่ลบไปแล้ว) */
+  private bloomSites: { center: Pos; owner: string }[] = [];
+  private lastSites: { center: Pos; owner: string }[] = [];
   private shakeAmt = 0;
   private decoCount = 0;
   /** ฉากมีชีวิต (น้ำไหล ต้นไม้ไหว ผีเสื้อ ...) · ปิดได้จากปุ่มบนขวา · จำไว้ในเครื่อง */
@@ -704,6 +709,22 @@ export class BoardView3D {
         break;
       }
       case "yellowscape.ult": this.fxl.yellowUlt(from); break;
+      case "godGenerator.s1": this.fxl.ggS1(from, e.target ?? from); break;
+      case "godGenerator.s2":
+        if (!land) return false;
+        this.dashes.add(e.uid);
+        this.fxl.ggS2(from, land);
+        break;
+      case "godGenerator.ult": {
+        // จุดระเบิด = เมล็ด/ดอกไม้ของตัวนี้ในระยะ 7×7 (ดูจากที่วาดอยู่ หรือรอบก่อนถ้า state ใหม่ลบไปแล้ว)
+        const c = e.target ?? from;
+        const near = (list: { center: Pos; owner: string }[]) =>
+          list.filter((z) => z.owner === e.uid && Math.max(Math.abs(z.center.x - c.x), Math.abs(z.center.y - c.y)) <= 3).map((z) => z.center);
+        let sites = near(this.bloomSites);
+        if (!sites.length) sites = near(this.lastSites);
+        this.fxl.ggUlt(c, sites);
+        break;
+      }
       default: return false;
     }
     this.loop();
@@ -825,13 +846,28 @@ export class BoardView3D {
     this.dynamic.traverse((o) => { if (o instanceof THREE.LineSegments) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
     this.dynamic.clear();
 
+    const prevSites = this.bloomSites;
+    this.bloomSites = state.zones.filter((z) => z.kind !== "storm").map((z) => ({ center: z.center, owner: z.ownerUid }));
+    if (prevSites.length) this.lastSites = prevSites;
+    const flowers = new Set<number>();
     for (const z of state.zones) {
+      if (z.kind === "flower") {
+        flowers.add(z.id);
+        if (!this.lotuses.has(z.id)) {
+          const d = lotusDeco(z.radius);
+          const w = this.world(z.center, 0);
+          d.position.x = w.x;
+          d.position.z = w.z;
+          this.lotuses.set(z.id, d);
+          this.scene.add(d);
+        }
+      }
       if (z.kind === "seed") {
         this.icon(z.center, "seed", TOP + 0.3, 0.4);
         this.icon(z.center, String(z.growIn), TOP + 0.75, 0.3);
         continue;
       }
-      const color = z.kind === "storm" ? "#f08cbc" : "#6a994e";
+      const color = z.kind === "storm" ? "#f08cbc" : "#ff8fc8"; // ดอกไม้ = ชมพูบัว (ตามม็อกอัป)
       for (let dy = -z.radius; dy <= z.radius; dy++)
         for (let dx = -z.radius; dx <= z.radius; dx++) {
           const p = { x: z.center.x + dx, y: z.center.y + dy };
@@ -855,6 +891,7 @@ export class BoardView3D {
       d.userData.to = to;
     }
     for (const [id, d] of this.storms) if (!alive.has(id)) { this.scene.remove(d); d.userData.dispose(); this.storms.delete(id); }
+    for (const [id, d] of this.lotuses) if (!flowers.has(id)) { this.scene.remove(d); d.userData.dispose(); this.lotuses.delete(id); }
 
     for (const p of hl.moves) { this.mark(p, "#2ecc40", 0.62, TOP + 0.02, 0.9); this.outline(p, "#1b7a2a"); }
     for (const p of hl.attackRange ?? []) this.mark(p, "#ff3b30", 0.2);
@@ -1269,6 +1306,7 @@ export class BoardView3D {
         this.fxl.update(now);
         this.decoCount = 0;
         for (const u of this.units.values()) for (const d of u.decos.values()) { d.userData.tick(now / 1000); this.decoCount++; }
+        for (const d of this.lotuses.values()) { d.userData.tick(now / 1000); this.decoCount++; }
         for (const d of this.storms.values()) {
           const to = d.userData.to as THREE.Vector3;
           d.position.x += (to.x - d.position.x) * Math.min(1, dt * 4);
