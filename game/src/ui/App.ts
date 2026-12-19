@@ -16,7 +16,7 @@ import { hasStatus, stats } from "../core/effects";
 import { RULES, samePos } from "../core/rules";
 import { LANE_NAMES } from "../data/map";
 import { CHARACTERS } from "../data/characters";
-import { KITS, MAX_WAR, findSkill } from "../data/skills";
+import { KITS, MAX_WAR, cdKeyOf, findSkill, skillLabel, skillMana } from "../data/skills";
 import type { Transport } from "../transport/Transport";
 import type { GameEvent, Pos, Status, TeamId, Unit } from "../core/types";
 import { BoardView, type Highlights } from "./BoardView";
@@ -40,6 +40,9 @@ const STATUS_TEXT_RAW: Record<Status["kind"], string> = {
   tripleNext: "{i:tripleNext} ตี 3 ครั้งเทิร์นหน้า", regenLost: "{i:regenLost} ฟื้นฟู", alcohol: "{i:alcohol} alcoholism",
   taunted: "{i:taunted} โดนยั่วยุ", unstoppable: "{i:unstoppable} unstoppable", kayRage: "{i:kayRage} ล้างบาง",
   antiHeal: "{i:antiHeal} ฟื้นเลือดลด 35%",
+  frostCount: "{i:frostCount} ความเย็นสะสม", iceQueen: "{i:iceQueen} ราชินีเหมันต์: ลดดาเมจ 20% · snowflakes ฟรี",
+  charmed: "{i:charmed} โดนควบคุม", spdDown: "{i:spdDown} spd ลด", stretchFree: "{i:stretchFree} ระยะ +2 ตีทะลุ ดูดเลือด",
+  lingSpd: "{i:lingSpd} ลึงค์เร็วรวด", lingAtk: "{i:lingAtk} ลึงค์รุนแรง", lingHeal: "{i:lingHeal} ลึงค์ไร้ล้ม", lingPen: "{i:lingPen} ลึงค์เลาะโล่",
 };
 const STATUS_TEXT = Object.fromEntries(Object.entries(STATUS_TEXT_RAW).map(([k, v]) => [k, withIcons(v)])) as Record<Status["kind"], string>;
 
@@ -545,6 +548,7 @@ export class App {
   /** ปุ่มตีธรรมดา: ทำไมกดไม่ได้ (undefined = กดได้) */
   private attackBlocked(sel: Unit): string | undefined {
     const s = this.state();
+    if (hasStatus(sel, "iceQueen")) return "ราชินี: ใช้ snowflakes แทน";
     if (!canDoAction(s, sel, "attack")) return "ตีไปแล้วตานี้";
     if (!attackableTargets(s, sel).length && !attackableTower(s, sel)) return "ไม่มีศัตรูในระยะ";
     return undefined;
@@ -769,11 +773,11 @@ export class App {
     const kit = KITS[sel.defId];
     const rows = [this.attackButtonHtml(sel, "sb-btn"), ...(kit?.skills ?? []).map((sk, i) => {
       const why = skillBlocked(s, sel, sk);
-      const cd = sel.cooldowns[sk.id] ?? 0;
+      const cd = sel.cooldowns[cdKeyOf(sk)] ?? 0;
       return `<button class="sb-btn ${this.aimingSkill === sk.id ? "aiming" : ""}" data-skill="${sk.id}" ${why ? "disabled" : ""} title="${why ?? sk.desc}">
-        <b>${["S1", "S2", "Ult"][i] ?? "+"}</b> <span class="sb-name">${sk.name}</span>
+        <b>${skillLabel(sk, i)}</b> <span class="sb-name">${sk.name}</span>
         ${sk.short ? `<span class="sb-short">${sk.short}</span>` : ""}
-        <small>${ico("mana")}${sk.mana}${cd ? ` · ${ico("cooldown")}${cd}` : ""}</small></button>`;
+        <small>${ico("mana")}${skillMana(sel, sk)}${cd ? ` · ${ico("cooldown")}${cd}` : ""}</small></button>`;
     })];
     if (sel.defId === "godGenerator") {
       const n = plantTiles(s, sel).length;
@@ -815,11 +819,11 @@ export class App {
       const kit = KITS[sel.defId];
       const rows = [this.attackButtonHtml(sel, "r-row"), ...(kit?.skills ?? []).map((sk, i) => {
         const why = skillBlocked(s, sel, sk);
-        const cd = sel.cooldowns[sk.id] ?? 0;
+        const cd = sel.cooldowns[cdKeyOf(sk)] ?? 0;
         return `<button class="r-row" data-skill="${sk.id}" ${why ? "disabled" : ""} title="${why ?? sk.desc}">
-          <b>${["S1", "S2", "Ult"][i] ?? "+"}</b> ${sk.name}
+          <b>${skillLabel(sk, i)}</b> ${sk.name}
           ${sk.short ? `<span class="r-short">${sk.short}</span>` : ""}
-          <small>${ico("mana")}${sk.mana}${cd ? ` · ${ico("cooldown")}${cd}` : ""}${why ? ` · ${why}` : ""}</small></button>`;
+          <small>${ico("mana")}${skillMana(sel, sk)}${cd ? ` · ${ico("cooldown")}${cd}` : ""}${why ? ` · ${why}` : ""}</small></button>`;
       })];
       if (sel.defId === "godGenerator") {
         const n = plantTiles(s, sel).length;
@@ -1036,12 +1040,12 @@ export class App {
       <div class="passive" title="${kit.passive.desc}">Passive: <b>${kit.passive.name}</b><br><small>${kit.passive.desc}</small></div>
       ${kit.skills.map((sk, i) => {
         const why = skillBlocked(s, u, sk);
-        const cd = u.cooldowns[sk.id] ?? 0;
+        const cd = u.cooldowns[cdKeyOf(sk)] ?? 0;
         return `<button data-skill="${sk.id}" class="skill ${this.aimingSkill === sk.id ? "aiming" : ""}"
             ${why ? "disabled" : ""} title="${why ?? sk.desc}">
-          <b>${["Skill 1", "Skill 2", "Skill 3 (Ult)"][i] ?? "เพิ่มเติม"} · ${sk.name}</b>
+          <b>${({ S1: "Skill 1", S2: "Skill 2", Ult: "Ult" } as Record<string, string>)[skillLabel(sk, i)] ?? "เพิ่มเติม"} · ${sk.name}</b>
           <small>${sk.desc}</small>
-          <small class="meta">มานา ${sk.mana} · cd ${sk.cooldown}${cd ? ` · ${ico("cooldown")} ${cd}` : ""}${sk.actions === 0 ? " · ไม่ใช้ act" : ""}${why ? ` · ${why}` : ""}</small>
+          <small class="meta">มานา ${skillMana(u, sk)} · cd ${sk.cooldown}${cd ? ` · ${ico("cooldown")} ${cd}` : ""}${sk.actions === 0 ? " · ไม่ใช้ act" : ""}${why ? ` · ${why}` : ""}</small>
         </button>`;
       }).join("")}`;
   }

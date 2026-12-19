@@ -296,6 +296,51 @@ function lotus(m: LotusMats): { g: THREE.Group; open(t: number): void } {
 const ease = (t: number) => 1 - (1 - t) * (1 - t);
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 
+
+// ---------- 4 ตัวใหม่ ----------
+
+const ICE = "#7cc8f2";
+const ICE_LIGHT = "#d4f0ff";
+const CURSE = "#8e5cc4";
+const CURSE_LIGHT = "#d6b8f5";
+const SAW = "#e2483d";
+const STRETCH = "#f2a65a";
+/** สีบัฟ ult Harm ยืดหด: เร็ว / แรง / ฮีล / เจาะเกราะ */
+export const LING_COLORS: Record<string, string> = { lingSpd: "#4cc9f0", lingAtk: "#e63946", lingHeal: HEAL, lingPen: "#ffb703" };
+
+function snowMats() {
+  const body = toon(ICE_LIGHT);
+  const core = toon(ICE);
+  const ink = inkMat();
+  return { body, core, ink, all: [body, core, ink] };
+}
+type SnowMats = ReturnType<typeof snowMats>;
+
+/** เกล็ดหิมะ 6 แฉก แบนขนานพื้น (แขนหลัก + กิ่งรูปตัว V) */
+function snowflake(m: SnowMats): THREE.Group {
+  const g = new THREE.Group();
+  const arm = new THREE.BoxGeometry(0.62, 0.05, 0.08);
+  const twig = new THREE.BoxGeometry(0.2, 0.05, 0.06);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU;
+    const holder = new THREE.Group();
+    holder.rotation.y = a;
+    const main = outlined(arm, m.body, m.ink, 1.2);
+    main.position.x = 0.31;
+    holder.add(main);
+    for (const s of [-1, 1]) {
+      const t = outlined(twig, m.body, m.ink, 1.2);
+      t.position.set(0.42, 0, s * 0.07);
+      t.rotation.y = s * 0.9;
+      holder.add(t);
+    }
+    g.add(holder);
+  }
+  const hub = outlined(new THREE.CylinderGeometry(0.11, 0.11, 0.07, 6), m.core, m.ink, 1.2);
+  g.add(hub);
+  return g;
+}
+
 // ======================================================================
 
 export class FxLayer {
@@ -1212,6 +1257,242 @@ export class FxLayer {
     this.dust(c, 36, 2.6, 1.1);
     this.host.shake(0.18);
   }
+  // ======================================================================
+  // 4 ตัวใหม่: Elisia · Ariana · Harm: chainsaw · Harm: ยืดหด
+  // ======================================================================
+
+  /** ช่องในพื้นที่เด้งเป็นสีที่กำหนด ทีละวงจากกลาง (แบบ tileWave แต่เลือกสีได้) */
+  private tileFlash(center: Pos, tiles: Pos[], colors: [string, string], dur: number, delay = 0, peak = 0.7): void {
+    for (const p of tiles) {
+      const d = Math.max(Math.abs(p.x - center.x), Math.abs(p.y - center.y));
+      const m = flat(colors[d % 2], 0);
+      const q = new THREE.Mesh(tileGeo, m);
+      const base = this.host.world(p, TOP + 0.03);
+      q.position.copy(base);
+      this.add(q, dur, (t) => {
+        q.scale.setScalar(0.6 + 0.4 * ease(Math.min(1, t * 4)));
+        q.position.y = base.y + 0.08 * Math.sin(Math.min(1, t * 2) * Math.PI);
+        m.opacity = peak * (t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8);
+      }, [m], delay + d * 0.06);
+    }
+  }
+
+  /** ผลึกน้ำแข็ง/ชิ้นส่วนแตกกระจายออกจากจุด */
+  private shards(at: THREE.Vector3, n: number, colors: string[], dur: number, delay = 0, power = 1): void {
+    const mats = colors.map((c) => toon(c));
+    const ink = inkMat();
+    const g = new THREE.Group();
+    g.position.copy(at);
+    const geo = new THREE.OctahedronGeometry(1, 0);
+    const bits = Array.from({ length: n }, (_, i) => {
+      const b = outlined(geo, mats[i % mats.length], ink, 1.25);
+      const a = (i / n) * TAU + Math.random() * 0.5;
+      g.add(b);
+      return { b, v: new THREE.Vector3(Math.cos(a), 0.6 + Math.random() * 0.8, Math.sin(a)), s: 0.06 + Math.random() * 0.05 };
+    });
+    this.add(g, dur, (t) => {
+      const e = ease(t);
+      for (const q of bits) {
+        q.b.position.set(q.v.x * e * power, q.v.y * Math.sin(t * Math.PI) * 0.6 * power, q.v.z * e * power);
+        q.b.scale.set(q.s, q.s * 1.8, q.s).multiplyScalar(1 - t * 0.8);
+        q.b.rotation.set(t * 5, t * 3, 0);
+      }
+    }, [...mats, ink], delay);
+  }
+
+  /** S1 Elisia: ลูกน้ำแข็งพุ่งไปกลางวง → เกล็ดหิมะยักษ์หมุนลงมา → ช่องฟ้าเด้ง + ผลึกแตก */
+  elishaSnow(from: Pos, center: Pos, tiles: Pos[], layers = 1): void {
+    const a = this.host.world(from, CHEST);
+    const c = this.host.world(center, TOP);
+    const T = 0.25;
+    this.bolt(a, c.clone().setY(TOP + 1.2), ICE, T);
+    const big = 1 + Math.min(1.5, (layers - 1) * 0.25);
+    const m = snowMats();
+    const flake = snowflake(m);
+    const g = new THREE.Group();
+    g.add(flake);
+    g.position.copy(c);
+    this.add(g, 0.55, (t) => {
+      const e = ease(Math.min(1, t * 1.6));
+      flake.scale.setScalar(big * (0.3 + 0.9 * e) * (t > 0.75 ? 1 - (t - 0.75) / 0.25 : 1));
+      g.position.y = TOP + 1.2 - 1.1 * e;
+      flake.rotation.y = t * 5;
+    }, m.all, T);
+    this.tileFlash(center, tiles, [ICE, ICE_LIGHT], 0.6, T + 0.3);
+    this.ring(c, 0.3, 1.2 + Math.max(...tiles.map((p) => Math.abs(p.x - center.x))) * 0.9, 0.45, T + 0.3, ICE);
+    this.shards(c.clone().setY(TOP + 0.3), 10, [ICE, ICE_LIGHT, "#ffffff"], 0.5, T + 0.32, 1 + layers * 0.08);
+    this.glow(c.clone().setY(TOP + 0.4), 1.8 * big, 0.3, T + 0.3);
+    setTimeout(() => this.host.shake(0.04 + layers * 0.01), (T + 0.3) * 1000);
+  }
+
+  /** S2 Elisia (rough): หนามน้ำแข็งโผล่จากพื้นทุกช่องในพื้นที่ ทีละวงจากกลาง + วงน้ำแข็งที่ตัวเอง */
+  elishaRough(from: Pos, center: Pos, tiles: Pos[]): void {
+    const m = toon(ICE);
+    const tip = toon("#ffffff");
+    const ink = inkMat();
+    const g = new THREE.Group();
+    const cone = new THREE.ConeGeometry(0.13, 0.55, 5);
+    const spikes = tiles.map((p, i) => {
+      const s = outlined(cone, i % 3 ? m : tip, ink, 1.2);
+      const w = this.host.world(p, TOP);
+      s.position.set(w.x + (Math.random() - 0.5) * 0.3, TOP, w.z + (Math.random() - 0.5) * 0.3);
+      s.rotation.set((Math.random() - 0.5) * 0.4, 0, (Math.random() - 0.5) * 0.4);
+      g.add(s);
+      return { s, d: Math.max(Math.abs(p.x - center.x), Math.abs(p.y - center.y)) };
+    });
+    this.add(g, 1.0, (_, sec) => {
+      for (const q of spikes) {
+        const u = clamp01((sec - q.d * 0.07) / 0.18);
+        const out = sec > 0.75 ? 1 - (sec - 0.75) / 0.25 : 1;
+        q.s.scale.set(1, Math.max(0.01, ease(u) * out), 1);
+        q.s.position.y = TOP + 0.27 * ease(u) * out;
+      }
+    }, [m, tip, ink]);
+    this.tileFlash(center, tiles, [ICE, ICE_LIGHT], 0.7, 0, 0.5);
+    this.ring(this.host.world(from, TOP), 0.3, 0.9, 0.4, 0, ICE);
+    this.host.shake(0.06);
+  }
+
+  /** Ult Elisia: เสาน้ำแข็งพุ่งขึ้นรอบตัว + เกล็ดหิมะหมุนวนขึ้น + แสงฟ้า */
+  elishaUlt(from: Pos): void {
+    const c = this.host.world(from, TOP);
+    const m = toon(ICE, 0.85);
+    const ink = inkMat();
+    const g = new THREE.Group();
+    g.position.copy(c);
+    const col = new THREE.CylinderGeometry(0.1, 0.16, 1, 6);
+    const pillars = Array.from({ length: 8 }, (_, i) => {
+      const p = outlined(col, m, ink, 1.15);
+      const a = (i / 8) * TAU;
+      p.position.set(Math.cos(a) * 0.62, 0, Math.sin(a) * 0.62);
+      g.add(p);
+      return { p, h: 0.7 + (i % 2) * 0.5, d: i * 0.03 };
+    });
+    this.add(g, 1.1, (_, sec) => {
+      for (const q of pillars) {
+        const u = ease(clamp01((sec - q.d) / 0.25));
+        const out = sec > 0.8 ? 1 - (sec - 0.8) / 0.3 : 1;
+        q.p.scale.set(1, Math.max(0.01, q.h * u * out), 1);
+        q.p.position.y = (q.h * u * out) / 2;
+      }
+    }, [m, ink]);
+    this.dust(c, 18, 0.9, 1.1, 0.1, [ICE, ICE_LIGHT, "#ffffff"]);
+    this.ring(c, 0.3, 2.2, 0.6, 0.1, ICE);
+    this.glow(c.clone().setY(TOP + 0.8), 2.6, 0.45, 0.05);
+    this.host.shake(0.08);
+  }
+
+  /** ออกจากสภาวะราชินี: ผลึกแตกร่วง */
+  elishaCancel(from: Pos): void {
+    this.shards(this.host.world(from, TOP + 0.6), 10, [ICE, ICE_LIGHT], 0.5, 0, 0.8);
+  }
+
+  /** S1 Ariana: ควันม่วงพวยพุ่ง → ตุ๊กตาร่วงลงกลางวง (ตัวตุ๊กตาที่ค้างคือ dollDeco) */
+  arianaDoll(from: Pos, center: Pos, tiles: Pos[]): void {
+    const c = this.host.world(center, TOP);
+    this.bolt(this.host.world(from, CHEST), c.clone().setY(TOP + 0.6), CURSE, 0.22);
+    this.smoke(c, 8, 0.2);
+    this.tileFlash(center, tiles, [CURSE, CURSE_LIGHT], 0.6, 0.22);
+    this.ring(c, 0.3, 1.6, 0.45, 0.22, CURSE);
+    this.glow(c.clone().setY(TOP + 0.4), 1.6, 0.3, 0.22);
+  }
+
+  /** S2 Ariana: เงาดำที่จุดเดิม → พุ่ง → วงฟันม่วงรอบจุดที่ลง */
+  arianaShadow(from: Pos, land: Pos, tiles: Pos[]): void {
+    const a = this.host.world(from, TOP);
+    const b = this.host.world(land, TOP);
+    this.smoke(a, 6);
+    const T = MESU_DASH.time;
+    this.tileFlash(land, tiles.filter((p) => Math.max(Math.abs(p.x - land.x), Math.abs(p.y - land.y)) <= 1), [CURSE, CURSE_LIGHT], 0.5, T);
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * TAU;
+      const dir = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang));
+      this.slash(b.clone().setY(CHEST).addScaledVector(dir, 0.6), dir, CURSE, T + i * 0.05, i % 2 === 1);
+    }
+    this.ring(b, 0.3, 1.5, 0.4, T, CURSE);
+    setTimeout(() => this.host.shake(0.06), T * 1000);
+  }
+
+  /** Ariana กลับเงา: ควันทั้งสองจุด */
+  arianaReturn(from: Pos, to: Pos): void {
+    this.smoke(this.host.world(from, TOP), 6);
+    this.smoke(this.host.world(to, TOP), 6, 0.15);
+  }
+
+  /** Ult Ariana: ด้ายคำสาปพุ่งไปพันเป้า + ตาแดงวาบ */
+  arianaUlt(from: Pos, target: Pos): void {
+    const a = this.host.world(from, CHEST);
+    const b = this.host.world(target, CHEST);
+    for (let i = 0; i < 3; i++) this.bolt(a, b, i === 1 ? "#e63946" : CURSE, 0.3, i * 0.06);
+    this.ring(this.host.world(target, TOP), 0.2, 1.1, 0.5, 0.3, CURSE);
+    this.ring(this.host.world(target, TOP), 0.2, 0.8, 0.5, 0.45, "#e63946");
+    this.smoke(this.host.world(target, TOP), 6, 0.3);
+    this.glow(b, 1.6, 0.35, 0.3);
+  }
+
+  /** S1 Harm chainsaw (รักกัน): ฟัน 3 ช่องด้านหน้า + ประกายแดง + บวกเขียวที่ตัวเอง */
+  chainsawLove(from: Pos, tiles: Pos[]): void {
+    const a = this.host.world(from, CHEST);
+    tiles.forEach((p, i) => {
+      const b = this.host.world(p, CHEST);
+      const dir = b.clone().sub(a).setY(0).normalize();
+      this.slash(b, dir, SAW, i * 0.06, i % 2 === 1);
+      this.hitSpark(b, SAW, i * 0.06 + 0.08);
+    });
+    this.pluses(this.host.world(from, TOP), 4, 0.8, 0.15);
+    this.host.shake(0.05);
+  }
+
+  /** S2 Harm chainsaw: สไลด์ (ฝุ่นตามทาง) ชนเป้า ประกายใหญ่ */
+  chainsawSlide(from: Pos, land: Pos, hit?: Pos): void {
+    const T = MESU_DASH.time;
+    this.dust(this.host.world(from, TOP), 8, 0.4, 0.5, 0, ["#c9b79c", "#8d7b63"]);
+    if (!hit) return;
+    const b = this.host.world(hit, CHEST);
+    const dir = b.clone().sub(this.host.world(land, CHEST)).setY(0).normalize();
+    this.slash(b, dir, SAW, T);
+    this.hitSpark(b, SAW, T + 0.05, true);
+    setTimeout(() => this.host.shake(0.08), T * 1000);
+  }
+
+  /** Ult Harm chainsaw: ฟันกากบาทใส่เป้าหลายที + ประกายใหญ่ + จอสั่น */
+  chainsawUlt(from: Pos, target: Pos): void {
+    const a = this.host.world(from, CHEST);
+    const b = this.host.world(target, CHEST);
+    const dir = b.clone().sub(a).setY(0).normalize();
+    for (let i = 0; i < 5; i++) {
+      this.slash(b, dir, SAW, i * 0.09, i % 2 === 1);
+      this.hitSpark(b, i % 2 ? "#ffd60a" : SAW, i * 0.09 + 0.05, i === 4);
+    }
+    this.ring(this.host.world(target, TOP), 0.3, 1.3, 0.4, 0.4, SAW);
+    setTimeout(() => this.host.shake(0.12), 400);
+  }
+
+  /** S1 Harm ยืดหด: วงส้มขยายรอบตัว + ฝุ่นส้มลอย */
+  stretchFree(from: Pos): void {
+    const c = this.host.world(from, TOP);
+    this.ring(c, 0.3, 1.4, 0.45, 0, STRETCH);
+    this.dust(c, 10, 0.5, 0.7, 0, [STRETCH, "#ffd29d"]);
+  }
+
+  /** S2 Harm ยืดหด: พวก = ลูกเขียว + บวกเขียว · ศัตรู = ลูกส้ม + ประกาย (ตัวพุ่งตามไป) */
+  stretchLove(from: Pos, target: Pos, ally: boolean): void {
+    const a = this.host.world(from, CHEST);
+    const b = this.host.world(target, CHEST);
+    this.bolt(a, b, ally ? HEAL : STRETCH, 0.25);
+    if (ally) this.pluses(this.host.world(target, TOP), 5, 0.8, 0.25);
+    else this.hitSpark(b, STRETCH, 0.25, true);
+  }
+
+  /** Ult Harm ยืดหด: ช่อง 7×7 เด้งสีของบัฟ + วงใหญ่ + ฝุ่นลอย */
+  stretchUlt(from: Pos, tiles: Pos[], color: string): void {
+    const c = this.host.world(from, TOP);
+    this.tileFlash(from, tiles, [color, "#fff3e0"], 0.7, 0, 0.5);
+    this.ring(c, 0.3, 3.2, 0.6, 0, color);
+    this.dust(c, 16, 1.2, 1.0, 0.05, [color, "#ffffff"]);
+    this.glow(c.clone().setY(TOP + 0.6), 2.2, 0.35);
+  }
+
 }
 
 // ======================================================================
@@ -1519,4 +1800,174 @@ export function lotusDeco(radius: number): Deco {
     flower.position.y = Math.sin(sec * 1.6) * 0.02;
     glowM.opacity = 0.18 + Math.sin(sec * 2) * 0.06;
   }, [...m.all, glowM]);
+}
+
+// ---------- ของค้างของ 4 ตัวใหม่ ----------
+
+/** เกล็ดหิมะของ Elisia บนกระดาน: เกล็ดใหญ่โปร่งหมุนช้า ๆ กลางวง + หิมะร่วงทั่วพื้นที่ (rx/ry = ครึ่งกว้าง/สูงเป็นช่อง) */
+export function snowFieldDeco(rx: number, ry: number): Deco {
+  const m = snowMats();
+  const g = new THREE.Group();
+  const flake = snowflake(m);
+  flake.scale.setScalar(0.9 + Math.min(rx, ry) * 0.25);
+  flake.position.y = 0.1;
+  g.add(flake);
+  const fm = toon("#ffffff");
+  const bits = Array.from({ length: 8 + (rx + ry) * 3 }, () => {
+    const b = new THREE.Mesh(cubeGeo, fm);
+    g.add(b);
+    return { b, x: (Math.random() * 2 - 1) * (rx + 0.4), z: (Math.random() * 2 - 1) * (ry + 0.4), ph: Math.random(), sp: 0.25 + Math.random() * 0.2 };
+  });
+  g.position.y = TOP + 0.02;
+  return deco(g, (sec) => {
+    flake.rotation.y = sec * 0.3;
+    flake.position.y = 0.1 + Math.sin(sec * 1.4) * 0.03;
+    for (const q of bits) {
+      const u = (sec * q.sp + q.ph) % 1;
+      q.b.position.set(q.x + Math.sin(sec + q.ph * 6) * 0.08, 1.1 * (1 - u), q.z);
+      q.b.scale.setScalar(0.045 * Math.sin(u * Math.PI));
+    }
+  }, [...m.all, fm]);
+}
+
+/** ตุ๊กตาคำสาปของ Ariana: ตุ๊กตาผ้าม่วง ตากระดุม รอยเย็บ ลอยโยกเยก + วงม่วงที่พื้น */
+export function dollDeco(): Deco {
+  const cloth = toon("#7b4fa8");
+  const dark = toon("#3d2257");
+  const btn = toon("#f1e9ff");
+  const red = toon("#e63946");
+  const ink = inkMat();
+  const glowM = flat(CURSE, 0.25);
+  const g = new THREE.Group();
+  const doll = new THREE.Group();
+  const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
+    const b = outlined(new THREE.BoxGeometry(w, h, d), m, ink, 1.12);
+    b.position.set(x, y, z);
+    doll.add(b);
+    return b;
+  };
+  box(0.3, 0.32, 0.2, cloth, 0, 0.3, 0); // ตัว
+  box(0.36, 0.32, 0.3, cloth, 0, 0.62, 0); // หัว
+  box(0.1, 0.24, 0.1, cloth, -0.2, 0.32, 0).rotation.z = 0.5; // แขน
+  box(0.1, 0.24, 0.1, cloth, 0.2, 0.32, 0).rotation.z = -0.5;
+  box(0.1, 0.16, 0.1, dark, -0.08, 0.08, 0); // ขา
+  box(0.1, 0.16, 0.1, dark, 0.08, 0.08, 0);
+  box(0.08, 0.08, 0.03, btn, -0.08, 0.66, 0.16); // ตากระดุม
+  box(0.08, 0.08, 0.03, btn, 0.08, 0.66, 0.16);
+  box(0.16, 0.025, 0.03, red, 0, 0.55, 0.16); // ปากเย็บ
+  box(0.03, 0.2, 0.03, red, 0.04, 0.3, 0.11); // รอยเย็บกลางตัว
+  doll.scale.setScalar(1.4);
+  g.add(doll);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(1.2, 32).rotateX(-Math.PI / 2), glowM);
+  floor.position.y = 0.01;
+  g.add(floor);
+  g.position.y = TOP + 0.02;
+  return deco(g, (sec) => {
+    doll.position.y = 0.12 + Math.sin(sec * 2.2) * 0.06;
+    doll.rotation.z = Math.sin(sec * 1.7) * 0.15;
+    doll.rotation.y = Math.sin(sec * 0.6) * 0.5;
+    glowM.opacity = 0.18 + Math.sin(sec * 2.5) * 0.07;
+  }, [cloth, dark, btn, red, ink, glowM]);
+}
+
+/** เงาของ Ariana (S2): เงาคนสีดำโปร่ง ไหววูบวาบ */
+export function shadowDeco(): Deco {
+  const m = new THREE.MeshBasicMaterial({ color: "#241433", transparent: true, opacity: 0.55, depthWrite: false });
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.5, 4, 10), m);
+  body.position.y = 0.45;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), m);
+  head.position.y = 0.98;
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24).rotateX(-Math.PI / 2), m);
+  pool.position.y = 0.01;
+  g.add(body, head, pool);
+  g.position.y = TOP;
+  return deco(g, (sec) => {
+    m.opacity = 0.42 + Math.sin(sec * 5) * 0.1;
+    body.scale.set(1 + Math.sin(sec * 3) * 0.05, 1, 1);
+  }, [m]);
+}
+
+/** แช่แข็ง (passive Elisia): ก้อนน้ำแข็งโปร่งครอบตัว */
+export function iceBlock(): Deco {
+  const m = new THREE.MeshLambertMaterial({ color: ICE, transparent: true, opacity: 0.45, depthWrite: false });
+  const edge = new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.8 });
+  const g = new THREE.Group();
+  const geo = new THREE.BoxGeometry(0.78, 1.25, 0.78);
+  const b = new THREE.Mesh(geo, m);
+  b.position.y = 0.62;
+  const lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edge);
+  lines.position.y = 0.62;
+  g.add(b, lines);
+  return deco(g, (sec) => {
+    m.opacity = 0.4 + Math.sin(sec * 2) * 0.05;
+  }, [m, edge]);
+}
+
+/** สภาวะราชินีเหมันต์: วงน้ำแข็งที่เท้า + เกล็ดเล็กหมุนรอบตัว */
+export function frostAura(): Deco {
+  const ringM = flat(ICE, 0.6);
+  const m = snowMats();
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 6).rotateX(-Math.PI / 2), ringM);
+  ring.position.y = 0.03;
+  g.add(ring);
+  const flakes = [0, 1, 2].map((i) => {
+    const f = snowflake(m);
+    f.scale.setScalar(0.28);
+    g.add(f);
+    return { f, ph: (i / 3) * TAU };
+  });
+  return deco(g, (sec) => {
+    ring.rotation.y = sec * 0.6;
+    ringM.opacity = 0.45 + Math.sin(sec * 3) * 0.15;
+    for (const q of flakes) {
+      const a = sec * 1.3 + q.ph;
+      q.f.position.set(Math.cos(a) * 0.5, 0.5 + Math.sin(sec * 2 + q.ph) * 0.25, Math.sin(a) * 0.5);
+      q.f.rotation.set(0.6, sec * 2, 0);
+    }
+  }, [ringM, ...m.all]);
+}
+
+/** โดน Ariana ควบคุม: วงม่วงหมุนเหนือหัว + ตาแดงตรงกลาง */
+export function charmHalo(h: number): Deco {
+  const ringM = toon(CURSE);
+  const eyeM = toon("#e63946");
+  const ink = inkMat();
+  const g = new THREE.Group();
+  const ring = outlined(new THREE.TorusGeometry(0.22, 0.035, 6, 20).rotateX(Math.PI / 2), ringM, ink, 1.3);
+  const eye = outlined(new THREE.OctahedronGeometry(0.07, 0), eyeM, ink, 1.3);
+  eye.position.y = 0.12;
+  g.add(ring, eye);
+  g.position.y = h + 0.1;
+  return deco(g, (sec) => {
+    ring.rotation.y = sec * 2;
+    eye.position.y = 0.12 + Math.sin(sec * 4) * 0.03;
+    eye.rotation.y = sec * 3;
+  }, [ringM, eyeM, ink]);
+}
+
+/** บัฟทั่วไป (Harm ยืดหด ult / S1): วงสีที่เท้าเต้นช้า ๆ + ก้อนเล็กลอยขึ้น */
+export function buffAura(color: string): Deco {
+  const ringM = flat(color, 0.6);
+  const bitM = toon(color);
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.44, 20).rotateX(-Math.PI / 2), ringM);
+  ring.position.y = 0.04;
+  g.add(ring);
+  const bits = Array.from({ length: 4 }, (_, i) => {
+    const b = new THREE.Mesh(cubeGeo, bitM);
+    g.add(b);
+    return { b, a: (i / 4) * TAU, ph: i / 4 };
+  });
+  return deco(g, (sec) => {
+    const p = 0.5 + 0.5 * Math.sin(sec * 3);
+    ring.scale.setScalar(1 + 0.08 * p);
+    ringM.opacity = 0.35 + 0.3 * p;
+    for (const q of bits) {
+      const u = (sec * 0.5 + q.ph) % 1;
+      q.b.position.set(Math.cos(q.a + sec * 0.8) * 0.34, 0.05 + u, Math.sin(q.a + sec * 0.8) * 0.34);
+      q.b.scale.setScalar(0.06 * (1 - u));
+    }
+  }, [ringM, bitM]);
 }

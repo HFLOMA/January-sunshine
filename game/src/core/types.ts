@@ -53,7 +53,16 @@ export type StatusKind =
   | "taunted" // Titan Kay S1: source = uid ของเก่
   | "unstoppable" // Titan Kay S2: กัน slow/ควบคุมตำแหน่ง
   | "kayRage" // Titan Kay ult
-  | "antiHeal"; // ง้าวจันทรา: ฟื้นเลือดลด 35%
+  | "antiHeal" // ง้าวจันทรา: ฟื้นเลือดลด 35%
+  | "frostCount" // Elisia passive: value = โดนสกิลกี่ครั้งใน 2 เทิร์น
+  | "iceQueen" // Elisia ult: ราชินีเหมันต์
+  | "charmed" // Ariana ult: โดนควบคุมมาเป็นพวก · source = uid ของ Ariana
+  | "spdDown" // value = spd ที่ลด (ค่าตรง ๆ)
+  | "stretchFree" // Harm ยืดหด S1: ระยะ +2 ตีทะลุ ดูดเลือด 100%
+  | "lingSpd" // Harm ยืดหด ult: value = spd ที่เพิ่ม · ตีปกติได้ 2 ครั้ง
+  | "lingAtk" // value = atk ที่เพิ่ม
+  | "lingHeal" // value = ฟื้นต้นรอบ
+  | "lingPen"; // value = เจาะเกราะที่เพิ่ม
 
 export interface Status {
   kind: StatusKind;
@@ -111,7 +120,7 @@ export interface Tower {
 /** พื้นที่บนกระดานที่อยู่หลายเทิร์น: พายุของฮิอิโระ, เมล็ด/ดอกไม้ของ God:Generator */
 export interface Zone {
   id: number;
-  kind: "storm" | "seed" | "flower";
+  kind: "storm" | "seed" | "flower" | "snow" | "doll" | "shadow";
   team: TeamId;
   ownerUid: string;
   center: Pos;
@@ -122,6 +131,11 @@ export interface Zone {
   growIn?: number;
   /** พายุฮิอิโระ: รอบที่ใช้ Ult (ขยับได้ 1 ครั้งในรอบถัดไป) · undefined = ขยับไปแล้ว/ขยับไม่ได้ */
   moveFrom?: number;
+  /** พื้นที่สี่เหลี่ยมผืนผ้า (เกล็ดหิมะของ Elisia): ครึ่งความกว้าง/สูง · ไม่มี = ใช้ radius */
+  rx?: number;
+  ry?: number;
+  /** เกล็ดหิมะ: ซ้อนกี่ชั้นแล้ว */
+  layers?: number;
 }
 
 export interface GameState {

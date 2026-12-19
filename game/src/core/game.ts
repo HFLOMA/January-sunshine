@@ -1,7 +1,10 @@
 // ตัวตัดสินกฎ: รับ state + command แล้วคืน state ใหม่ (ไม่แก้ของเดิม)
 // ไฟล์นี้จะย้ายไปรันบนเซิร์ฟเวอร์ได้ทั้งไฟล์ตอนทำออนไลน์
 import { CHARACTERS } from "../data/characters";
-import { FLOWER_TURNS, KITS, MAX_WAR, findSkill, flowerTick, plantSeed, stormTick, type SkillCtx, type SkillDef } from "../data/skills";
+import {
+  FLOWER_TURNS, KITS, MAX_WAR, cdKeyOf, cooldownFor, dollTick, findSkill, flowerTick, plantSeed, skillMana, statusExpired, stormTick,
+  type SkillCtx, type SkillDef,
+} from "../data/skills";
 import {
   cheb, dealDamage, declareWinner, footprint, getStatus, hasStatus, hasUnique, heal, log, nameOf, occupies, random,
   removeStatus, stats, type Ctx,
@@ -65,6 +68,8 @@ export function createGame(teams: Teams, seed = Date.now()): GameState {
   };
 }
 
+export const QUEEN_NO_ATTACK = "ราชินีเหมันต์: ตีปกติเปลี่ยนเป็น snowflakes";
+
 // ---------- ตัวช่วยถามสถานะ (UI ใช้ไฮไลต์ช่อง) ----------
 
 export function unitAt(state: GameState, pos: Pos): Unit | undefined {
@@ -108,7 +113,9 @@ function pendingOf(state: GameState, team: TeamId): Unit[] {
 
 export function canDoAction(state: GameState, unit: Unit, kind: ActionKind): boolean {
   // Titan Kay ult: เดินหรือตีปกติซ้ำในเทิร์นเดียวได้
-  const repeatOk = hasStatus(unit, "kayRage") && (kind === "move" || kind === "attack");
+  const repeatOk = (hasStatus(unit, "kayRage") && (kind === "move" || kind === "attack"))
+    // Harm ยืดหด ult ลึงค์เร็วรวด: ตีปกติได้ 2 ครั้ง
+    || (kind === "attack" && hasStatus(unit, "lingSpd") && unit.actionsUsed.filter((a) => a === "attack").length < 2);
   if (kind === "move" && hasStatus(unit, "rooted")) return false;
   return (
     canAct(state, unit) &&
@@ -184,20 +191,22 @@ export function isCounterUse(state: GameState, unit: Unit, skill: SkillDef): boo
 
 /** คืนข้อความ error ถ้าใช้สกิลไม่ได้ */
 export function skillBlocked(state: GameState, unit: Unit, skill: SkillDef): string | null {
+  const ctx = skillCtx({ state, events: [] }, unit);
+  const kind = skill.actionFor?.(ctx) ?? "skill";
   if (isCounterUse(state, unit, skill)) {
     if (state.winner || !unit.pos || hasStatus(unit, "stun")) return "ใช้ counter ไม่ได้ในตอนนี้";
   } else if ((skill.actions ?? 1) === 0) {
     if (!canAct(state, unit)) return "ใช้สกิลไม่ได้ในตอนนี้";
   } else {
-    if (!canDoAction(state, unit, "skill")) return "ใช้สกิลไม่ได้ในตอนนี้";
+    if (!canDoAction(state, unit, kind)) return "ใช้สกิลไม่ได้ในตอนนี้";
     if ((skill.actions ?? 1) > RULES.actionsPerTurn - unit.actionsUsed.length) return "action ไม่พอ";
   }
   if (skill.moves && tauntSource(state, unit)) return "โดนยั่วยุ ใช้สกิลเคลื่อนที่ไม่ได้";
   if (skill.moves && hasStatus(unit, "rooted")) return "ถูกตรึง ใช้สกิลเคลื่อนที่ไม่ได้";
-  const cd = unit.cooldowns[skill.id] ?? 0;
+  const cd = unit.cooldowns[cdKeyOf(skill)] ?? 0;
   if (cd > 0) return `ติดคูลดาวน์อีก ${cd} เทิร์น`;
-  if (unit.mana < skill.mana) return `มานาไม่พอ (ต้องใช้ ${skill.mana})`;
-  const ctx = skillCtx({ state, events: [] }, unit);
+  const mana = skillMana(unit, skill);
+  if (unit.mana < mana) return `มานาไม่พอ (ต้องใช้ ${mana})`;
   const custom = skill.canUse?.(ctx);
   if (custom) return custom;
   if (skill.targets && skill.targets(ctx).length === 0) return "ไม่มีเป้าในระยะ";
@@ -228,10 +237,21 @@ function basicAttack(ctx: Ctx, unit: Unit, target: Unit, free = false): void {
   const targets = unit.defId === "titanKay"
     ? [target, ...attackableTargets(s, unit).filter((t) => t !== target)]
     : [target];
+  const st = stats(unit);
+  // Harm ยืดหด S1: ตีทะลุ = โดนทุกศัตรูในแนวตรงเดียวกับเป้า (ในระยะตี) · ดูดเลือด 100%
+  const pierce = hasStatus(unit, "stretchFree");
+  if (pierce && unit.pos && target.pos && (unit.pos.x === target.pos.x || unit.pos.y === target.pos.y)) {
+    const dx = Math.sign(target.pos.x - unit.pos.x);
+    const dy = Math.sign(target.pos.y - unit.pos.y);
+    for (let i = 1; i <= st.range; i++) {
+      const v = unitAt(s, { x: unit.pos.x + dx * i, y: unit.pos.y + dy * i });
+      if (v && v.team !== unit.team && !targets.includes(v)) targets.push(v);
+    }
+  }
   const rage = hasStatus(unit, "kayRage");
   if (rage) lifesteal = 0.35 + 0.25 * targets.length; // v0.3
-  const st = stats(unit);
   lifesteal += st.lifesteal;
+  if (pierce) lifesteal += 1;
 
   log(ctx, `${nameOf(unit)} ตี ${targets.map(nameOf).join(", ")}${hits > 1 ? ` ×${hits}` : ""}`);
   for (const t of targets) if (unit.pos && t.pos) ctx.events.push({ type: "attacked", uid: unit.uid, from: { ...unit.pos }, to: { ...t.pos }, hits });
@@ -295,6 +315,7 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       const target = state.units.find((u) => u.uid === cmd.targetUid);
       if (!unit || !target) return { ok: false, reason: "ไม่พบตัวละคร" };
       if (!canDoAction(state, unit, "attack")) return { ok: false, reason: "โจมตีไม่ได้ในตอนนี้" };
+      if (hasStatus(unit, "iceQueen")) return { ok: false, reason: QUEEN_NO_ATTACK };
       if (!attackableTargets(state, unit).includes(target)) return { ok: false, reason: "เป้าอยู่นอกระยะ" };
       state.activeUid = unit.uid;
       basicAttack(ctx, unit, target);
@@ -305,6 +326,7 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       const unit = state.units.find((u) => u.uid === cmd.uid);
       if (!unit) return { ok: false, reason: "ไม่พบตัวละคร" };
       if (!canDoAction(state, unit, "attack")) return { ok: false, reason: "โจมตีไม่ได้ในตอนนี้" };
+      if (hasStatus(unit, "iceQueen")) return { ok: false, reason: QUEEN_NO_ATTACK };
       const tower = attackableTower(state, unit);
       if (!tower || tower.team !== cmd.tower) return { ok: false, reason: "ป้อมอยู่นอกระยะ" };
       state.activeUid = unit.uid;
@@ -331,12 +353,14 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       }
       const counter = isCounterUse(state, unit, skill);
       if (!counter) state.activeUid = unit.uid;
-      unit.mana -= skill.mana;
-      unit.cooldowns[skill.id] = skill.cooldown;
-      if (skill.cooldown > 0) unit.cooldowns[`${skill.id}#fresh`] = 1; // เทิร์นนี้ยังไม่นับ
-      if (skill.actions !== 0 && !counter) unit.actionsUsed.push("skill");
-      if (skill.actions === 2 && !counter) unit.actionsUsed.push("move");
       const sctx = skillCtx(ctx, unit);
+      unit.mana -= skillMana(unit, skill);
+      const cdKey = cdKeyOf(skill);
+      const cd = cooldownFor(state, unit, skill);
+      unit.cooldowns[cdKey] = cd;
+      if (cd > 0) unit.cooldowns[`${cdKey}#fresh`] = 1; // เทิร์นนี้ยังไม่นับ
+      if (skill.actions !== 0 && !counter) unit.actionsUsed.push(skill.actionFor?.(sctx) ?? "skill");
+      if (skill.actions === 2 && !counter) unit.actionsUsed.push("move");
       const tiles = skillArea(state, unit, skill, cmd.target);
       ctx.events.push({ type: "skillCast", uid: unit.uid, skillId: skill.id, tiles, from: unit.pos ? { ...unit.pos } : undefined, target: cmd.target });
       log(ctx, `{i:skill} ${nameOf(unit)} ใช้ ${skill.name}`);
@@ -475,7 +499,9 @@ function endActivation(ctx: Ctx, unit: Unit): void {
       if (s.fresh) s.fresh = false;
       else s.turns -= 1;
     }
+    const expired = u.statuses.filter((s) => s.turns <= 0);
     u.statuses = u.statuses.filter((s) => s.turns > 0);
+    for (const st of expired) statusExpired(ctx, u, st);
   }
 }
 
@@ -516,6 +542,13 @@ function startRound(ctx: Ctx): void {
     u.mana = Math.min(RULES.maxMana, u.mana + RULES.manaPerTurn);
 
     if (u.pos && hasStatus(u, "regenLost")) heal(ctx, u, (u.maxHp - u.hp) * 0.1);
+    const ling = u.pos && getStatus(u, "lingHeal");
+    if (ling) heal(ctx, u, ling.value ?? 0);
+    // Harm ยืดหด: ระยะตีปกติสุ่ม 2–4 ทุกรอบ
+    if (u.defId === "harmStretch") {
+      u.range = 2 + Math.floor(random(state) * 3);
+      if (u.pos) log(ctx, `${nameOf(u)} ระยะตีรอบนี้ ${u.range}`);
+    }
     if (u.pos && stats(u).regen > 0) heal(ctx, u, stats(u).regen);
     if (u.pos && hasUnique(u, "sunBurn")) {
       for (const e of state.units.filter((x) => x.pos && x.team !== u.team && cheb(x.pos, u.pos!) <= 1)) {
@@ -567,6 +600,11 @@ function startRound(ctx: Ctx): void {
     } else if (z.kind === "flower") {
       flowerTick(sctx, z);
       z.turnsLeft -= 1;
+    } else if (z.kind === "doll") {
+      dollTick(sctx, z);
+      z.turnsLeft -= 1;
+    } else {
+      z.turnsLeft -= 1; // เกล็ดหิมะ / เงา
     }
   }
   state.zones = state.zones.filter((z) => z.turnsLeft > 0);

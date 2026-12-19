@@ -28,6 +28,8 @@ const GI_FILE: Record<string, string> = {
   pantyMark: "underwear", pangkoDominant: "sunbeams", pangkoAromatic: "vortex", mesuMark: "snake", mesuFrenzy: "blood",
   tripleNext: "beer-stein", regenLost: "heart-plus", alcohol: "beer-bottle", taunted: "enrage", unstoppable: "moai",
   kayRage: "flame", antiHeal: "broken-heart",
+  frostCount: "vortex", iceQueen: "throne-king", charmed: "bleeding-eye", spdDown: "snail", stretchFree: "mailed-fist",
+  lingSpd: "wingfoot", lingAtk: "mailed-fist", lingHeal: "heart-plus", lingPen: "fangs", snow: "vortex",
   // เหตุการณ์ / ของบนกระดาน
   crit: "bright-explosion", kill: "skull-crossed-bones", monster: "paw-print", zuse: "lightning-helix", win: "trophy",
   storm: "tornado", curse: "bleeding-eye", blast: "spiky-explosion", bloom: "daisy", seed: "seedling", sun: "sun",

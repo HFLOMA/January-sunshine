@@ -159,12 +159,21 @@ export function stats(u: Unit): Stats {
   if (war >= 4) atk += 1;
   if (hasStatus(u, "kayRage")) def += 2; // patch v0.3 (เดิม +1)
 
+  // Harm: chainsaw passive เสียงเลื่อยคลั่ง: มีสถานะใด ๆ ติดตัว (บัฟหรือดีบัฟ) → spd +2 atk +1 def +1 ดูดเลือด 20%
+  let lifesteal = it.lifesteal;
+  if (u.defId === "harmChainsaw" && u.statuses.length) { spd += 2; atk += 1; def += 1; lifesteal += 0.2; }
+  // Harm: ยืดหด ult (ลึงค์ไร้ลักษณ์) + S1
+  spd += getStatus(u, "lingSpd")?.value ?? 0;
+  atk += getStatus(u, "lingAtk")?.value ?? 0;
+  if (hasStatus(u, "stretchFree")) range += 2;
+  spd -= getStatus(u, "spdDown")?.value ?? 0;
+
   const slow = getStatus(u, "slow");
   if (slow) spd = Math.floor(spd * (1 - (slow.value ?? 0)));
 
   return {
     atk: round1(atk), def: Math.max(0, def), spd: Math.max(0, spd), range,
-    pen: it.pen, crit: Math.min(1, it.crit), critDmg: it.critDmg, lifesteal: it.lifesteal,
+    pen: it.pen + (getStatus(u, "lingPen")?.value ?? 0), crit: Math.min(1, it.crit), critDmg: it.critDmg, lifesteal,
     monsterDmg: it.monsterDmg, regen: it.regen,
   };
 }
@@ -190,6 +199,7 @@ export function dealDamage(ctx: Ctx, src: Unit, target: Unit, raw: number, opts:
   let effDef = Math.max(0, stats(target).def - (opts.pen ?? atkSt.pen));
   if (hasUnique(src, "penPct40")) effDef *= 0.6; // คมเขี้ยวจอมมาร
   let dmg = opts.trueDamage ? round1(raw) : calcDamage(raw, effDef);
+  if (!opts.trueDamage && hasStatus(target, "iceQueen")) dmg = round1(dmg * 0.8); // Elisia ult: ลดดาเมจ 20%
 
   const shield = getStatus(target, "shield");
   if (shield && (shield.value ?? 0) > 0) {
@@ -246,6 +256,9 @@ export function heal(ctx: Ctx, u: Unit, amount: number): void {
 
 export function kill(ctx: Ctx, killer: Unit, target: Unit): void {
   const s = ctx.state;
+  // Ariana ult: ตัวที่โดนควบคุมตาย → กลับฝั่งเดิมก่อนนับการฆ่า
+  const charm = getStatus(target, "charmed");
+  if (charm) target.team = charm.value === 0 ? "A" : "B";
   // เมซู S2: เป้าที่โดนเครื่องหมายตาย → รีเซ็ต cd S1 ของเมซู
   const mark = getStatus(target, "mesuMark");
   const mesu = mark && s.units.find((u) => u.uid === mark.source);
@@ -259,6 +272,7 @@ export function kill(ctx: Ctx, killer: Unit, target: Unit): void {
   target.pos = null;
   target.statuses = [];
   ctx.events.push({ type: "died", uid: target.uid });
+  arianaCurse(ctx, target);
   if (killer.team === "N") return;
   const team = killer.team;
 
@@ -296,6 +310,33 @@ export function kill(ctx: Ctx, killer: Unit, target: Unit): void {
     }
   }
   if (s.kills[team] >= RULES.killsToWin) declareWinner(ctx, team, "ฆ่าครบ");
+}
+
+// ---------- Ariana passive: ราชวงศ์ต้องสาป ----------
+
+/** คำสาปครบเท่านี้ → ลด cd ทุกสกิล (ไฟล์ตัวละคร: 10/25/35/40 → 10/20/30/35%) */
+const CURSE_STEPS: [number, number][] = [[40, 0.35], [35, 0.3], [25, 0.2], [10, 0.1]];
+
+export function curseCdCut(u: Unit): number {
+  const n = u.stacks.curse ?? 0;
+  for (const [need, cut] of CURSE_STEPS) if (n >= need) return cut;
+  return 0;
+}
+
+/** มีตัวตาย: ตัวละคร +5 คำสาป มอนสเตอร์ป่า +1 · ⚠️ ทุก 3 คำสาปฟื้นเลือดและมานา 2 (เดาว่าได้เองอัตโนมัติ) */
+function arianaCurse(ctx: Ctx, dead: Unit): void {
+  const gain = CHARACTERS[dead.defId].monster ? 1 : 5;
+  for (const a of ctx.state.units) {
+    if (a.defId !== "ariana" || a === dead) continue;
+    const before = a.stacks.curse ?? 0;
+    a.stacks.curse = before + gain;
+    const procs = Math.floor(a.stacks.curse / 3) - Math.floor(before / 3);
+    log(ctx, `  {i:curse} ${nameOf(a)} ได้ ${gain} คำสาป (รวม ${a.stacks.curse})`);
+    if (a.pos && procs > 0) {
+      heal(ctx, a, 2 * procs);
+      a.mana += 2 * procs;
+    }
+  }
 }
 
 export function declareWinner(ctx: Ctx, team: TeamId, why: string): void {

@@ -69,6 +69,43 @@ CHARACTERS.titanKay = {
   color: "#9b2226",
 };
 
+// 4 ตัวใหม่ (เอกสารตัวละครของเพื่อน 2569-12-20) · ยังไม่มีรูป portrait ใช้โมเดล 3D แทน
+CHARACTERS.elisha = {
+  id: "elisha",
+  name: "Elisia",
+  roles: ["mage"],
+  species: ["human"],
+  hp: 19, atk: 2, def: 0, spd: 3, range: 3,
+  color: "#8ecae6",
+};
+
+CHARACTERS.ariana = {
+  id: "ariana",
+  name: "Ariana",
+  roles: ["mage", "assassin"],
+  species: ["evil", "human"],
+  hp: 18, atk: 2, def: 0, spd: 3, range: 2 /* ⚠️ เอกสารไม่ได้เขียนระยะตี */,
+  color: "#5e548e",
+};
+
+CHARACTERS.harmChainsaw = {
+  id: "harmChainsaw",
+  name: "Harm: chainsaw",
+  roles: ["fighter"],
+  species: ["harm", "human"],
+  hp: 23, atk: 2, def: 1, spd: 2, range: 1 /* ⚠️ เอกสารไม่ได้เขียนระยะตี */,
+  color: "#bc4749",
+};
+
+CHARACTERS.harmStretch = {
+  id: "harmStretch",
+  name: "Harm: ยืดหด",
+  roles: ["support", "assassin"],
+  species: ["harm", "human"],
+  hp: 26, atk: 2, def: 0, spd: 3, range: 3, // ระยะตีสุ่ม 2–4 ทุกรอบ (game.ts startRound)
+  color: "#f2a65a",
+};
+
 /** มอนสเตอร์ป่า (ตามรูปแผนที่): ไม่ตีกลับ ฆ่าแล้วได้เงิน */
 export const MONSTERS: Record<string, CharacterDef> = {
   monsterMid: {

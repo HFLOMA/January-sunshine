@@ -12,7 +12,8 @@ import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable, laneOf } from "../da
 import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 import type { Highlights } from "./BoardView";
 import { Ambient, WIND, windMaterial, type AmbientSpots } from "./ambient";
-import { FxLayer, pantyOrbit, stormDeco, lotusDeco, PANGKO_JUMP, goldAura, rootChains, stunStars, type Deco, MESU_DASH, snakeEye, hairSnakes, mugOrbit, healMotes, boozeSwirl } from "./skillFx";
+import { FxLayer, pantyOrbit, stormDeco, lotusDeco, PANGKO_JUMP, goldAura, rootChains, stunStars, type Deco, MESU_DASH, snakeEye, hairSnakes, mugOrbit, healMotes, boozeSwirl,
+  snowFieldDeco, dollDeco, shadowDeco, iceBlock, frostAura, charmHalo, buffAura, LING_COLORS } from "./skillFx";
 
 /** ความสูงผิวช่องที่เดินได้ */
 const TOP = 0.5;
@@ -49,6 +50,66 @@ function smoothNoise(x: number, y: number): number {
   return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
 }
 
+
+/** ผิวน้ำ (ฐานของสะพานโค้ง) */
+const WATER_TOP = 0.08;
+
+/** สะพานโค้งของกำแพงป้อมช่วงข้ามแม่น้ำ: ตัวสะพานเว้าเป็นซุ้มครึ่งวง + ขอบซุ้มสีเข้ม (ทรงเหลี่ยมนิด ๆ ให้เข้ากับ voxel) */
+function archBridge(width: number, height: number, stone: string, z: number, cx: number): THREE.Mesh[] {
+  const r = Math.max(0.2, Math.min(width / 2 - 0.22, height - 0.2));
+  const half = width / 2;
+  const body = new THREE.Shape();
+  body.moveTo(-half, 0);
+  body.lineTo(-r, 0);
+  body.absarc(0, 0, r, Math.PI, 0, true);
+  body.lineTo(half, 0);
+  body.lineTo(half, height);
+  body.lineTo(-half, height);
+  body.closePath();
+  const band = new THREE.Shape();
+  band.moveTo(-r - 0.12, 0);
+  band.absarc(0, 0, r + 0.12, Math.PI, 0, true);
+  band.lineTo(r, 0);
+  band.absarc(0, 0, r, 0, Math.PI, false);
+  band.closePath();
+  const make = (shape: THREE.Shape, depth: number, color: THREE.ColorRepresentation) => {
+    const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 7 });
+    geo.translate(0, 0, -depth / 2);
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, flatShading: true }));
+    m.position.set(cx, WATER_TOP, z);
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  };
+  return [make(body, 0.8, stone), make(band, 0.84, shade(stone, -0.14))];
+}
+
+/** ป้ายช่องเกิด: คริสตัลสีทีมลอยเหนือช่อง ขอบเข้ม + วงสีทีมที่พื้น (แทนไอคอนหมุดแบบแอป ให้เข้ากับฉาก voxel) */
+const gemGeo = new THREE.OctahedronGeometry(0.17, 0);
+const ringGeo = new THREE.RingGeometry(0.26, 0.34, 4).rotateX(-Math.PI / 2).rotateY(Math.PI / 4);
+const spawnMats = new Map<string, THREE.Material[]>();
+function spawnArrow(team: Side): THREE.Group {
+  let mats = spawnMats.get(team);
+  if (!mats) {
+    mats = [
+      new THREE.MeshLambertMaterial({ color: TEAM_COLOR[team], flatShading: true, emissive: shade(TEAM_COLOR[team], -0.25) }),
+      new THREE.MeshBasicMaterial({ color: "#2b1d0e", side: THREE.BackSide }),
+      new THREE.MeshBasicMaterial({ color: TEAM_COLOR[team], transparent: true, opacity: 0.85, depthWrite: false }),
+    ];
+    spawnMats.set(team, mats);
+  }
+  const [main, ink, ring] = mats;
+  const g = new THREE.Group();
+  const gem = new THREE.Mesh(gemGeo, main);
+  gem.scale.set(1, 1.5, 1);
+  gem.position.y = 0.42;
+  const edge = new THREE.Mesh(gemGeo, ink);
+  edge.scale.set(1.22, 1.7, 1.22);
+  edge.position.y = 0.42;
+  const base = new THREE.Mesh(ringGeo, ring);
+  base.position.y = 0.02;
+  g.add(edge, gem, base);
+  return g;
+}
 
 function shade(hex: string, amt: number): THREE.Color {
   const c = new THREE.Color(hex);
@@ -108,9 +169,21 @@ const DECOS: [status: string, make: (head: number) => Deco][] = [
   ["tripleNext", () => mugOrbit()],
   ["regenLost", () => healMotes()],
   ["alcohol", () => boozeSwirl()],
+  ["frozen", () => iceBlock()], // stun จาก passive Elisia (ไม่ใช่สถานะจริง · คิดใน syncUnits)
+  ["iceQueen", () => frostAura()],
+  ["charmed", (h) => charmHalo(h)],
+  ["stretchFree", () => buffAura("#f2a65a")],
+  ["lingSpd", () => buffAura(LING_COLORS.lingSpd)],
+  ["lingAtk", () => buffAura(LING_COLORS.lingAtk)],
+  ["lingHeal", () => buffAura(LING_COLORS.lingHeal)],
+  ["lingPen", () => buffAura(LING_COLORS.lingPen)],
 ];
 /** ของที่ติดกับโมเดลตรงหัว (ที่เหลืออยู่ที่เท้า) */
-const HEAD_DECOS = new Set(["stun", "mesuMark", "mesuFrenzy"]);
+const HEAD_DECOS = new Set(["stun", "mesuMark", "mesuFrenzy", "charmed"]);
+/** Ult Harm ยืดหด: ปุ่มไหนให้บัฟอะไร */
+const LING_OF: Record<string, string> = {
+  "harmStretch.ult": "lingSpd", "harmStretch.ult2": "lingAtk", "harmStretch.ult3": "lingHeal", "harmStretch.ult4": "lingPen",
+};
 
 /** เวลากระโดด 1 ช่อง (วินาที) / ความสูง (หน่วยช่อง) */
 const HOP_TIME = 0.2;
@@ -161,6 +234,8 @@ export class BoardView3D {
   private storms = new Map<number, Deco>();
   /** ดอกไม้ God:Generator บนกระดาน (ตาม zone id) */
   private lotuses = new Map<number, Deco>();
+  /** ของค้างของพื้นที่สกิลตัวใหม่ (เกล็ดหิมะ / ตุ๊กตา / เงา) · key = ชนิด+ขนาด (ขนาดเปลี่ยน = สร้างใหม่) */
+  private zoneDecos = new Map<number, { d: Deco; key: string }>();
   /** เมล็ด/ดอกไม้ที่วาดอยู่ตอนนี้ (Ult ใช้หาจุดระเบิด เพราะ state ใหม่ลบไปแล้ว) */
   private bloomSites: { center: Pos; owner: string }[] = [];
   private lastSites: { center: Pos; owner: string }[] = [];
@@ -725,6 +800,48 @@ export class BoardView3D {
         this.fxl.ggUlt(c, sites);
         break;
       }
+      case "elisha.s1":
+      case "elisha.free": {
+        // เกล็ดรวมกัน: กลางวง = กลางพื้นที่ที่โดน (ไม่ใช่จุดที่กด)
+        const xs = e.tiles.map((p) => p.x);
+        const ys = e.tiles.map((p) => p.y);
+        const c = { x: Math.round((Math.min(...xs) + Math.max(...xs)) / 2), y: Math.round((Math.min(...ys) + Math.max(...ys)) / 2) };
+        const layers = Math.max(1, Math.round((Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys)) / 2) - 1);
+        this.fxl.elishaSnow(from, e.tiles.length ? c : e.target ?? from, e.tiles, layers);
+        break;
+      }
+      case "elisha.s2": this.fxl.elishaRough(from, e.target ?? from, e.tiles); break;
+      case "elisha.ult": this.fxl.elishaUlt(from); break;
+      case "elisha.cancel": this.fxl.elishaCancel(from); break;
+      case "ariana.s1": this.fxl.arianaDoll(from, e.target ?? from, e.tiles); break;
+      case "ariana.s2":
+        if (!land) return false;
+        this.dashes.add(e.uid);
+        this.fxl.arianaShadow(from, land, e.tiles);
+        break;
+      case "ariana.return":
+        if (!land) return false;
+        this.dashes.add(e.uid);
+        this.fxl.arianaReturn(from, land);
+        break;
+      case "ariana.ult": this.fxl.arianaUlt(from, e.target ?? from); break;
+      case "harmChainsaw.s1": this.fxl.chainsawLove(from, e.tiles); break;
+      case "harmChainsaw.s2":
+        if (land) this.dashes.add(e.uid);
+        this.fxl.chainsawSlide(from, land ?? from, opts.hits?.[0]);
+        break;
+      case "harmChainsaw.ult": this.fxl.chainsawUlt(from, e.target ?? from); break;
+      case "harmStretch.s1": this.fxl.stretchFree(from); break;
+      case "harmStretch.s2":
+        if (land) this.dashes.add(e.uid);
+        this.fxl.stretchLove(from, e.target ?? from, !land && !opts.hits?.length);
+        break;
+      case "harmStretch.ult":
+      case "harmStretch.ult2":
+      case "harmStretch.ult3":
+      case "harmStretch.ult4":
+        this.fxl.stretchUlt(from, e.tiles, LING_COLORS[LING_OF[e.skillId]]);
+        break;
       default: return false;
     }
     this.loop();
@@ -847,7 +964,7 @@ export class BoardView3D {
     this.dynamic.clear();
 
     const prevSites = this.bloomSites;
-    this.bloomSites = state.zones.filter((z) => z.kind !== "storm").map((z) => ({ center: z.center, owner: z.ownerUid }));
+    this.bloomSites = state.zones.filter((z) => z.kind === "seed" || z.kind === "flower").map((z) => ({ center: z.center, owner: z.ownerUid }));
     if (prevSites.length) this.lastSites = prevSites;
     const flowers = new Set<number>();
     for (const z of state.zones) {
@@ -867,9 +984,13 @@ export class BoardView3D {
         this.icon(z.center, String(z.growIn), TOP + 0.75, 0.3);
         continue;
       }
-      const color = z.kind === "storm" ? "#f08cbc" : "#ff8fc8"; // ดอกไม้ = ชมพูบัว (ตามม็อกอัป)
-      for (let dy = -z.radius; dy <= z.radius; dy++)
-        for (let dx = -z.radius; dx <= z.radius; dx++) {
+      if (z.kind === "shadow") continue;
+      // ดอกไม้ = ชมพูบัว (ตามม็อกอัป) · เกล็ดหิมะ = ฟ้าน้ำแข็ง · ตุ๊กตา = ม่วงคำสาป
+      const color = z.kind === "storm" ? "#f08cbc" : z.kind === "snow" ? "#9fd8f5" : z.kind === "doll" ? "#a884d6" : "#ff8fc8";
+      const rx = z.rx ?? z.radius;
+      const ry = z.ry ?? z.radius;
+      for (let dy = -ry; dy <= ry; dy++)
+        for (let dx = -rx; dx <= rx; dx++) {
           const p = { x: z.center.x + dx, y: z.center.y + dy };
           if (p.x >= 0 && p.y >= 0 && p.x < state.width && p.y < state.height) this.mark(p, color, 0.32);
         }
@@ -891,12 +1012,36 @@ export class BoardView3D {
       d.userData.to = to;
     }
     for (const [id, d] of this.storms) if (!alive.has(id)) { this.scene.remove(d); d.userData.dispose(); this.storms.delete(id); }
+    // เกล็ดหิมะ / ตุ๊กตา / เงา: สร้างตามชนิด+ขนาด · ย้ายแบบนุ่ม ๆ (ตุ๊กตาเดินได้)
+    const zAlive = new Set<number>();
+    for (const z of state.zones) {
+      if (z.kind !== "snow" && z.kind !== "doll" && z.kind !== "shadow") continue;
+      zAlive.add(z.id);
+      const key = `${z.kind}:${z.rx ?? z.radius}:${z.ry ?? z.radius}`;
+      let rec = this.zoneDecos.get(z.id);
+      const to = this.world(z.center, 0);
+      if (rec && rec.key !== key) { this.scene.remove(rec.d); rec.d.userData.dispose(); rec = undefined; }
+      if (!rec) {
+        const d = z.kind === "snow" ? snowFieldDeco(z.rx ?? 1, z.ry ?? 1) : z.kind === "doll" ? dollDeco() : shadowDeco();
+        d.position.set(to.x, d.position.y, to.z);
+        rec = { d, key };
+        this.zoneDecos.set(z.id, rec);
+        this.scene.add(d);
+      }
+      rec.d.userData.to = to;
+    }
+    for (const [id, r] of this.zoneDecos) if (!zAlive.has(id)) { this.scene.remove(r.d); r.d.userData.dispose(); this.zoneDecos.delete(id); }
     for (const [id, d] of this.lotuses) if (!flowers.has(id)) { this.scene.remove(d); d.userData.dispose(); this.lotuses.delete(id); }
 
     for (const p of hl.moves) { this.mark(p, "#2ecc40", 0.62, TOP + 0.02, 0.9); this.outline(p, "#1b7a2a"); }
     for (const p of hl.attackRange ?? []) this.mark(p, "#ff3b30", 0.2);
     for (const p of hl.plantPick ?? []) { this.mark(p, "#6a994e", 0.5); this.icon(p, "seed"); }
-    for (const p of hl.spawnPick ?? []) { this.mark(p, "#2ecc71", 0.6); this.icon(p, "pin"); }
+    for (const p of hl.spawnPick ?? []) {
+      this.mark(p, "#2ecc71", 0.45);
+      const a = spawnArrow(state.activeTeam);
+      a.position.copy(this.world(p, TOP + 0.12));
+      this.dynamic.add(a);
+    }
     for (const p of hl.skillTiles) this.mark(p, "#9b5de5", 0.5, TOP + 0.02, 0.88);
     for (const p of hl.preview) {
       this.mark(p, hl.previewColor ?? "#ff3b30", 0.55, TOP + 0.03);
@@ -928,8 +1073,20 @@ export class BoardView3D {
       const w = Math.max(...xs) - Math.min(...xs) + 1;
       const z = t.tiles[0].y;
       const h = alive ? 0.55 : 0.25;
-      // กำแพง + ใบเสมา
-      box(g, cx, TOP + h / 2, z, w - 0.1, h, 0.8, stone);
+      // กำแพง + ใบเสมา · ช่วงที่ข้ามแม่น้ำเป็นสะพานโค้ง (น้ำไหลลอดใต้ซุ้ม)
+      const x0 = Math.min(...xs);
+      for (let i = 0; i < w;) {
+        const wet = !isWalkable({ x: x0 + i, y: z });
+        let j = i;
+        while (j < w && !isWalkable({ x: x0 + j, y: z }) === wet) j++;
+        const sw = j - i;
+        const sx = x0 + i + sw / 2 - 0.5;
+        const l = x0 + i - 0.5 + (i === 0 ? 0.05 : 0);
+        const r = x0 + j - 0.5 - (j === w ? 0.05 : 0);
+        if (!wet) box(g, (l + r) / 2, TOP + h / 2, z, r - l, h, 0.8, stone);
+        else g.add(...archBridge(sw, TOP + h - WATER_TOP, stone, z, sx));
+        i = j;
+      }
       box(g, cx, TOP + h - 0.07, z, w - 0.05, 0.16, 0.86, shade(main, 0.1)); // สูงกว่ากำแพงนิด กันผิวซ้อนระดับเดียวกัน (กะพริบตอนเลื่อนกล้อง)
       if (alive) {
         for (let i = 0; i < w * 2; i++) {
@@ -1015,8 +1172,10 @@ export class BoardView3D {
         this.setStone(obj, stone);
         this.fxl.petrify(u.pos, !stone);
       }
+      // พาสซีฟ Elisia: stun แบบ "แช่แข็ง" = ก้อนน้ำแข็งครอบ (ไม่มีดาว)
+      const frozen = u.statuses.some((x) => x.kind === "stun" && x.source === "elisha.freeze");
       for (const [k, make] of DECOS) {
-        const on = hasStatus(u, k as never) && !(k === "stun" && stone);
+        const on = k === "frozen" ? frozen : hasStatus(u, k as never) && !(k === "stun" && (stone || frozen));
         const d = obj.decos.get(k);
         if (on && !d) {
           // ดาว stun ติดไปกับโมเดล (โมเดลเอนหลัง หัวไม่ได้อยู่ตรงเหนือเท้า) · อย่างอื่นอยู่ที่เท้า
@@ -1307,7 +1466,7 @@ export class BoardView3D {
         this.decoCount = 0;
         for (const u of this.units.values()) for (const d of u.decos.values()) { d.userData.tick(now / 1000); this.decoCount++; }
         for (const d of this.lotuses.values()) { d.userData.tick(now / 1000); this.decoCount++; }
-        for (const d of this.storms.values()) {
+        for (const d of [...this.storms.values(), ...[...this.zoneDecos.values()].map((r) => r.d)]) {
           const to = d.userData.to as THREE.Vector3;
           d.position.x += (to.x - d.position.x) * Math.min(1, dt * 4);
           d.position.z += (to.z - d.position.z) * Math.min(1, dt * 4);
