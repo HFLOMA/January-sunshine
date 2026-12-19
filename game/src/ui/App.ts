@@ -29,7 +29,7 @@ export const AMBIENT_KEY = "js-ambient-v2";
 export const ambientPref = () => localStorage.getItem(AMBIENT_KEY) !== "0";
 
 /** act = เดิน/ตีจากการกดกระดาน · plant = God:Generator วางเมล็ด */
-type Mode = "act" | "plant";
+type Mode = "act" | "plant" | "attack"; // attack = กดปุ่มตีธรรมดาแล้ว รอเลือกเป้า
 type Menu = null | "main" | "skills";
 
 // {i:ชื่อ} = ไอคอน (แปลงด้วย withIcons)
@@ -410,6 +410,7 @@ export class App {
     const hl: Highlights = {
       selected: sel,
       moves: sel && !aim && this.mode === "act" && this.myTurn() && can("move") ? reachableTiles(s, sel) : [],
+      // โหมดตี: โชว์แค่เป้าที่ตีได้ (ซ่อนช่องเดิน จะได้ไม่สับสน)
       targets: sel && !aim && this.myTurn() && can("attack") ? attackableTargets(s, sel) : [],
       tower: sel && !aim && this.myTurn() && can("attack") ? attackableTower(s, sel)?.team : undefined,
       skillTiles,
@@ -483,6 +484,7 @@ export class App {
       if (tower && tower.team !== sel.team && attackableTower(s, sel)) return this.sendAction({ type: "attackTower", uid: sel.uid, tower: tower.team });
       if (clicked && attackableTargets(s, sel).includes(clicked)) return this.sendAction({ type: "attack", uid: sel.uid, targetUid: clicked.uid });
     }
+    if (this.mode === "attack") { this.mode = "act"; this.message = ""; } // กดที่อื่นตอนเล็งตี = ยกเลิก
     if (clicked) this.inspectUid = clicked.uid; // คลิกตัวอื่น = ดูข้อมูล
     else if (sel && this.mode === "plant") this.mode = "act"; // กดที่อื่นระหว่างวางเมล็ด = กลับไปเดิน/ตี
     this.render();
@@ -537,7 +539,38 @@ export class App {
     if (this.aimingSkill) return this.cancelSkill();
     if (this.menu === "skills") { this.setMenu("main"); return this.render(); }
     if (this.menu) { this.setMenu(null); return this.render(); }
-    if (this.mode === "plant") { this.mode = "act"; this.render(); }
+    if (this.mode === "plant" || this.mode === "attack") { this.mode = "act"; this.message = ""; this.render(); }
+  }
+
+  /** ปุ่มตีธรรมดา: ทำไมกดไม่ได้ (undefined = กดได้) */
+  private attackBlocked(sel: Unit): string | undefined {
+    const s = this.state();
+    if (!canDoAction(s, sel, "attack")) return "ตีไปแล้วตานี้";
+    if (!attackableTargets(s, sel).length && !attackableTower(s, sel)) return "ไม่มีศัตรูในระยะ";
+    return undefined;
+  }
+
+  /** กดปุ่มตีธรรมดา: เป้าเดียว = ตีเลย · หลายเป้า = ให้เลือก (กดซ้ำ = ยกเลิก) */
+  private onAttackButton(): void {
+    const s = this.state();
+    const sel = this.selected();
+    if (!sel || this.attackBlocked(sel)) return;
+    if (this.mode === "attack") return this.back();
+    if (this.aimingSkill) this.cancelSkill();
+    this.setMenu(null);
+    this.mode = "attack";
+    const n = attackableTargets(s, sel).length + (attackableTower(s, sel) ? 1 : 0);
+    this.message = n > 1 ? "เลือกศัตรูที่จะตี (กรอบแดง) · คลิกขวา/Esc = ยกเลิก" : "กดศัตรูที่กรอบแดงเพื่อตี · คลิกขวา/Esc = ยกเลิก";
+    this.render();
+  }
+
+  private attackButtonHtml(sel: Unit, cls: string): string {
+    const why = this.attackBlocked(sel);
+    const st = stats(sel);
+    const name = cls === "sb-btn" ? `<span class="sb-name">ตีธรรมดา</span>` : "ตีธรรมดา";
+    const info = cls === "sb-btn" ? `<span class="sb-short">ดาเมจ ${st.atk} · ระยะ ${st.range}</span>` : `<span class="r-short">ดาเมจ ${st.atk} · ระยะ ${st.range}</span>`;
+    return `<button class="${cls} ${this.mode === "attack" ? "aiming" : ""}" data-attack ${why ? "disabled" : ""} title="${why ?? "ตีศัตรูในระยะ 1 ครั้ง"}">
+      <b>${ico("attack")}</b> ${name} ${info}<small>ไม่ใช้มานา${why ? ` · ${why}` : ""}</small></button>`;
   }
 
   /** ปุ่ม counter ตอนเป็นเทิร์นศัตรู (เช่น Bluescape S2) */
@@ -574,6 +607,7 @@ export class App {
     if (!sel) return;
     this.setMenu(null);
     if (this.aimingSkill === skillId) return this.cancelSkill();
+    if (this.mode === "attack") this.mode = "act";
     const skill = findSkill(sel.defId, skillId)!;
     this.aimingSkill = skillId;
     this.aimTarget = null;
@@ -733,14 +767,14 @@ export class App {
     el.hidden = !show;
     if (!show || !sel) { el.innerHTML = ""; return; }
     const kit = KITS[sel.defId];
-    const rows = (kit?.skills ?? []).map((sk, i) => {
+    const rows = [this.attackButtonHtml(sel, "sb-btn"), ...(kit?.skills ?? []).map((sk, i) => {
       const why = skillBlocked(s, sel, sk);
       const cd = sel.cooldowns[sk.id] ?? 0;
       return `<button class="sb-btn ${this.aimingSkill === sk.id ? "aiming" : ""}" data-skill="${sk.id}" ${why ? "disabled" : ""} title="${why ?? sk.desc}">
         <b>${["S1", "S2", "Ult"][i] ?? "+"}</b> <span class="sb-name">${sk.name}</span>
         ${sk.short ? `<span class="sb-short">${sk.short}</span>` : ""}
         <small>${ico("mana")}${sk.mana}${cd ? ` · ${ico("cooldown")}${cd}` : ""}</small></button>`;
-    });
+    })];
     if (sel.defId === "godGenerator") {
       const n = plantTiles(s, sel).length;
       rows.push(`<button class="sb-btn" data-plant ${n ? "" : "disabled"}>${ico("seed")} <span class="sb-name">วางเมล็ด</span>
@@ -753,6 +787,7 @@ export class App {
       b.onmouseleave = () => { this.hoverSkill = null; this.renderBoard(); };
     });
     el.querySelector<HTMLButtonElement>("[data-plant]")?.addEventListener("click", this.guard(() => { this.setMenu(null); this.mode = "plant"; this.render(); }));
+    el.querySelector<HTMLButtonElement>("[data-attack]")?.addEventListener("click", this.guard(() => this.onAttackButton()));
   }
 
   // ---------- เมนูรอบตัว + การ์ดตอนชี้ ----------
@@ -778,14 +813,14 @@ export class App {
     } else {
       el.className = "radial list";
       const kit = KITS[sel.defId];
-      const rows = (kit?.skills ?? []).map((sk, i) => {
+      const rows = [this.attackButtonHtml(sel, "r-row"), ...(kit?.skills ?? []).map((sk, i) => {
         const why = skillBlocked(s, sel, sk);
         const cd = sel.cooldowns[sk.id] ?? 0;
         return `<button class="r-row" data-skill="${sk.id}" ${why ? "disabled" : ""} title="${why ?? sk.desc}">
           <b>${["S1", "S2", "Ult"][i] ?? "+"}</b> ${sk.name}
           ${sk.short ? `<span class="r-short">${sk.short}</span>` : ""}
           <small>${ico("mana")}${sk.mana}${cd ? ` · ${ico("cooldown")}${cd}` : ""}${why ? ` · ${why}` : ""}</small></button>`;
-      });
+      })];
       if (sel.defId === "godGenerator") {
         const n = plantTiles(s, sel).length;
         rows.push(`<button class="r-row" data-m="plant" ${n ? "" : "disabled"}>${ico("seed")} วางเมล็ด <small>เหลือ ${sel.stacks.seeds ?? 0}${n ? "" : " · ต้องเดินก่อน"}</small></button>`);
@@ -808,6 +843,7 @@ export class App {
       b.onmouseenter = () => { this.hoverSkill = b.dataset.skill!; this.renderBoard(); };
       b.onmouseleave = () => { this.hoverSkill = null; this.renderBoard(); };
     });
+    el.querySelector<HTMLButtonElement>("[data-attack]")?.addEventListener("click", this.guard(() => this.onAttackButton()));
     this.placeMenu();
   }
 
