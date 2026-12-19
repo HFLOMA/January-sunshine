@@ -4,7 +4,7 @@
 // ใช้ได้ 2 แบบ: ico() = SVG ใน HTML · drawIcon() = วาดลง canvas ทันที (Path2D ไม่ต้องรอโหลดรูป)
 import {
   Map as LMap, ScrollText, Info, X, ShoppingCart, Backpack, Undo2, Square, Sparkles, MapPin, Check,
-  Play, Hourglass, Droplet, Globe, Monitor, Cuboid, Grid2x2, WifiOff, ArrowLeftRight, Pointer, CircleCheck, CircleX,
+  Play, Hourglass, Leaf, Droplet, Globe, Monitor, Cuboid, Grid2x2, WifiOff, ArrowLeftRight, Pointer, CircleCheck, CircleX,
 } from "lucide";
 
 type LucideNode = [string, Record<string, string | number>][];
@@ -13,7 +13,7 @@ const LUCIDE: Record<string, LucideNode> = {
   map: LMap, log: ScrollText, info: Info, close: X, shop: ShoppingCart, bag: Backpack, back: Undo2, end: Square,
   skill: Sparkles, pin: MapPin, check: Check, play: Play, cooldown: Hourglass, mana: Droplet,
   online: Globe, local: Monitor, view3d: Cuboid, view2d: Grid2x2, offline: WifiOff, sell: ArrowLeftRight,
-  tap: Pointer, ok: CircleCheck, cancel: CircleX,
+  tap: Pointer, ok: CircleCheck, cancel: CircleX, leaf: Leaf,
 } as unknown as Record<string, LucideNode>;
 
 // ชื่อเรียก → ไฟล์ใน assets/gi

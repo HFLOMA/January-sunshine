@@ -11,6 +11,7 @@ import { BOARD_STATUS, drawIcon, fillIconText, hasIcon } from "./icons";
 import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable, laneOf } from "../data/map";
 import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 import type { Highlights } from "./BoardView";
+import { Ambient, WIND, windMaterial, type AmbientSpots } from "./ambient";
 import { FxLayer, PANGKO_JUMP, goldAura, rootChains, stunStars, type Deco } from "./skillFx";
 
 /** ความสูงผิวช่องที่เดินได้ */
@@ -41,7 +42,8 @@ function shade(hex: string, amt: number): THREE.Color {
   return c.setHSL(hsl.h, hsl.s, Math.min(1, Math.max(0, hsl.l + amt)));
 }
 
-interface Box { x: number; y: number; z: number; sx: number; sy: number; sz: number; color: THREE.Color }
+interface Box { x: number; y: number; z: number; sx: number; sy: number; sz: number; color: THREE.Color; wind: number }
+type AddBox = (x: number, y: number, z: number, sx: number, sy: number, sz: number, c: THREE.Color | string, wind?: number) => void;
 
 type Fx =
   | { kind: "flash"; tiles: Pos[]; color: string; t0: number; dur: number; obj?: THREE.Group }
@@ -125,12 +127,20 @@ export class BoardView3D {
   private bigJumps = new Set<string>();
   private shakeAmt = 0;
   private decoCount = 0;
+  /** ฉากมีชีวิต (น้ำไหล ต้นไม้ไหว ผีเสื้อ ...) · ปิดได้จากปุ่มบนขวา · จำไว้ในเครื่อง */
+  private ambientOn = localStorage.getItem("js-ambient") !== "0";
+  private ambient!: Ambient;
+  private windTime!: { value: number };
+  private lastAmbient = 0;
 
   constructor(private canvas: HTMLCanvasElement, onReady: () => void) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // เงาคำนวณใหม่เฉพาะตอนมีของขยับ (ตัวละครเดิน/สถานะเปลี่ยน) ไม่ใช่ทุกเฟรม: ประหยัดที่สุดตอนเปิดฉากมีชีวิต
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.scene.background = new THREE.Color("#fdf1d6");
 
     this.setupLights();
@@ -175,8 +185,9 @@ export class BoardView3D {
   /** พื้นทั้งหมดเป็นกล่อง voxel รวมเป็น InstancedMesh เดียว */
   private buildTerrain(): void {
     const boxes: Box[] = [];
-    const add = (x: number, y: number, z: number, sx: number, sy: number, sz: number, color: THREE.Color | string) =>
-      boxes.push({ x, y, z, sx, sy, sz, color: typeof color === "string" ? new THREE.Color(color) : color });
+    const add: AddBox = (x, y, z, sx, sy, sz, color, wind = WIND.none) =>
+      boxes.push({ x, y, z, sx, sy, sz, color: typeof color === "string" ? new THREE.Color(color) : color, wind });
+    const spots: AmbientSpots = { meadow: [], river: [], bridgePosts: [], mapW: MAP_WIDTH, mapH: MAP_HEIGHT, bounds: { minX: -MARGIN + 1, maxX: MAP_WIDTH + MARGIN - 2, minZ: -MARGIN + 1, maxZ: MAP_HEIGHT + MARGIN - 2 } };
     /** คอลัมน์พื้นจาก -1 ถึงความสูง top */
     const column = (x: number, z: number, top: number, color: THREE.Color | string, side?: string) => {
       add(x, (top - 1.2) / 2, z, 1, top + 1.2, 1, side ?? "#8a6f4e");
@@ -200,6 +211,7 @@ export class BoardView3D {
             for (let i = 0; i < 4; i++) add(x, TOP - 0.08, y - 0.375 + i * 0.25, 0.98, 0.14, 0.22, shade("#b9854f", (hash(x, y, i) - 0.5) * 0.08));
             add(x, TOP - 0.3, y - 0.48, 0.12, 0.5, 0.08, "#7a5230");
             add(x, TOP - 0.3, y + 0.48, 0.12, 0.5, 0.08, "#7a5230");
+            spots.bridgePosts.push(new THREE.Vector3(x, 0, y - 0.48), new THREE.Vector3(x, 0, y + 0.48));
             continue;
           }
           // ทางเดินหิน: ฐานเข้ม + แผ่นหินเล็กกว่าช่องนิดหน่อย (เห็นเส้นช่องชัด)
@@ -226,8 +238,9 @@ export class BoardView3D {
         if (inMap && RIVER_COLS.includes(x)) {
           // แม่น้ำ
           add(x, -0.4, y, 1, 0.6, 1, "#3e6f8a");
-          add(x, 0.02, y, 1, 0.12, 1, shade("#6fc0dc", (r - 0.5) * 0.06 + (y % 3 === 0 ? 0.02 : 0)));
-          if (r < 0.12) add(x + (r - 0.06) * 4, 0.1, y, 0.22, 0.08, 0.1, "#e8f7fb"); // คลื่นเล็ก ๆ
+          add(x, 0.02, y, 1, 0.12, 1, shade("#6fc0dc", (r - 0.5) * 0.06 + (y % 3 === 0 ? 0.02 : 0)), WIND.water);
+          if (r < 0.12) add(x + (r - 0.06) * 4, 0.1, y, 0.22, 0.08, 0.1, "#e8f7fb", WIND.wave); // คลื่นเล็ก ๆ
+          spots.river.push(new THREE.Vector3(x, 0, y));
           continue;
         }
 
@@ -239,6 +252,16 @@ export class BoardView3D {
         column(x, y, top, grass);
 
         // ของตกแต่ง: อยู่ห่างเลนอย่างน้อย 2 ช่อง จะได้ไม่บังตัวละคร
+        if (dist >= 1 && !edge) spots.meadow.push(new THREE.Vector3(x, top, y));
+        // ใบหญ้าไหว (นอกแผนที่เท่านั้น ในเลนสะอาด)
+        if (dist >= 1 && !edge && r >= 0.3 && r < 0.62) {
+          for (let i = 0; i < 3; i++) {
+            const gx = x + (hash(x, y, i + 11) - 0.5) * 0.75;
+            const gz = y + (hash(x, y, i + 17) - 0.5) * 0.75;
+            const h = 0.12 + hash(x, y, i + 23) * 0.1;
+            add(gx, top + h / 2, gz, 0.045, h, 0.045, shade("#6aab4c", (hash(x, y, i) - 0.5) * 0.1), WIND.grass);
+          }
+        }
         if (dist >= 2 && !edge) {
           if (r < 0.22) this.tree(add, x, top, y, r);
           else if (r < 0.3) add(x + 0.15, top + 0.12, y - 0.1, 0.35, 0.24, 0.3, "#a9a49a"); // หิน
@@ -259,32 +282,43 @@ export class BoardView3D {
       const z = team === "A" ? MAP_HEIGHT + 0.5 : -1.5;
       for (const x of [5, 10]) {
         add(x, TOP + 0.7, z, 0.08, 1.6, 0.08, "#6b4f35");
-        add(x + 0.22, TOP + 1.3, z, 0.4, 0.3, 0.04, TEAM_COLOR[team]);
+        add(x + 0.22, TOP + 1.3, z, 0.4, 0.3, 0.04, TEAM_COLOR[team], WIND.flag);
       }
     }
 
-    const geo = new THREE.BoxGeometry(1, 1, 1);
-    const mat = new THREE.MeshLambertMaterial();
-    const mesh = new THREE.InstancedMesh(geo, mat, boxes.length);
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    boxes.forEach((b, i) => {
-      m.compose(new THREE.Vector3(b.x, b.y, b.z), q, new THREE.Vector3(b.sx, b.sy, b.sz));
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, b.color);
-    });
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    this.scene.add(mesh);
+    // กล่องทั้งหมดเป็น InstancedMesh (วาดทีเดียว) · ธงแยกก้อนเพราะต้องแบ่งช่องให้โบกเป็นคลื่นได้
+    const { mat, uTime } = windMaterial();
+    this.windTime = uTime;
+    const build = (list: Box[], geo: THREE.BufferGeometry) => {
+      const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const wind = new Float32Array(list.length);
+      list.forEach((b, i) => {
+        m.compose(new THREE.Vector3(b.x, b.y, b.z), q, new THREE.Vector3(b.sx, b.sy, b.sz));
+        mesh.setMatrixAt(i, m);
+        mesh.setColorAt(i, b.color);
+        wind[i] = b.wind;
+      });
+      geo.setAttribute("aWind", new THREE.InstancedBufferAttribute(wind, 1));
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.scene.add(mesh);
+    };
+    build(boxes.filter((b) => b.wind !== WIND.flag), new THREE.BoxGeometry(1, 1, 1));
+    build(boxes.filter((b) => b.wind === WIND.flag), new THREE.BoxGeometry(1, 1, 1, 8, 1, 1));
+    this.ambient = new Ambient(spots);
+    this.ambient.group.visible = this.ambientOn;
+    this.scene.add(this.ambient.group);
   }
 
-  private tree(add: (x: number, y: number, z: number, sx: number, sy: number, sz: number, c: THREE.Color | string) => void, x: number, top: number, z: number, r: number): void {
+  private tree(add: AddBox, x: number, top: number, z: number, r: number): void {
     const h = 0.5 + r * 2;
     add(x, top + h / 2, z, 0.2, h, 0.2, "#7a5230");
     const green = r < 0.1 ? "#4f8f3a" : "#5fa044";
-    add(x, top + h + 0.25, z, 0.8, 0.5, 0.8, green);
-    add(x, top + h + 0.6, z, 0.55, 0.35, 0.55, shade(green, 0.06));
-    add(x + 0.2, top + h + 0.05, z + 0.2, 0.3, 0.25, 0.3, shade(green, -0.05));
+    add(x, top + h + 0.25, z, 0.8, 0.5, 0.8, green, WIND.leaf);
+    add(x, top + h + 0.6, z, 0.55, 0.35, 0.55, shade(green, 0.06), WIND.leaf);
+    add(x + 0.2, top + h + 0.05, z + 0.2, 0.3, 0.25, 0.3, shade(green, -0.05), WIND.leaf);
   }
 
   // ---------- ช่วยแปลงตำแหน่ง ----------
@@ -409,6 +443,18 @@ export class BoardView3D {
     return true;
   }
 
+  /** เปิด/ปิดฉากมีชีวิต */
+  setAmbient(on: boolean): void {
+    this.ambientOn = on;
+    this.ambient.group.visible = on;
+    localStorage.setItem("js-ambient", on ? "1" : "0");
+    this.loop();
+  }
+
+  get ambientEnabled(): boolean {
+    return this.ambientOn;
+  }
+
   floatText(at: Pos, text: string, color: string, size = 16): void {
     const same = this.fx.filter((f) => f.kind === "text" && f.at.x === at.x && f.at.y === at.y).length;
     this.fx.push({ kind: "text", at, text, color, size, t0: performance.now() + same * 120, dur: 1000 });
@@ -429,6 +475,7 @@ export class BoardView3D {
     this.buildTowers(state, hl);
     this.buildUnits(state, hl);
     this.buildHighlights(state, hl);
+    this.renderer.shadowMap.needsUpdate = true;
     this.loop();
   }
 
@@ -880,12 +927,24 @@ export class BoardView3D {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const moving = this.step(dt);
-      this.drawFx(now);
-      this.fxl.update(now);
-      this.decoCount = 0;
-      for (const u of this.units.values()) for (const d of u.decos.values()) { d.userData.tick(now / 1000); this.decoCount++; }
-      this.draw();
-      this.raf = moving || this.fx.length || this.fxl.busy || this.decoCount ? requestAnimationFrame(tick) : 0;
+      const active = moving || this.fx.length > 0 || this.fxl.busy || this.decoCount > 0;
+      // ฉากมีชีวิตอย่างเดียว (ไม่มีอะไรในเกมขยับ): วาดแค่ ~30 เฟรม/วิ · ซ่อนกระดานอยู่ (โหมด 2D) = ไม่วาด
+      const ambient = this.ambientOn && this.canvas.offsetParent !== null;
+      if (active || !ambient || now - this.lastAmbient >= 33) {
+        if (ambient) {
+          const adt = Math.min(0.1, (now - (this.lastAmbient || now)) / 1000);
+          this.windTime.value = now / 1000;
+          this.ambient.update(now / 1000, adt);
+          this.lastAmbient = now;
+        }
+        this.drawFx(now);
+        this.fxl.update(now);
+        this.decoCount = 0;
+        for (const u of this.units.values()) for (const d of u.decos.values()) { d.userData.tick(now / 1000); this.decoCount++; }
+        if (moving) this.renderer.shadowMap.needsUpdate = true;
+        this.draw();
+      }
+      this.raf = active || ambient ? requestAnimationFrame(tick) : 0;
     };
     this.raf = requestAnimationFrame(tick);
   }

@@ -191,6 +191,14 @@ export class App {
     // บันทึกเกม: อยู่ใต้ป้ายรอบ/Act's left (บนซ้าย) ไม่ไปบังแผงทีมเราด้านล่าง
     $("hud-top").appendChild($("log"));
     toggle("btn-log", "log");
+    // ฉากมีชีวิต: เปิด/ปิด (ค่าเริ่มต้น = เปิด · จำไว้ในเครื่อง) · มีผลเฉพาะกระดาน 3D
+    $("btn-ambient").classList.toggle("on", localStorage.getItem("js-ambient") !== "0");
+    $("btn-ambient").onclick = () => {
+      const on = localStorage.getItem("js-ambient") === "0";
+      localStorage.setItem("js-ambient", on ? "1" : "0");
+      $("btn-ambient").classList.toggle("on", on);
+      this.boards().forEach((b) => { if ("setAmbient" in b) b.setAmbient(on); });
+    };
     toggle("btn-info", "drawer", () => { if ($("drawer").hidden) this.shopOpen = false; });
     $("drawer-close").onclick = () => { $("drawer").hidden = true; $("btn-info").classList.remove("on"); this.shopOpen = false; this.render(); };
     // ปุ่มที่กดแล้วไม่ค้างโฟกัส (กัน Enter/Space ค้างแล้วกดซ้ำรัว ๆ)
