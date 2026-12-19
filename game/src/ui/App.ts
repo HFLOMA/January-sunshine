@@ -356,15 +356,20 @@ export class App {
         // สกิลที่ย้ายตัว: ตำแหน่งที่ลง = event "moved" ถัดไปของตัวเดียวกัน
         const moved = events.slice(i + 1).find((x) => x.type === "moved" && x.uid === e.uid);
         const land = moved?.type === "moved" ? moved.to : undefined;
+        // ตัวที่โดนสกิลนี้ (ถึง event สกิลถัดไป) · เมซูติด Ult = งูตาแดง
+        const next = events.findIndex((x, j) => j > i && x.type === "skillCast");
+        const hits = events.slice(i + 1, next < 0 ? undefined : next).flatMap((x) => (x.type === "damaged" ? [x.at] : []));
+        const frenzy = !!caster?.statuses.some((x) => x.kind === "mesuFrenzy");
         this.boards().forEach((b) => {
-          if ("skillFx" in b && b.skillFx(e, land)) return;
+          if ("skillFx" in b && b.skillFx(e, land, { hits, frenzy })) return;
           b.flash(e.tiles, caster ? CHARACTERS[caster.defId].color : "#ff9f1c");
         });
       } else if (e.type === "attacked") {
         const u = this.unit(e.uid);
         const color = u ? CHARACTERS[u.defId].color : "#ffffff";
         const ranged = u ? CHARACTERS[u.defId].range >= 3 : false; // ระยะ 3+ = ยิง · ต่ำกว่า = พุ่งเข้าไปฟัน
-        const style = u?.defId === "hiiro" ? "panty" : "bolt"; // ฮิอิโระปากางเกงใน
+        // ฮิอิโระปากางเกงใน · เมซูติด Ult = หัวงูงับ
+        const style = u?.defId === "hiiro" ? "panty" : u?.defId === "mesu" && u.statuses.some((x) => x.kind === "mesuFrenzy") ? "bite" : "bolt";
         this.boards().forEach((b) => { if ("attackFx" in b) b.attackFx(e, color, ranged, style); });
       } else if (e.type === "damaged") {
         this.boards().forEach((b) => b.floatText(e.at, `-${e.amount}${e.crit ? "!" : ""}`, e.crit ? "#f77f00" : "#d62828", e.crit ? 20 : 16));

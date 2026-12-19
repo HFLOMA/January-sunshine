@@ -12,7 +12,7 @@ import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable, laneOf } from "../da
 import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 import type { Highlights } from "./BoardView";
 import { Ambient, WIND, windMaterial, type AmbientSpots } from "./ambient";
-import { FxLayer, pantyOrbit, stormDeco, PANGKO_JUMP, goldAura, rootChains, stunStars, type Deco } from "./skillFx";
+import { FxLayer, pantyOrbit, stormDeco, PANGKO_JUMP, goldAura, rootChains, stunStars, type Deco, MESU_DASH, snakeEye, hairSnakes, mugOrbit, healMotes, boozeSwirl } from "./skillFx";
 
 /** ความสูงผิวช่องที่เดินได้ */
 const TOP = 0.5;
@@ -79,6 +79,8 @@ interface UnitObj {
   stone?: boolean;
   /** ท่าตี: พุ่งไปหาเป้าแล้วกลับ (ประชิด) / ถอยนิดนึง (ยิงไกล) · ท่าโดนตี: สะดุ้งถอยหลัง */
   jolt?: { dir: THREE.Vector3; t0: number; hits: number; amp: number; delay: number };
+  /** เงยหน้ากระดกเบียร์ (เยลโลว์สเคป S1/S2): เวลาเริ่ม */
+  chug?: number;
   /** ความสูงหัวของโมเดล (หน่วยของโมเดล ก่อนย่อขยาย) */
   headY: number;
 }
@@ -89,7 +91,14 @@ const DECOS: [status: string, make: (head: number) => Deco][] = [
   ["rooted", () => rootChains()],
   ["pangkoAromatic", () => goldAura()],
   ["hiiroRapid", (h) => pantyOrbit(h)],
+  ["mesuMark", (h) => snakeEye(h)],
+  ["mesuFrenzy", (h) => hairSnakes(h)],
+  ["tripleNext", () => mugOrbit()],
+  ["regenLost", () => healMotes()],
+  ["alcohol", () => boozeSwirl()],
 ];
+/** ของที่ติดกับโมเดลตรงหัว (ที่เหลืออยู่ที่เท้า) */
+const HEAD_DECOS = new Set(["stun", "mesuMark", "mesuFrenzy"]);
 
 /** เวลากระโดด 1 ช่อง (วินาที) / ความสูง (หน่วยช่อง) */
 const HOP_TIME = 0.2;
@@ -134,6 +143,8 @@ export class BoardView3D {
   private fxl: FxLayer;
   /** ตัวที่จะกระโดดไกลรอบหน้า (สกิลกระโดด) */
   private bigJumps = new Set<string>();
+  /** ตัวที่กำลังพุ่งตรง (S1 เมซู) */
+  private dashes = new Set<string>();
   /** พายุฮิอิโระที่ค้างบนกระดาน (zone id → โมเดล) · ขยับพายุ = เลื่อนไปช้า ๆ */
   private storms = new Map<number, Deco>();
   private shakeAmt = 0;
@@ -157,7 +168,9 @@ export class BoardView3D {
     this.setupLights();
     this.buildTerrain();
     this.scene.add(this.dynamic, this.towersGroup);
-    this.fxl = new FxLayer({ scene: this.scene, world: (p, h) => this.world(p, h), shake: (k) => { this.shakeAmt = Math.max(this.shakeAmt, k); this.loop(); } });
+    this.fxl = new FxLayer({ scene: this.scene, world: (p, h) => this.world(p, h), shake: (k) => { this.shakeAmt = Math.max(this.shakeAmt, k); this.loop(); },
+      facing: () => new THREE.Vector3(Math.sin(this.yawShown + 0.35), 0, Math.cos(this.yawShown + 0.35)) });
+    if (import.meta.env.DEV) (window as unknown as { __board: unknown }).__board = this; // ทดสอบเอฟเฟกต์จาก console
 
     for (const def of Object.values(CHARACTERS)) {
       if (!def.art) continue;
@@ -611,7 +624,7 @@ export class BoardView3D {
   }
 
   /** เอฟเฟกต์เฉพาะสกิล · คืน false ถ้าสกิลนี้ยังไม่มี (ให้ใช้ช่องกะพริบแทน) */
-  skillFx(e: { uid: string; skillId: string; tiles: Pos[]; from?: Pos; target?: Pos }, land?: Pos): boolean {
+  skillFx(e: { uid: string; skillId: string; tiles: Pos[]; from?: Pos; target?: Pos }, land?: Pos, opts: { hits?: Pos[]; frenzy?: boolean } = {}): boolean {
     const from = e.from;
     if (!from) return false;
     switch (e.skillId) {
@@ -629,6 +642,21 @@ export class BoardView3D {
         this.fxl.hiiroS2(from, land, e.tiles);
         break;
       case "hiiro.ult": this.fxl.hiiroUlt(e.target ?? from, e.tiles); break;
+      case "mesu.s1":
+        if (!land) return false;
+        this.dashes.add(e.uid);
+        this.fxl.mesuS1(from, land, opts.hits ?? [], !!opts.frenzy);
+        break;
+      case "mesu.s2": this.fxl.mesuS2(from, e.target ?? from, !!opts.frenzy); break;
+      case "mesu.ult": this.fxl.mesuUlt(from); break;
+      case "yellowscape.s1":
+      case "yellowscape.s2": {
+        this.fxl.yellowDrink(from, e.skillId === "yellowscape.s2");
+        const u = this.units.get(e.uid);
+        if (u) u.chug = performance.now();
+        break;
+      }
+      case "yellowscape.ult": this.fxl.yellowUlt(from); break;
       default: return false;
     }
     this.loop();
@@ -636,7 +664,7 @@ export class BoardView3D {
   }
 
   /** ตีปกติ: ตัวตีพุ่ง/ถอย · กระสุนหรือรอยฟัน · เป้าสะดุ้ง */
-  attackFx(e: { uid: string; from: Pos; to: Pos; hits: number; towerTeam?: string }, color: string, ranged: boolean, style: "bolt" | "panty" = "bolt"): void {
+  attackFx(e: { uid: string; from: Pos; to: Pos; hits: number; towerTeam?: string }, color: string, ranged: boolean, style: "bolt" | "panty" | "bite" = "bolt"): void {
     const atk = this.units.get(e.uid);
     const dir = new THREE.Vector3(e.to.x - e.from.x, 0, e.to.y - e.from.y);
     const dist = dir.length();
@@ -892,9 +920,10 @@ export class BoardView3D {
         obj.hopFrom.copy(obj.shown);
         obj.hopT = 0;
         const big = this.bigJumps.delete(u.uid);
-        obj.hopTime = big ? PANGKO_JUMP.time : HOP_TIME;
-        obj.hopHeight = big ? PANGKO_JUMP.height : HOP_HEIGHT;
-        obj.hops = big ? [target.clone()] : hopPath(u.walked, prev, u.pos).map((p) => this.world(p, TOP).add(lift));
+        const dash = this.dashes.delete(u.uid);
+        obj.hopTime = big ? PANGKO_JUMP.time : dash ? MESU_DASH.time : HOP_TIME;
+        obj.hopHeight = big ? PANGKO_JUMP.height : dash ? MESU_DASH.height : HOP_HEIGHT;
+        obj.hops = big || dash ? [target.clone()] : hopPath(u.walked, prev, u.pos).map((p) => this.world(p, TOP).add(lift));
       }
       // ของติดตัวตามสถานะ
       // พาสซีฟเมซู: stun แบบ "กลายเป็นหิน" = ทั้งตัวเป็นสีหิน (ไม่มีดาว)
@@ -908,7 +937,7 @@ export class BoardView3D {
         const d = obj.decos.get(k);
         if (on && !d) {
           // ดาว stun ติดไปกับโมเดล (โมเดลเอนหลัง หัวไม่ได้อยู่ตรงเหนือเท้า) · อย่างอื่นอยู่ที่เท้า
-          const onHead = k === "stun" && obj.model;
+          const onHead = HEAD_DECOS.has(k) && obj.model;
           const nd = make(onHead ? obj.headY + 0.12 : 0.75);
           obj.decos.set(k, nd);
           (onHead ? obj.model! : obj.group).add(nd);
@@ -1257,6 +1286,15 @@ export class BoardView3D {
         moving = true;
       }
       if (u.model) {
+        // กระดกเบียร์: เงยหน้าขึ้นแล้วกลับ
+        let lean = -0.5;
+        if (u.chug !== undefined) {
+          const sec = (performance.now() - u.chug) / 1000;
+          if (sec >= 1) u.chug = undefined;
+          else lean -= 0.4 * Math.sin(Math.min(1, Math.max(0, (sec - 0.15) / 0.75)) * Math.PI);
+          moving = true;
+        }
+        u.model.rotation.x = lean;
         const sy = 1 - squash;
         const sx = 1 / Math.sqrt(sy); // ปริมาตรเท่าเดิม: เตี้ยลงก็อ้วนขึ้น
         u.model.scale.set(MODEL_SCALE * sx, MODEL_SCALE * sy, MODEL_SCALE * sx);

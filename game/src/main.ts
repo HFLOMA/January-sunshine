@@ -194,7 +194,8 @@ async function demo(): Promise<void> {
   const view = params.get("view"); // ?demo&view=2d
   if (view) localStorage.setItem("js-board-view", view);
   const { freeSpawnTiles } = await import("./core/game");
-  const transport = new LocalTransport({ A: ["hiiro", "pangko"], B: ["mesu", "titanKay"] });
+  // ?demo&fx&yellow → ฝั่ง B เป็นเมซู + เยลโลว์สเคป (แทน Titan Kay)
+  const transport = new LocalTransport({ A: ["hiiro", "pangko"], B: ["mesu", params.has("yellow") ? "yellowscape" : "titanKay"] });
   for (let i = 0; i < 4; i++) {
     const s = transport.getState();
     const u = s.units.find((x) => x.team === s.activeTeam && x.awaitingDeploy && !s.acted.includes(x.uid));
@@ -216,10 +217,10 @@ async function demo(): Promise<void> {
 
 // /?demo&fx → ทดลองเอฟเฟกต์สกิล: ปังโกะยืนกลางแผนที่ มีศัตรูอยู่ใกล้ ๆ · ปุ่ม "รีเซ็ต" = เติมมานา ล้าง cd ให้กดสกิลซ้ำได้เรื่อย ๆ
 function setupFxDemo(transport: LocalTransport): void {
-  const place: Record<string, { x: number; y: number }> = { pangko: { x: 7, y: 10 }, hiiro: { x: 6, y: 12 }, mesu: { x: 7, y: 8 }, titanKay: { x: 9, y: 9 } };
+  const place: Record<string, { x: number; y: number }> = { pangko: { x: 7, y: 10 }, hiiro: { x: 6, y: 12 }, mesu: { x: 7, y: 8 }, titanKay: { x: 9, y: 9 }, yellowscape: { x: 9, y: 9 } };
   const reset = () => {
     const s = transport.getState();
-    s.activeTeam = "A";
+    s.activeTeam = new URLSearchParams(location.search).has("teamB") ? "B" : "A"; // &teamB = เริ่มที่ตาฝั่ง B (ลองสกิลเมซู/เยลโลว์สเคป)
     s.activeUid = null;
     s.acted = [];
     for (const u of s.units) {
@@ -232,7 +233,7 @@ function setupFxDemo(transport: LocalTransport): void {
       u.gold = Math.max(u.gold, 150); // พอซื้อของ Lv1 ได้ จะได้เห็นร้านค้าทั้งแบบซื้อได้/ไม่ได้
       u.cooldowns = {};
       u.actionsUsed = [];
-      u.statuses = u.statuses.filter((x) => x.kind === "stun" || x.kind === "rooted" || x.kind === "pangkoAromatic" || x.kind === "hiiroRapid");
+      u.statuses = u.statuses.filter((x) => ["stun", "rooted", "pangkoAromatic", "hiiroRapid", "mesuMark", "mesuFrenzy", "tripleNext", "regenLost", "alcohol", "shield"].includes(x.kind));
     }
     transport.devRefresh();
   };

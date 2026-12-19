@@ -9,6 +9,8 @@ export interface FxHost {
   scene: THREE.Scene;
   world(p: Pos, h?: number): THREE.Vector3;
   shake(power: number): void;
+  /** ทิศที่หน้าตัวละครหันไป (บนพื้น) */
+  facing?(): THREE.Vector3;
 }
 
 const TOP = 0.5;
@@ -20,6 +22,10 @@ const INK = "#2b1d0e";
 
 /** เวลากระโดดของ S1 ปังโกะ (กระดานใช้ค่าเดียวกันตอนขยับตัว) */
 export const PANGKO_JUMP = { time: 0.5, height: 1.5 };
+/** S1 เมซู: พุ่งตรง ๆ เตี้ย ๆ (ไม่กระโดด) */
+export const MESU_DASH = { time: 0.32, height: 0.06 };
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+const UP = new THREE.Vector3(0, 1, 0);
 
 interface Item {
   t0: number;
@@ -162,6 +168,84 @@ function pantyMats(): { mats: THREE.Material[]; band: THREE.Material; ink: THREE
   return { mats, band, ink, all: [...mats, band, ink] };
 }
 
+// ---------- เมซู: งู voxel ----------
+const SNAKE = "#3f9b3a";
+const SNAKE_DARK = "#2d6e29";
+const SNAKE_LIGHT = "#9be36a";
+const SNAKE_BELLY = "#c8e88a";
+const SNAKE_RED = "#e63946";
+
+function snakeMats(red: boolean) {
+  const body = toon(SNAKE), dark = toon(SNAKE_DARK), belly = toon(SNAKE_BELLY);
+  const eye = toon(red ? SNAKE_RED : "#111111"), tongue = toon("#ff6f91"), ink = inkMat();
+  return { body, dark, belly, eye, tongue, ink, all: [body, dark, belly, eye, tongue, ink] };
+}
+type SnakeMats = ReturnType<typeof snakeMats>;
+
+/** หัวงูหันไปทาง +x · jaw(0..1) = อ้าปาก */
+function snakeHead(m: SnakeMats, s = 1): { g: THREE.Group; jaw(open: number): void } {
+  const g = new THREE.Group();
+  const upper = new THREE.Group();
+  const lower = new THREE.Group();
+  const top = outlined(cubeGeo, m.dark, m.ink, 1.12);
+  top.scale.set(0.24, 0.09, 0.17);
+  top.position.set(0.11, 0.045, 0);
+  upper.add(top);
+  for (const z of [-0.055, 0.055]) {
+    const e = new THREE.Mesh(cubeGeo, m.eye);
+    e.scale.set(0.045, 0.045, 0.035);
+    e.position.set(0.07, 0.1, z);
+    upper.add(e);
+  }
+  const bot = outlined(cubeGeo, m.belly, m.ink, 1.15);
+  bot.scale.set(0.21, 0.05, 0.14);
+  bot.position.set(0.1, -0.025, 0);
+  lower.add(bot);
+  const tg = new THREE.Mesh(cubeGeo, m.tongue);
+  tg.scale.set(0.1, 0.015, 0.03);
+  tg.position.set(0.25, -0.005, 0);
+  lower.add(tg);
+  g.add(upper, lower);
+  g.scale.setScalar(s);
+  return { g, jaw(open) { upper.rotation.z = open * 0.55; lower.rotation.z = -open * 0.4; } };
+}
+
+// ---------- เยลโลว์สเคป: แก้วเบียร์ ----------
+const BEER = "#f2a93b";
+const FOAM = "#fffdf2";
+const HEAL = "#5ee07a";
+
+function mugMats() {
+  const beer = toon(BEER), foam = toon(FOAM), glass = toon("#f7d48a"), ink = inkMat();
+  return { beer, foam, glass, ink, all: [beer, foam, glass, ink] };
+}
+
+/** แก้วเบียร์ (ก้นแก้วที่ 0, ตั้งขึ้นแกน +y) */
+function beerMug(m: ReturnType<typeof mugMats>): THREE.Group {
+  const g = new THREE.Group();
+  const body = outlined(cubeGeo, m.beer, m.ink, 1.12);
+  body.scale.set(0.2, 0.26, 0.2);
+  body.position.y = 0.13;
+  const foam = outlined(cubeGeo, m.foam, m.ink, 1.12);
+  foam.scale.set(0.24, 0.07, 0.24);
+  foam.position.y = 0.29;
+  const handle = outlined(cubeGeo, m.glass, m.ink, 1.2);
+  handle.scale.set(0.05, 0.15, 0.05);
+  handle.position.set(0.14, 0.14, 0);
+  g.add(body, foam, handle);
+  return g;
+}
+
+function plusSign(m: THREE.Material, ink: THREE.Material): THREE.Group {
+  const g = new THREE.Group();
+  const h = outlined(cubeGeo, m, ink, 1.2);
+  h.scale.set(0.2, 0.07, 0.07);
+  const v = outlined(cubeGeo, m, ink, 1.2);
+  v.scale.set(0.07, 0.2, 0.07);
+  g.add(h, v);
+  return g;
+}
+
 const ease = (t: number) => 1 - (1 - t) * (1 - t);
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 
@@ -259,11 +343,11 @@ export class FxLayer {
   }
 
   /** ก้อนสี่เหลี่ยมเล็ก ๆ ลอยขึ้นหมุนวน (ฝุ่นทอง) */
-  private dust(center: THREE.Vector3, n: number, spread: number, dur: number, delay = 0): void {
-    const mats = [toon(GOLD), toon(GOLD_LIGHT), toon(GOLD_DARK)];
+  private dust(center: THREE.Vector3, n: number, spread: number, dur: number, delay = 0, colors = [GOLD, GOLD_LIGHT, GOLD_DARK]): void {
+    const mats = colors.map((c) => toon(c));
     const g = new THREE.Group();
     const bits = Array.from({ length: n }, (_, i) => {
-      const m = new THREE.Mesh(cubeGeo, mats[i % 3]);
+      const m = new THREE.Mesh(cubeGeo, mats[i % mats.length]);
       const s = 0.05 + Math.random() * 0.07;
       m.scale.setScalar(s);
       g.add(m);
@@ -585,11 +669,21 @@ export class FxLayer {
     }, all, delay);
   }
 
-  basicHit(from: Pos, to: Pos, color: string, hits: number, onTower: boolean, ranged: boolean, style: "bolt" | "panty" = "bolt"): number {
+  basicHit(from: Pos, to: Pos, color: string, hits: number, onTower: boolean, ranged: boolean, style: "bolt" | "panty" | "bite" = "bolt"): number {
     const a = this.host.world(from, CHEST);
     const b = this.host.world(to, onTower ? TOP + 0.9 : CHEST);
     const dir = b.clone().sub(a).setY(0).normalize();
     const gap = 0.2;
+    if (style === "bite") {
+      // บัฟ Ult เมซู: หัวงูพุ่งไปงับแทนฟัน
+      const t = 0.16;
+      for (let i = 0; i < hits; i++) {
+        this.snakeBite(a.clone().addScaledVector(dir, 0.2), b, t, i * gap);
+        this.hitSpark(b, SNAKE, i * gap + t, onTower);
+      }
+      setTimeout(() => this.host.shake(onTower ? 0.05 : 0.03), t * 1000);
+      return t;
+    }
     const travel = ranged ? Math.min(style === "panty" ? 0.45 : 0.35, (style === "panty" ? 0.14 : 0.08) + a.distanceTo(b) * 0.05) : 0.09; // ประชิด: ฟันโดนตอนพุ่งไปสุด
     for (let i = 0; i < hits; i++) {
       const d = i * gap;
@@ -627,6 +721,248 @@ export class FxLayer {
     }, [m, ink]);
     this.ring(this.host.world(at, TOP), 0.3, breaking ? 1.2 : 0.9, 0.4, 0, breaking ? "#d8d2c2" : "#8f897d");
     if (breaking) this.host.shake(0.04);
+  }
+
+  // ======================================================================
+  // เมซู
+  // ======================================================================
+
+  /** S1: งู voxel ตัวยาวเลื้อยนำหน้าตามทางพุ่ง งับทุกตัวที่ผ่าน แล้วมุดหายลงดิน · red = ตาแดง (ติด Ult) */
+  mesuS1(from: Pos, land: Pos, hits: Pos[], red: boolean): void {
+    const a = this.host.world(from, TOP + 0.4);
+    const b = this.host.world(land, TOP + 0.4);
+    const len = a.distanceTo(b);
+    const dir = b.clone().sub(a).normalize();
+    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+    const m = snakeMats(red);
+    const g = new THREE.Group();
+    const GAP = 0.17;
+    const N = Math.round(10 + len * 3);
+    const segs = Array.from({ length: N }, (_, i) => {
+      const sg = outlined(cubeGeo, i % 3 === 1 ? m.dark : m.body, m.ink, 1.2);
+      g.add(sg);
+      return { sg, s: 0.3 * (1 - (i / N) * 0.55) };
+    });
+    const head = snakeHead(m, 2.2);
+    g.add(head.g);
+    const RUN = MESU_DASH.time;
+    const LEAD = 0.9; // หัวงูนำหน้าตัวเมซู แล้วเลื้อยเลยจุดลงไปอีกนิด
+    const total = len + LEAD;
+    const at = (d: number, sec: number, taper: number) =>
+      a.clone().addScaledVector(dir, d).addScaledVector(side, Math.sin(d * 5 - sec * 14) * 0.16 * taper);
+    const HOLD = 0.25, SINK = 0.35;
+    this.add(g, RUN + HOLD + SINK, (_, sec) => {
+      // ระหว่างพุ่ง หัวงูนำหน้า · หลังเมซูถึงที่ งูเลื้อยต่ออีกนิดแล้วมุดดิน
+      const dh = total * clamp01(sec / RUN) + Math.max(0, sec - RUN) * 1.2;
+      const sink = clamp01((sec - RUN - HOLD) / SINK); // มุดลงดิน
+      for (let i = 0; i < N; i++) {
+        const d = dh - (i + 1) * GAP;
+        const q = segs[i];
+        q.sg.visible = d > -0.1;
+        q.sg.position.copy(at(d, sec, i / N + 0.3));
+        q.sg.position.y -= sink * 0.5;
+        q.sg.scale.setScalar(q.s * (1 - sink));
+        q.sg.rotation.y = Math.atan2(-dir.z, dir.x);
+      }
+      const hp = at(dh, sec, 0.2);
+      const look = at(dh + 0.05, sec, 0.2).sub(at(dh - 0.05, sec, 0.2)).normalize();
+      head.g.position.copy(hp).setY(hp.y + 0.05 - sink * 0.5);
+      head.g.quaternion.setFromUnitVectors(X_AXIS, look);
+      head.g.scale.setScalar(2.2 * (1 - sink));
+      head.jaw(sec < RUN ? 0.5 + 0.5 * Math.sin(sec * 30) : Math.max(0, 1 - (sec - RUN) * 6));
+    }, m.all);
+    // งับตัวที่โดน: ประกายตอนหัวงูผ่าน
+    for (const h of hits) {
+      const p = this.host.world(h, CHEST);
+      const d = clamp01(p.clone().sub(a).dot(dir) / total);
+      this.hitSpark(p, red ? SNAKE_RED : SNAKE, d * RUN, true);
+    }
+    if (hits.length) setTimeout(() => this.host.shake(0.05), RUN * 500);
+    this.ring(this.host.world(land, TOP), 0.3, 1.2, 0.4, RUN, red ? SNAKE_RED : SNAKE_LIGHT);
+    this.dust(this.host.world(land, TOP), 8, 0.6, 0.5, RUN + HOLD, [SNAKE, SNAKE_DARK, "#8a7a5a"]);
+  }
+
+  /** S2: งู 3 ตัวยืดออกจากหัวเป็นสายโค้งไปงับเป้า แล้วหดกลับ */
+  mesuS2(from: Pos, to: Pos, red: boolean): void {
+    const a = this.host.world(from, TOP + 1.25);
+    const b = this.host.world(to, CHEST);
+    const m = snakeMats(red);
+    const g = new THREE.Group();
+    const flatDir = b.clone().sub(a).setY(0).normalize();
+    const side = new THREE.Vector3(-flatDir.z, 0, flatDir.x);
+    const dist = a.distanceTo(b);
+    const snakes = [-1, 0, 1].map((k) => {
+      const start = a.clone().addScaledVector(side, k * 0.15);
+      const ctrl = a.clone().lerp(b, 0.45).addScaledVector(side, k * 1.0).add(new THREE.Vector3(0, k === 0 ? 1.2 : 0.8, 0));
+      const tip = b.clone().addScaledVector(side, k * 0.2).addScaledVector(flatDir, -0.15).add(new THREE.Vector3(0, k === 0 ? 0.15 : -0.05, 0));
+      const curve = new THREE.QuadraticBezierCurve3(start, ctrl, tip);
+      const n = Math.round(10 + dist * 4);
+      const segs = Array.from({ length: n }, (_, i) => {
+        const sg = outlined(cubeGeo, i % 3 === 1 ? m.dark : m.body, m.ink, 1.2);
+        sg.scale.setScalar(0.16 - (i / n) * 0.04);
+        g.add(sg);
+        return sg;
+      });
+      const head = snakeHead(m, 1.25);
+      g.add(head.g);
+      return { curve, segs, head, ph: k * 1.7 };
+    });
+    const EXT = 0.28, HOLD = 0.32, RET = 0.25;
+    this.add(g, EXT + HOLD + RET, (_, sec) => {
+      const reach = sec < EXT ? ease(sec / EXT) : sec < EXT + HOLD ? 1 : 1 - ease((sec - EXT - HOLD) / RET);
+      for (const s of snakes) {
+        const n = s.segs.length;
+        s.segs.forEach((sg, i) => {
+          const u = (i / n) * reach;
+          sg.visible = reach > 0.03;
+          sg.position.copy(s.curve.getPoint(u));
+          sg.position.y += Math.sin(u * 9 - sec * 12 + s.ph) * 0.04 * u;
+          sg.rotation.y = i * 0.7 + sec;
+        });
+        const tu = Math.max(0.02, reach);
+        s.head.g.visible = reach > 0.03;
+        s.head.g.position.copy(s.curve.getPoint(tu));
+        s.head.g.quaternion.setFromUnitVectors(X_AXIS, s.curve.getTangent(tu));
+        // อ้าปากตอนพุ่ง → งับตอนถึง → ขย้ำค้าง
+        s.head.jaw(sec < EXT ? 1 : sec < EXT + 0.07 ? 1 - (sec - EXT) / 0.07 : 0.12 + 0.12 * Math.sin(sec * 30 + s.ph));
+      }
+    }, m.all);
+    this.hitSpark(b, red ? SNAKE_RED : SNAKE, EXT + 0.03, true);
+    this.glow(b, 1.1, 0.3, EXT);
+    setTimeout(() => this.host.shake(0.05), (EXT + 0.03) * 1000);
+  }
+
+  /** Ult: ประกายเขียวระเบิดรอบตัว (งูบนหัวที่ค้างอยู่ = hairSnakes) */
+  mesuUlt(from: Pos): void {
+    const c = this.host.world(from, TOP);
+    this.ring(c, 0.3, 2.0, 0.55, 0, SNAKE_LIGHT);
+    this.dust(c, 22, 1.0, 1.1, 0, [SNAKE, SNAKE_LIGHT, "#e8ffb0"]);
+    this.glow(c.clone().setY(TOP + 1.2), 1.8, 0.4);
+    this.host.shake(0.07);
+  }
+
+  /** ตีปกติตอนติด Ult: หัวงูพุ่งไปงับ */
+  private snakeBite(from: THREE.Vector3, to: THREE.Vector3, dur: number, delay: number): void {
+    const m = snakeMats(true);
+    const g = new THREE.Group();
+    const head = snakeHead(m, 1.5);
+    g.add(head.g);
+    const segs = Array.from({ length: 6 }, (_, i) => {
+      const sg = outlined(cubeGeo, i % 2 ? m.dark : m.body, m.ink, 1.2);
+      sg.scale.setScalar(0.15);
+      g.add(sg);
+      return sg;
+    });
+    head.g.quaternion.setFromUnitVectors(X_AXIS, to.clone().sub(from).normalize());
+    const BACK = 0.18;
+    this.add(g, dur + BACK, (_, sec) => {
+      const reach = sec < dur ? ease(sec / dur) : 1 - 0.8 * ease((sec - dur) / BACK);
+      head.g.position.copy(from).lerp(to, reach);
+      head.g.position.y += Math.sin(reach * Math.PI) * 0.25;
+      segs.forEach((sg, i) => {
+        const k = reach * (1 - (i + 1) / 7);
+        sg.position.copy(from).lerp(to, k);
+        sg.position.y += Math.sin(k * Math.PI) * 0.25 + Math.sin(k * 10 - sec * 20) * 0.04;
+      });
+      head.jaw(sec < dur * 0.85 ? 1 : 0);
+    }, m.all, delay);
+  }
+
+  // ======================================================================
+  // เยลโลว์สเคป
+  // ======================================================================
+
+  /** S1 drink / S2 ฮีล: แก้วเบียร์ใหญ่ลอยมาที่ปาก กระดก ฟองกระเด็น · heal = กากบาทเขียวลอยขึ้นด้วย */
+  yellowDrink(from: Pos, heal: boolean): void {
+    const f = this.host.facing?.() ?? new THREE.Vector3(0, 0, 1);
+    const axis = new THREE.Vector3().crossVectors(f, UP).normalize(); // หมุนรอบแกนนี้ = ปากแก้วเอียงเข้าหน้า
+    const mouth = this.host.world(from, TOP + 1.0).addScaledVector(f, 0.42);
+    const hand = mouth.clone().addScaledVector(axis, 0.45).add(new THREE.Vector3(0, -0.45, 0));
+    const mm = mugMats();
+    const mug = beerMug(mm);
+    const g = new THREE.Group();
+    g.add(mug);
+    const UPT = 0.22, DRINK = 0.6, DOWN = 0.25;
+    this.add(g, UPT + DRINK + DOWN, (_, sec) => {
+      const up = ease(clamp01(sec / UPT));
+      const down = ease(clamp01((sec - UPT - DRINK) / DOWN));
+      g.position.copy(hand).lerp(mouth, up).lerp(hand, down);
+      const tilt = sec < UPT ? 0.3 * up : sec < UPT + DRINK ? 0.3 + 1.0 * ease((sec - UPT) / DRINK) : 1.3 * (1 - down);
+      g.quaternion.setFromAxisAngle(axis, tilt);
+      g.position.y += Math.sin(sec * 40) * 0.01 * (sec > UPT && sec < UPT + DRINK ? 1 : 0); // ซดอึก ๆ
+      g.scale.setScalar(1.5 * (sec < 0.08 ? sec / 0.08 : 1) * (1 - down * 0.6));
+    }, mm.all);
+    // ฟองเบียร์กระเซ็นจากปากแก้ว
+    const foam = [toon(FOAM), toon(BEER)];
+    const fg = new THREE.Group();
+    const bubbles = Array.from({ length: 14 }, (_, i) => {
+      const b = new THREE.Mesh(cubeGeo, foam[i % 4 === 3 ? 1 : 0]);
+      fg.add(b);
+      const a = Math.random() * TAU;
+      return { b, t0: Math.random() * 0.5, v: new THREE.Vector3(Math.cos(a) * 0.7, 1.4 + Math.random() * 0.8, Math.sin(a) * 0.7), s: 0.05 + Math.random() * 0.05 };
+    });
+    fg.position.copy(mouth).add(new THREE.Vector3(0, 0.2, 0));
+    this.add(fg, 1.0, (_, sec) => {
+      for (const q of bubbles) {
+        const t = sec - q.t0;
+        q.b.visible = t > 0 && t < 0.5;
+        q.b.position.set(q.v.x * t, q.v.y * t - 3.5 * t * t, q.v.z * t);
+        q.b.scale.setScalar(q.s * (1 - t * 1.6));
+        q.b.rotation.set(t * 6, t * 4, 0);
+      }
+    }, foam, UPT);
+    if (heal) {
+      const c = this.host.world(from, TOP);
+      this.ring(c, 0.3, 1.1, 0.5, UPT + DRINK * 0.6, HEAL);
+      this.pluses(c, 6, 1.0, UPT + DRINK * 0.5);
+    } else this.glow(mouth, 1.0, 0.3, UPT + DRINK);
+  }
+
+  /** กากบาทฮีลเขียวลอยขึ้นรอบตัว */
+  private pluses(center: THREE.Vector3, n: number, dur: number, delay = 0): void {
+    const m = toon(HEAL);
+    const ink = inkMat();
+    const g = new THREE.Group();
+    const ps = Array.from({ length: n }, (_, i) => {
+      const p = plusSign(m, ink);
+      g.add(p);
+      const a = (i / n) * TAU + Math.random() * 0.5;
+      return { p, a, r: 0.35 + Math.random() * 0.2, t0: Math.random() * 0.3 };
+    });
+    g.position.copy(center);
+    this.add(g, dur, (_, sec) => {
+      for (const q of ps) {
+        const t = clamp01((sec - q.t0) / (dur - 0.3));
+        q.p.visible = sec > q.t0;
+        q.p.position.set(Math.cos(q.a) * q.r, 0.3 + t * 1.2, Math.sin(q.a) * q.r);
+        q.p.scale.setScalar(t < 0.2 ? t / 0.2 : 1 - Math.max(0, t - 0.7) / 0.3);
+      }
+    }, [m, ink], delay);
+  }
+
+  /** Ult alcoholism: เกลียวลมทองหมุนพันรอบตัวขึ้นไป + ฝุ่นทอง + ฟอง */
+  yellowUlt(from: Pos): void {
+    const c = this.host.world(from, TOP);
+    const mat = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
+    const g = new THREE.Group();
+    g.position.copy(c);
+    const layers = Array.from({ length: 4 }, (_, i) => {
+      const l = new THREE.Mesh(new THREE.RingGeometry(0.42 + i * 0.08, 0.6 + i * 0.08, 24, 1, i * 1.3, Math.PI * 1.2).rotateX(-Math.PI / 2), mat);
+      g.add(l);
+      return l;
+    });
+    this.add(g, 0.9, (t, sec) => {
+      layers.forEach((l, i) => {
+        l.rotation.y = sec * (7 - i) * (i % 2 ? -1 : 1);
+        l.position.y = 0.1 + i * 0.3 + t * 0.4;
+        l.scale.setScalar(0.6 + ease(t) * 0.9);
+      });
+      mat.opacity = 0.8 * (1 - t * t);
+    }, [mat]);
+    this.ring(c, 0.3, 2.0, 0.55);
+    this.dust(c, 20, 0.9, 1.0);
+    this.glow(c.clone().setY(TOP + 0.8), 2.0, 0.4);
+    this.host.shake(0.07);
   }
 
   /** Ult complete aromatic: คลื่นทองวิ่งออกทีละวงจนสุด 7×7 · กรอบสี่เหลี่ยมขยาย · ฝุ่นทองหมุน · จอสั่น */
@@ -819,4 +1155,149 @@ export function stormDeco(): Deco {
     }
     floorM.opacity = 0.14 + 0.06 * Math.sin(sec * 3);
   }, [windM, floorM, ...all]);
+}
+
+
+/** เป้าที่โดน S2 เมซู (2 เทิร์น ตายในเวลา = รีเซ็ต S1): ตางูลอยเหนือหัว กะพริบ */
+export function snakeEye(h: number): Deco {
+  const iris = toon("#c6f03c");
+  const pupil = toon("#111111");
+  const ink = inkMat();
+  const g = new THREE.Group();
+  const eye = new THREE.Group();
+  const a = outlined(cubeGeo, iris, ink, 1.18);
+  a.scale.set(0.34, 0.14, 0.05);
+  const b = outlined(cubeGeo, iris, ink, 1.18);
+  b.scale.set(0.18, 0.24, 0.05);
+  const p = new THREE.Mesh(cubeGeo, pupil);
+  p.scale.set(0.05, 0.2, 0.07);
+  eye.add(a, b, p);
+  g.add(eye);
+  g.position.y = h + 0.3;
+  return deco(g, (sec) => {
+    eye.position.y = Math.sin(sec * 2.5) * 0.03;
+    const blink = sec % 2.6 < 0.12;
+    eye.scale.set(1, blink ? 0.15 : 1, 1);
+    p.position.x = Math.sin(sec * 0.9) * 0.05;
+  }, [iris, pupil, ink]);
+}
+
+/** บัฟ Ult เมซู: งูตาแดง 5 หัวงอกจากผม ส่ายไปมา + ประกายเขียว */
+export function hairSnakes(h: number): Deco {
+  const m = snakeMats(true);
+  const spark = toon("#d9ff8a");
+  const g = new THREE.Group();
+  const bases: [number, number][] = [[-0.17, -0.05], [0, -0.14], [0.17, -0.05], [-0.09, 0.1], [0.09, 0.1]];
+  const snakes = bases.map(([x, z], i) => {
+    const out = new THREE.Vector3(x, 0, z).normalize();
+    const segs = Array.from({ length: 5 }, (_, j) => {
+      const sg = outlined(cubeGeo, j % 2 ? m.dark : m.body, m.ink, 1.2);
+      sg.scale.setScalar(0.1 - j * 0.008);
+      g.add(sg);
+      return sg;
+    });
+    const head = snakeHead(m, 0.85);
+    g.add(head.g);
+    return { x, z, out, segs, head, ph: i * 1.3, tall: 0.5 + (i % 3) * 0.08 };
+  });
+  const sparks = Array.from({ length: 6 }, (_, i) => {
+    const sp = new THREE.Mesh(cubeGeo, spark);
+    g.add(sp);
+    return { sp, a: (i / 6) * TAU, ph: i * 0.37 };
+  });
+  g.position.y = h - 0.2;
+  let t0 = -1;
+  const pos = (s: (typeof snakes)[number], k: number, sec: number) => {
+    const sway = Math.sin(sec * 2.6 + s.ph) * 0.06 * k;
+    return new THREE.Vector3(
+      s.x + s.out.x * (0.22 * k * k) + sway * s.out.z,
+      s.tall * k,
+      s.z + s.out.z * (0.22 * k * k) - sway * s.out.x,
+    );
+  };
+  return deco(g, (sec) => {
+    if (t0 < 0) t0 = sec;
+    const grow = Math.min(1, (sec - t0) / 0.5);
+    g.scale.setScalar(ease(grow));
+    for (const s of snakes) {
+      s.segs.forEach((sg, j) => sg.position.copy(pos(s, (j / 5) * 0.95, sec)));
+      const tip = pos(s, 1, sec);
+      s.head.g.position.copy(tip);
+      s.head.g.quaternion.setFromUnitVectors(X_AXIS, tip.clone().sub(pos(s, 0.9, sec)).add(new THREE.Vector3(s.out.x * 0.1, 0, s.out.z * 0.1)).normalize());
+      s.head.jaw(Math.max(0, Math.sin(sec * 3 + s.ph * 2)) * 0.8);
+    }
+    for (const q of sparks) {
+      const u = (sec * 0.5 + q.ph) % 1;
+      q.sp.position.set(Math.cos(q.a + sec) * 0.45, -0.6 + u * 1.2, Math.sin(q.a + sec) * 0.45);
+      q.sp.scale.setScalar(0.06 * Math.sin(u * Math.PI));
+      q.sp.rotation.set(sec * 3, sec * 2, 0);
+    }
+  }, [...m.all, spark]);
+}
+
+/** S1 เยลโลว์สเคป (ตีครั้งต่อไป 3 ครั้ง): แก้วเบียร์เล็ก 3 ใบลอยวนรอบตัว */
+export function mugOrbit(): Deco {
+  const mm = mugMats();
+  const g = new THREE.Group();
+  const mugs = [0, 1, 2].map(() => {
+    const mg = beerMug(mm);
+    mg.scale.setScalar(0.85);
+    g.add(mg);
+    return mg;
+  });
+  g.position.y = 0.6;
+  return deco(g, (sec) => {
+    mugs.forEach((mg, i) => {
+      const a = sec * 1.5 + (i / 3) * TAU;
+      mg.position.set(Math.cos(a) * 0.5, Math.sin(sec * 3 + i * 2) * 0.05, Math.sin(a) * 0.45);
+      mg.rotation.set(0, -a, Math.sin(sec * 4 + i) * 0.25);
+    });
+  }, mm.all);
+}
+
+/** S2 เยลโลว์สเคป (ฟื้นต่อ 2 เทิร์น): กากบาทเขียวลอยขึ้นช้า ๆ */
+export function healMotes(): Deco {
+  const m = toon(HEAL);
+  const ink = inkMat();
+  const g = new THREE.Group();
+  const ps = Array.from({ length: 3 }, (_, i) => {
+    const p = plusSign(m, ink);
+    p.scale.setScalar(0.7);
+    g.add(p);
+    return { p, a: (i / 3) * TAU + 0.5, ph: i / 3 };
+  });
+  return deco(g, (sec) => {
+    for (const q of ps) {
+      const u = (sec * 0.4 + q.ph) % 1;
+      q.p.position.set(Math.cos(q.a) * 0.42, 0.1 + u * 1.1, Math.sin(q.a) * 0.42);
+      q.p.scale.setScalar(0.7 * Math.sin(u * Math.PI));
+    }
+  }, [m, ink]);
+}
+
+/** Ult เยลโลว์สเคป (3 เทิร์น ตีได้โล่): เกลียวลมทองหมุนรอบตัวบาง ๆ + ฟองลอย */
+export function boozeSwirl(): Deco {
+  const mat = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+  const foam = toon(FOAM);
+  const g = new THREE.Group();
+  const layers = [0, 1, 2].map((i) => {
+    const l = new THREE.Mesh(new THREE.RingGeometry(0.42 + i * 0.04, 0.52 + i * 0.04, 20, 1, i * 2, Math.PI * 1.1).rotateX(-Math.PI / 2), mat);
+    l.position.y = 0.15 + i * 0.35;
+    g.add(l);
+    return l;
+  });
+  const bubbles = Array.from({ length: 5 }, (_, i) => {
+    const b = new THREE.Mesh(cubeGeo, foam);
+    g.add(b);
+    return { b, a: (i / 5) * TAU, ph: i / 5 };
+  });
+  return deco(g, (sec) => {
+    layers.forEach((l, i) => { l.rotation.y = sec * (2.2 + i * 0.6) * (i % 2 ? -1 : 1); });
+    mat.opacity = 0.4 + 0.15 * Math.sin(sec * 3);
+    for (const q of bubbles) {
+      const u = (sec * 0.5 + q.ph) % 1;
+      q.b.position.set(Math.cos(q.a + sec * 0.7) * 0.38, 0.1 + u * 1.2, Math.sin(q.a + sec * 0.7) * 0.38);
+      q.b.scale.setScalar(0.06 * Math.sin(u * Math.PI));
+    }
+  }, [mat, foam]);
 }
