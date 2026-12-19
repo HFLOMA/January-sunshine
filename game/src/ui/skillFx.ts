@@ -305,6 +305,9 @@ const CURSE = "#8e5cc4";
 const CURSE_LIGHT = "#d6b8f5";
 const SAW = "#e2483d";
 const STRETCH = "#f2a65a";
+const BLUE = "#3a8fd9";
+/** แบบตีปกติ: ไกล = กระสุน · ใกล้ = ฟัน (ตามตัวละคร) */
+export type HitStyle = "bolt" | "panty" | "bite" | "ice" | "curse" | "petal" | "beer" | "coin" | "saw" | "heavy" | "stretch";
 /** สีบัฟ ult Harm ยืดหด: เร็ว / แรง / ฮีล / เจาะเกราะ */
 export const LING_COLORS: Record<string, string> = { lingSpd: "#4cc9f0", lingAtk: "#e63946", lingHeal: HEAL, lingPen: "#ffb703" };
 
@@ -761,7 +764,7 @@ export class FxLayer {
     }, all, delay);
   }
 
-  basicHit(from: Pos, to: Pos, color: string, hits: number, onTower: boolean, ranged: boolean, style: "bolt" | "panty" | "bite" = "bolt"): number {
+  basicHit(from: Pos, to: Pos, color: string, hits: number, onTower: boolean, ranged: boolean, style: HitStyle = "bolt"): number {
     const a = this.host.world(from, CHEST);
     const b = this.host.world(to, onTower ? TOP + 0.9 : CHEST);
     const dir = b.clone().sub(a).setY(0).normalize();
@@ -776,16 +779,119 @@ export class FxLayer {
       setTimeout(() => this.host.shake(onTower ? 0.05 : 0.03), t * 1000);
       return t;
     }
-    const travel = ranged ? Math.min(style === "panty" ? 0.45 : 0.35, (style === "panty" ? 0.14 : 0.08) + a.distanceTo(b) * 0.05) : 0.09; // ประชิด: ฟันโดนตอนพุ่งไปสุด
+    if (style === "stretch") {
+      // Harm ยืดหด: แขนยืดเป็นท่อขาวพุ่งไปชกแล้วหดกลับ
+      const t = 0.14;
+      for (let i = 0; i < hits; i++) {
+        this.stretchPunch(a.clone().addScaledVector(dir, 0.15), b, t * 2.2, i * gap);
+        this.hitSpark(b, STRETCH, i * gap + t, onTower);
+      }
+      setTimeout(() => this.host.shake(onTower ? 0.05 : 0.03), t * 1000);
+      return t;
+    }
+    const slow = style === "panty" || style === "beer" || style === "petal";
+    const travel = ranged ? Math.min(slow ? 0.45 : 0.35, (slow ? 0.14 : 0.08) + a.distanceTo(b) * 0.05) : 0.09; // ประชิด: ฟันโดนตอนพุ่งไปสุด
+    const spark = style === "ice" ? ICE : style === "curse" ? CURSE : style === "petal" ? LOTUS : style === "beer" ? BEER : style === "saw" ? SAW : color;
     for (let i = 0; i < hits; i++) {
       const d = i * gap;
-      if (ranged && style === "panty") this.pantyThrow(a.clone().addScaledVector(dir, 0.3), b, travel, d, i);
-      else if (ranged) this.bolt(a.clone().addScaledVector(dir, 0.3), b, color, travel, d);
-      else this.slash(b.clone().addScaledVector(dir, -0.1), dir, color, d + 0.06, i % 2 === 1);
-      this.hitSpark(b, color, d + travel, onTower);
+      const start = a.clone().addScaledVector(dir, 0.3);
+      if (ranged && style === "panty") this.pantyThrow(start, b, travel, d, i);
+      else if (ranged && (style === "ice" || style === "curse" || style === "petal" || style === "beer")) this.missile(start, b, style, travel, d);
+      else if (ranged) this.bolt(start, b, color, travel, d);
+      else if (style === "saw") {
+        // เลื่อยยนต์: ฟันถี่ 3 ที สะเก็ดแดง/เหลือง
+        for (let k = 0; k < 3; k++) {
+          this.slash(b.clone().addScaledVector(dir, -0.1), dir, SAW, d + 0.04 + k * 0.06, k % 2 === 1);
+          this.hitSpark(b, k % 2 ? "#ffd60a" : SAW, d + 0.08 + k * 0.06);
+        }
+      } else if (style === "heavy") {
+        // Titan Kay: ฟาดหนัก วงแรงกระแทกที่พื้น
+        this.slash(b.clone().addScaledVector(dir, -0.1), dir, "#9b2226", d + 0.06);
+        this.ring(this.host.world(to, TOP), 0.2, 1.1, 0.3, d + 0.1, "#e63946");
+        this.dust(b.clone().setY(TOP), 6, 0.4, 0.4, d + 0.1, ["#8d7b63", "#c9b79c"]);
+      } else if (style === "coin") {
+        // ปังโกะ: ฟันทอง เหรียญเด้งออก
+        this.slash(b.clone().addScaledVector(dir, -0.1), dir, GOLD, d + 0.06, i % 2 === 1);
+        this.coinBurst(b.clone().setY(TOP + 0.3), 4, d + 0.1);
+      } else this.slash(b.clone().addScaledVector(dir, -0.1), dir, color, d + 0.06, i % 2 === 1);
+      this.hitSpark(b, spark, d + travel, onTower);
     }
-    setTimeout(() => this.host.shake(onTower ? 0.05 : 0.025), travel * 1000);
+    const power = style === "heavy" ? 0.06 : style === "saw" ? 0.04 : 0.025;
+    setTimeout(() => this.host.shake(onTower ? 0.05 : power), travel * 1000);
     return travel;
+  }
+
+  /** กระสุนตีปกติแบบเฉพาะตัว: เกล็ดหิมะ (Elisia) · ลูกคำสาป (Ariana) · กลีบบัว (God:Generator) · แก้วเบียร์ (Yellowscape) */
+  private missile(from: THREE.Vector3, to: THREE.Vector3, kind: "ice" | "curse" | "petal" | "beer", dur: number, delay = 0): void {
+    const g = new THREE.Group();
+    let mats: THREE.Material[] = [];
+    let spin = (t: number) => { g.rotation.y = t * 10; };
+    if (kind === "ice") {
+      const m = snowMats();
+      const f = snowflake(m);
+      f.scale.setScalar(0.38);
+      f.rotation.x = 1.1;
+      g.add(f);
+      mats = m.all;
+    } else if (kind === "curse") {
+      const outer = toon(CURSE);
+      const core = toon("#e63946");
+      const ink = inkMat();
+      g.add(outlined(new THREE.OctahedronGeometry(0.15, 0), outer, ink, 1.3));
+      g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), core));
+      const { sprite, mat } = glowSprite();
+      sprite.scale.setScalar(0.8);
+      mat.opacity = 0.7;
+      g.add(sprite);
+      mats = [outer, core, ink, mat];
+      spin = (t) => g.rotation.set(t * 8, t * 12, 0);
+    } else if (kind === "petal") {
+      const m = toon(LOTUS);
+      const light = toon(LOTUS_LIGHT);
+      const ink = inkMat();
+      for (let i = 0; i < 3; i++) {
+        const pt = outlined(cubeGeo, i % 2 ? light : m, ink, 1.2);
+        pt.scale.set(0.16, 0.04, 0.09);
+        const a = (i / 3) * TAU;
+        pt.position.set(Math.cos(a) * 0.12, 0, Math.sin(a) * 0.12);
+        pt.rotation.y = -a;
+        g.add(pt);
+      }
+      mats = [m, light, ink];
+      spin = (t) => { g.rotation.y = t * 14; };
+    } else {
+      const m = mugMats();
+      const mug = beerMug(m);
+      mug.position.y = -0.15;
+      mug.scale.setScalar(0.8);
+      g.add(mug);
+      mats = m.all;
+      spin = (t) => { g.rotation.set(0, 0, t * 9); };
+    }
+    const lift = Math.min(0.7, from.distanceTo(to) * 0.16);
+    this.add(g, dur, (t) => {
+      g.position.lerpVectors(from, to, t);
+      g.position.y += Math.sin(t * Math.PI) * lift;
+      spin(t);
+    }, mats, delay);
+  }
+
+  /** แขนยืด (Harm ยืดหด): ท่อขาวขอบดำยืดจากตัวไปถึงเป้าแล้วหดกลับ + กำปั้นกลมที่ปลาย */
+  private stretchPunch(from: THREE.Vector3, to: THREE.Vector3, dur: number, delay = 0): void {
+    const white = toon("#ffffff");
+    const ink = inkMat();
+    const g = new THREE.Group();
+    const len = from.distanceTo(to);
+    const arm = outlined(new THREE.CylinderGeometry(0.06, 0.06, 1, 10).translate(0, 0.5, 0).rotateX(Math.PI / 2), white, ink, 1.35);
+    const fist = outlined(new THREE.SphereGeometry(0.11, 12, 10), white, ink, 1.25);
+    g.add(arm, fist);
+    g.position.copy(from);
+    g.lookAt(to);
+    this.add(g, dur, (t) => {
+      const k = Math.sin(t * Math.PI); // ยืดออกแล้วหดกลับ
+      arm.scale.set(1, 1, Math.max(0.01, len * k));
+      fist.position.z = len * k;
+    }, [white, ink], delay);
   }
 
   /** กลายเป็นหิน (พาสซีฟเมซู): ฝุ่นหินเทา ๆ ฟุ้งรอบตัว + เศษหินร่วง */
@@ -1466,6 +1572,94 @@ export class FxLayer {
     }
     this.ring(this.host.world(target, TOP), 0.3, 1.3, 0.4, 0.4, SAW);
     setTimeout(() => this.host.shake(0.12), 400);
+  }
+
+  /** S1 Bluescape (คนเก่งออกแรงน้อย): ออร่าฟ้าวนขึ้นรอบตัว 3 ชั้น (ได้ 3 stack) */
+  blueS1(from: Pos): void {
+    const c = this.host.world(from, TOP);
+    for (let i = 0; i < 3; i++) this.ring(c.clone().setY(TOP + i * 0.35), 0.9, 0.4, 0.5, i * 0.12, BLUE);
+    this.dust(c, 12, 0.4, 0.9, 0, [BLUE, "#a8d8ff", "#ffffff"]);
+    this.glow(c.clone().setY(TOP + 0.6), 1.4, 0.4, 0.3);
+  }
+
+  /** S2 Bluescape: ควันฟ้าที่จุดเดิม → ลงพื้นที่ใหม่มีวงฟ้า */
+  blueS2(from: Pos, land: Pos): void {
+    const J = PANGKO_JUMP.time;
+    this.smoke(this.host.world(from, TOP), 5);
+    this.ring(this.host.world(land, TOP), 0.3, 1.3, 0.4, J, BLUE);
+    this.dust(this.host.world(land, TOP), 8, 0.5, 0.5, J, [BLUE, "#a8d8ff"]);
+  }
+
+  /** Ult Bluescape: ปืนใหญ่ลำแสงฟ้าตามแนว (กว้าง 2 ช่อง) + ช่องเด้ง + จอสั่น */
+  blueUlt(from: Pos, tiles: Pos[]): void {
+    if (!tiles.length) return;
+    const a = this.host.world(from, CHEST);
+    const pts = tiles.map((p) => this.host.world(p, CHEST));
+    const center = pts.reduce((acc, p) => acc.add(p), new THREE.Vector3()).multiplyScalar(1 / pts.length);
+    const far = pts.reduce((m, p) => (p.distanceTo(a) > m.distanceTo(a) ? p : m), pts[0]);
+    const axis = Math.abs(center.x - a.x) > Math.abs(center.z - a.z) ? "x" : "z";
+    const start = a.clone();
+    if (axis === "x") start.z = center.z; else start.x = center.x;
+    const end = far.clone();
+    if (axis === "x") end.z = center.z; else end.x = center.x;
+    const len = start.distanceTo(end) + 0.5;
+    const outer = flat(BLUE, 0.6);
+    const core = flat("#ffffff", 1);
+    const g = new THREE.Group();
+    const o = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 16).rotateX(Math.PI / 2), outer);
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1, 12).rotateX(Math.PI / 2), core);
+    g.add(o, c);
+    g.position.copy(start).lerp(end, 0.5);
+    g.lookAt(end);
+    this.add(g, 0.7, (t) => {
+      const w = t < 0.15 ? t / 0.15 : 1 - Math.max(0, t - 0.5) / 0.5;
+      o.scale.set(w, w, len);
+      c.scale.set(w, w, len);
+      outer.opacity = 0.6 * w;
+    }, [outer, core]);
+    this.glow(a, 2, 0.4);
+    this.ring(this.host.world(from, TOP), 0.3, 1.4, 0.4, 0, BLUE);
+    this.tileFlash(from, tiles, [BLUE, "#a8d8ff"], 0.6, 0.05, 0.6);
+    this.host.shake(0.14);
+  }
+
+  /** S1 Titan Kay (ยั่วยุ): คลื่นเสียงคำรามสีแดงไปตามแนว + ช่องแดงเด้ง */
+  kayS1(from: Pos, tiles: Pos[]): void {
+    const c = this.host.world(from, TOP);
+    for (let i = 0; i < 3; i++) this.ring(c, 0.3, 2.2, 0.5, i * 0.12, "#e63946");
+    this.tileFlash(from, tiles, ["#e63946", "#ffb4a2"], 0.6, 0.1, 0.6);
+    for (const p of tiles) this.hitSpark(this.host.world(p, CHEST), "#e63946", 0.2 + Math.random() * 0.15);
+    this.host.shake(0.07);
+  }
+
+  /** S2 Titan Kay (unstoppable): เกราะหินเทาวงขึ้น + ฝุ่นหิน */
+  kayS2(from: Pos): void {
+    const c = this.host.world(from, TOP);
+    this.ring(c, 0.3, 1.2, 0.45, 0, "#8f897d");
+    this.ring(c.clone().setY(TOP + 0.5), 1.1, 0.5, 0.45, 0.1, "#b9b3a6");
+    this.dust(c, 12, 0.5, 0.8, 0, ["#8f897d", "#b9b3a6", "#6c665b"]);
+    this.host.shake(0.05);
+  }
+
+  /** Ult Titan Kay (ล้างบาง): ไฟแดงส้มพุ่งรอบตัว + แสงวาบ + จอสั่น */
+  kayUlt(from: Pos): void {
+    const c = this.host.world(from, TOP);
+    this.dust(c, 22, 0.9, 1.0, 0, ["#e63946", "#f77f00", "#ffd60a"]);
+    this.ring(c, 0.3, 2.4, 0.55, 0, "#f77f00");
+    this.glow(c.clone().setY(TOP + 0.7), 2.6, 0.4);
+    this.host.shake(0.12);
+  }
+
+  /** ขยับพายุ (ฮิอิโระ) / สั่งตุ๊กตาเดิน (Ariana): วงที่จุดใหม่ */
+  zoneMove(to: Pos, kind: "storm" | "doll"): void {
+    const c = this.host.world(to, TOP);
+    if (kind === "storm") {
+      this.ring(c, 0.3, 2.2, 0.45, 0, PINK);
+      this.pantyBurst(c.clone().setY(TOP + 0.4), 5, 1.2, 0.6, 0, 0.8);
+    } else {
+      this.smoke(c, 6);
+      this.ring(c, 0.3, 1.4, 0.4, 0, CURSE);
+    }
   }
 
   /** S1 Harm ยืดหด: วงส้มขยายรอบตัว + ฝุ่นส้มลอย */

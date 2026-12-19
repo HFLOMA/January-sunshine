@@ -13,7 +13,7 @@ import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 import type { Highlights } from "./BoardView";
 import { Ambient, WIND, windMaterial, type AmbientSpots } from "./ambient";
 import { FxLayer, pantyOrbit, stormDeco, lotusDeco, PANGKO_JUMP, goldAura, rootChains, stunStars, type Deco, MESU_DASH, snakeEye, hairSnakes, mugOrbit, healMotes, boozeSwirl,
-  snowFieldDeco, dollDeco, shadowDeco, iceBlock, frostAura, charmHalo, buffAura, LING_COLORS } from "./skillFx";
+  type HitStyle, snowFieldDeco, dollDeco, shadowDeco, iceBlock, frostAura, charmHalo, buffAura, LING_COLORS } from "./skillFx";
 
 /** ความสูงผิวช่องที่เดินได้ */
 const TOP = 0.5;
@@ -800,6 +800,18 @@ export class BoardView3D {
         this.fxl.ggUlt(c, sites);
         break;
       }
+      case "bluescape.s1": this.fxl.blueS1(from); break;
+      case "bluescape.s2":
+        if (!land) return false;
+        this.bigJumps.add(e.uid);
+        this.fxl.blueS2(from, land);
+        break;
+      case "bluescape.ult": this.fxl.blueUlt(from, e.tiles); break;
+      case "titanKay.s1": this.fxl.kayS1(from, e.tiles); break;
+      case "titanKay.s2": this.fxl.kayS2(from); break;
+      case "titanKay.ult": this.fxl.kayUlt(from); break;
+      case "hiiro.move": this.fxl.zoneMove(e.target ?? from, "storm"); break;
+      case "ariana.doll": this.fxl.zoneMove(e.target ?? from, "doll"); break;
       case "elisha.s1":
       case "elisha.free": {
         // เกล็ดรวมกัน: กลางวง = กลางพื้นที่ที่โดน (ไม่ใช่จุดที่กด)
@@ -849,7 +861,7 @@ export class BoardView3D {
   }
 
   /** ตีปกติ: ตัวตีพุ่ง/ถอย · กระสุนหรือรอยฟัน · เป้าสะดุ้ง */
-  attackFx(e: { uid: string; from: Pos; to: Pos; hits: number; towerTeam?: string }, color: string, ranged: boolean, style: "bolt" | "panty" | "bite" = "bolt"): void {
+  attackFx(e: { uid: string; from: Pos; to: Pos; hits: number; towerTeam?: string }, color: string, ranged: boolean, style: HitStyle = "bolt"): void {
     const atk = this.units.get(e.uid);
     const dir = new THREE.Vector3(e.to.x - e.from.x, 0, e.to.y - e.from.y);
     const dist = dir.length();

@@ -22,6 +22,13 @@ import type { GameEvent, Pos, Status, TeamId, Unit } from "../core/types";
 import { BoardView, type Highlights } from "./BoardView";
 import { ico, withIcons } from "./icons";
 import type { BoardView3D } from "./BoardView3D";
+import type { HitStyle } from "./skillFx";
+
+/** ท่าตีปกติของแต่ละตัว (ไม่มี = กระสุน/ฟันสีประจำตัว) */
+const HIT_STYLE: Record<string, HitStyle> = {
+  hiiro: "panty", pangko: "coin", titanKay: "heavy", yellowscape: "beer", godGenerator: "petal",
+  elisha: "ice", ariana: "curse", harmChainsaw: "saw", harmStretch: "stretch",
+};
 
 const VIEW_KEY = "js-board-view";
 export const AMBIENT_KEY = "js-ambient-v2";
@@ -374,9 +381,10 @@ export class App {
       } else if (e.type === "attacked") {
         const u = this.unit(e.uid);
         const color = u ? CHARACTERS[u.defId].color : "#ffffff";
-        const ranged = u ? CHARACTERS[u.defId].range >= 3 : false; // ระยะ 3+ = ยิง · ต่ำกว่า = พุ่งเข้าไปฟัน
-        // ฮิอิโระปากางเกงใน · เมซูติด Ult = หัวงูงับ
-        const style = u?.defId === "hiiro" ? "panty" : u?.defId === "mesu" && u.statuses.some((x) => x.kind === "mesuFrenzy") ? "bite" : "bolt";
+        // ระยะ 3+ = ยิง · ต่ำกว่า = พุ่งเข้าไปฟัน (Ariana ยิงลูกคำสาป · Harm ยืดหด ยืดแขนชก)
+        const ranged = u ? CHARACTERS[u.defId].range >= 3 || u.defId === "ariana" : false;
+        // ท่าตีปกติประจำตัว · เมซูติด Ult = หัวงูงับ
+        const style: HitStyle = u?.defId === "mesu" && u.statuses.some((x) => x.kind === "mesuFrenzy") ? "bite" : HIT_STYLE[u?.defId ?? ""] ?? "bolt";
         this.boards().forEach((b) => { if ("attackFx" in b) b.attackFx(e, color, ranged, style); });
       } else if (e.type === "damaged") {
         this.boards().forEach((b) => b.floatText(e.at, `-${e.amount}${e.crit ? "!" : ""}`, e.crit ? "#f77f00" : "#d62828", e.crit ? 20 : 16));
