@@ -6,7 +6,7 @@ export function previewModel(id: string): void {
   document.body.innerHTML = "";
   document.body.style.cssText = "margin:0;background:#cfe8c4;display:flex;gap:8px;flex-wrap:wrap;padding:8px;font-family:sans-serif";
   // /?model=all → ทุกตัว มุม 3/4 · /?model=hiiro → ตัวเดียว 3 มุม
-  const ALL = ["hiiro", "pangko", "mesu", "bluescape", "yellowscape", "titanKay", "godGenerator"];
+  const ALL = ["hiiro", "pangko", "mesu", "bluescape", "yellowscape", "titanKay", "godGenerator", "elisha", "ariana", "harmStretch", "harmChainsaw"];
   const views: [string, number, number, string][] = id === "all"
     ? ALL.map((c) => [c, 0.35, 0.5, c])
     : [["หน้า 3/4 (มุมในเกม)", 0.35, 0.5, id], ["ตรงหน้า", 0, 0.25, id], ["ด้านหลัง", Math.PI + 0.4, 0.4, id]];
