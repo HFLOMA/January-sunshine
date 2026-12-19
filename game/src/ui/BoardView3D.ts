@@ -817,6 +817,7 @@ export class BoardView3D {
     const c = document.createElement("canvas");
     c.width = 256; c.height = 80;
     const ctx = c.getContext("2d")!;
+    if (document.body.classList.contains("ui-pixel")) return this.pixelBarTex(c, ctx, text, frac, danger);
     ctx.fillStyle = danger ? "rgba(214,40,40,.9)" : "rgba(29,29,31,.8)";
     ctx.beginPath();
     ctx.roundRect(8, 4, 240, 72, 16);
@@ -830,6 +831,40 @@ export class BoardView3D {
     ctx.fillRect(28, 54, 200, 10);
     ctx.fillStyle = "#2ecc71";
     ctx.fillRect(28, 54, 200 * Math.max(0, frac), 10);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  /** ป้ายเลือดป้อมแบบธีมพิกเซล: กรอบไม้มุมแหว่ง + หลอดเลือดเป็นช่อง (สีเดียวกับ ui-pixel.css) */
+  private pixelBarTex(c: HTMLCanvasElement, ctx: CanvasRenderingContext2D, text: string, frac: number, danger: boolean): THREE.CanvasTexture {
+    const u = 4; // 1 พิกเซลของ UI
+    const box = (x: number, y: number, w: number, h: number, color: string) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+    /** สี่เหลี่ยมมุมแหว่ง (ตัดมุมละ 1 พิกเซล) */
+    const notched = (x: number, y: number, w: number, h: number, color: string) => {
+      box(x + u, y, w - 2 * u, h, color);
+      box(x, y + u, w, h - 2 * u, color);
+    };
+    const X = 8, Y = 4, W = 240, H = 70;
+    notched(X, Y + u, W, H, "rgba(42,22,8,.45)"); // เงาแข็งด้านล่าง
+    notched(X, Y, W, H - u, "#2a1608"); // ขอบดำ
+    box(X + u, Y + u, W - 2 * u, H - 3 * u, danger ? "#e9c46a" : "#c96f2c"); // ขอบไม้ (อันตราย = ทอง)
+    box(X + u, Y + u, W - 2 * u, u, danger ? "#fff1a8" : "#f0a45a"); // ไฮไลต์บน
+    box(X + 2 * u, Y + 2 * u, W - 4 * u, H - 5 * u, danger ? "#a8261c" : "#4a2c18"); // พื้นในกรอบ
+    ctx.font = "bold 30px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    fillIconText(ctx, "tower", text, 130, 30, 30, "#2a1608"); // เงาตัวหนังสือ
+    fillIconText(ctx, "tower", text, 128, 28, 30, "#fbe8c8");
+    // หลอดเลือดเป็นช่อง
+    const bx = 30, by = 50, bw = 196, bh = 10;
+    box(bx - u / 2, by - u / 2, bw + u, bh + u, "#2a1608");
+    box(bx, by, bw, bh, "#351e0f");
+    const fill = Math.round(bw * Math.max(0, Math.min(1, frac)));
+    box(bx, by, fill, bh, "#4cbb3c");
+    box(bx, by, fill, 3, "#8ff06a");
+    box(bx, by + bh - 3, fill, 3, "#2f8a2a");
+    for (let x = bx + 10; x < bx + fill; x += 12) box(x, by, 2, bh, "rgba(42,22,8,.55)");
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
