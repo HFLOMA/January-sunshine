@@ -291,3 +291,10 @@ body.ui-pixel #hud-top #log { font-size: 13px; line-height: 1.5; }
   .radial > button { --r: 66px; width: 72px; height: 72px; margin: -36px 0 0 -36px; font-size: 11px; }
   .radial.list { width: min(260px, 60vw); max-height: calc(100vh - 12px); }
 }
+
+/* กล่องหลอดเลือดพับได้: กดหัวกล่อง */
+#game #team h4[data-fold], #game #enemy h4[data-fold] { cursor: pointer; user-select: none; }
+#game .fold { display: inline-block; width: 1em; color: var(--px-gold, #e9c46a); }
+#game #team.folded, #game #enemy.folded { width: auto; max-height: none; }
+#game #team.folded > :not(h4), #game #enemy.folded > :not(h4) { display: none; }
+#game #team.folded h4, #game #enemy.folded h4 { margin: 0; }

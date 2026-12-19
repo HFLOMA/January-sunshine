@@ -685,11 +685,24 @@ export class App {
          <span id="turn-timer" class="turn-timer"></span>`;
     $("turn").innerHTML += this.notice;
 
-    $("team").innerHTML = `<h4>ทีมเรา (ฝั่ง ${viewer}) · ป้อม ${s.towers[viewer].hp}</h4>` +
+    // กล่องหลอดเลือดพับได้ (กดหัวกล่อง) · จำไว้ในเครื่อง · พับแล้วเหลือแค่หัวกล่อง ไม่บังกระดาน
+    const fold = (id: "team" | "enemy") => {
+      const shut = localStorage.getItem(`js-fold-${id}`) === "1";
+      $(id).classList.toggle("folded", shut);
+      return `<span class="fold" title="${shut ? "เปิดหลอดเลือด" : "พับเก็บ"}">${shut ? "▸" : "▾"}</span>`;
+    };
+    $("team").innerHTML = `<h4 data-fold="team">${fold("team")} ทีมเรา (ฝั่ง ${viewer}) · ป้อม ${s.towers[viewer].hp}</h4>` +
       s.units.filter((u) => u.team === viewer).map((u) => this.hpRow(u, u.uid === this.selectedUid)).join("");
-    $("enemy").innerHTML = `<h4>ศัตรู (ฝั่ง ${enemy}) · ป้อม ${s.towers[enemy].hp}</h4>` +
+    $("enemy").innerHTML = `<h4 data-fold="enemy">${fold("enemy")} ศัตรู (ฝั่ง ${enemy}) · ป้อม ${s.towers[enemy].hp}</h4>` +
       s.units.filter((u) => u.team === enemy).map((u) => this.hpRow(u, u.uid === this.inspectUid)).join("") +
       this.inspectCard();
+    for (const id of ["team", "enemy"] as const) {
+      const h = $(id).querySelector<HTMLElement>("[data-fold]");
+      if (h) h.onclick = () => {
+        localStorage.setItem(`js-fold-${id}`, $(id).classList.contains("folded") ? "0" : "1");
+        this.render();
+      };
+    }
     $("team").querySelectorAll<HTMLElement>("[data-uid]").forEach((el) => {
       el.onclick = () => { const u = this.unit(el.dataset.uid!); if (u && (u.pos || u.awaitingDeploy) && this.controls(u)) { this.select(u); this.render(); } };
     });
