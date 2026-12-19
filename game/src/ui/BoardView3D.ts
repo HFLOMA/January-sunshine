@@ -69,6 +69,8 @@ interface UnitObj {
   hopHeight: number;
   /** ของที่ติดตัวตามสถานะ (ดาว stun, โซ่ rooted, ออร่า) */
   decos: Map<string, Deco>;
+  /** ความสูงหัวของโมเดล (หน่วยของโมเดล ก่อนย่อขยาย) */
+  headY: number;
 }
 
 /** สถานะ → ของที่ติดตัว · head = ความสูงหัว */
@@ -605,11 +607,13 @@ export class BoardView3D {
         const on = hasStatus(u, k as never);
         const d = obj.decos.get(k);
         if (on && !d) {
-          const nd = make(obj.model ? 1.35 : 0.75);
+          // ดาว stun ติดไปกับโมเดล (โมเดลเอนหลัง หัวไม่ได้อยู่ตรงเหนือเท้า) · อย่างอื่นอยู่ที่เท้า
+          const onHead = k === "stun" && obj.model;
+          const nd = make(onHead ? obj.headY + 0.12 : 0.75);
           obj.decos.set(k, nd);
-          obj.group.add(nd);
+          (onHead ? obj.model! : obj.group).add(nd);
         } else if (!on && d) {
-          obj.group.remove(d);
+          d.parent?.remove(d);
           d.userData.dispose();
           obj.decos.delete(k);
         }
@@ -680,6 +684,7 @@ export class BoardView3D {
 
     // ตัวที่มีโมเดล 3D แล้ว: โมเดลยืนบนช่อง + ป้ายหน้าเล็ก ๆ ลอยเหนือหัว
     const model = def.monster ? null : buildModel(u.defId);
+    const headY = model ? new THREE.Box3().setFromObject(model).max.y : 0.6;
     if (model) {
       // พอดีช่อง + เอนหลัง: กล้องมองจากบนลงมาชัน ไม่เอนจะเห็นแต่หัว
       model.scale.setScalar(MODEL_SCALE);
@@ -706,7 +711,7 @@ export class BoardView3D {
     sprite.renderOrder = 6;
     group.add(sprite);
     return { group, sprite, model: model ?? undefined, key: "", shown: new THREE.Vector3(), target: new THREE.Vector3(),
-      hops: [], hopFrom: new THREE.Vector3(), hopT: 0, land: 0, hopTime: HOP_TIME, hopHeight: HOP_HEIGHT, decos: new Map() };
+      hops: [], hopFrom: new THREE.Vector3(), hopT: 0, land: 0, hopTime: HOP_TIME, hopHeight: HOP_HEIGHT, decos: new Map(), headY };
   }
 
   // ---------- รูปบน canvas ----------

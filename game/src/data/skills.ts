@@ -20,6 +20,8 @@ export interface SkillDef {
   desc: string;
   mana: number;
   cooldown: number;
+  /** คำอธิบายสั้น บนปุ่มในเมนูสกิล: ทำอะไร · ระยะเท่าไหร่ */
+  short?: string;
   /** จำนวน action ที่ใช้ (Yellowscape S1 ใช้ 2) */
   actions?: 0 | 1 | 2;
   /** counter: ใช้ในเทิร์นของศัตรูได้ (กฎข้อ Counter) โดยเสีย aura เท่านี้ · ไม่ใช้ act */
@@ -162,6 +164,7 @@ export const hiiro: Kit = {
   skills: [
     {
       id: "hiiro.s1", name: "จิตวิญญาณของมืออาชีพ", mana: 0, cooldown: 6,
+      short: "ตี 2 ครั้ง ดาเมจ -60% · 4 เทิร์น",
       desc: "4 เทิร์น: ตีปกติ 2 ครั้งต่อการตี แต่ดาเมจลด 60% (cd 2 หลังผลหมด)",
       cast(ctx) {
         addStatus(ctx, ctx.unit, "hiiroRapid", 4);
@@ -171,6 +174,7 @@ export const hiiro: Kit = {
     {
       id: "hiiro.s2", name: "all panties is mine", mana: 0, cooldown: 1, moves: true,
       area: (ctx, t) => (t ? square(ctx, t, 2) : []),
+      short: "กระโดดเข้าพายุ ดาเมจรอบตัว 5×5",
       desc: "กระโดดไปกลางพายุกางเกงใน (ต้องมีพายุอยู่) ศัตรูในระยะ 5×5 โดนดาเมจ 1 (+10% atk) และติดเครื่องหมาย 1",
       targets(ctx) {
         return ctx.state.zones
@@ -195,6 +199,7 @@ export const hiiro: Kit = {
       id: "hiiro.ult", name: "storm of panties", mana: 0, cooldown: 6,
       targets: (ctx) => pointsWithin(ctx, 4),
       area: (ctx, t) => (t ? square(ctx, t, 2) : []),
+      short: "วางพายุ 5×5 ดาเมจ+ช้า · ไกล 4 ช่อง",
       desc: "พายุ 5×5 วางได้รอบตัวไม่เกิน 4 ช่อง 3 เทิร์น: ดาเมจ 1 (+100% atk), ช้าลง 40%, ติดเครื่องหมาย · เปิด S1 ให้ฟรี · เทิร์นถัดไปขยับพายุได้ 1 ครั้ง",
       cast(ctx, target) {
         addZone(ctx, { kind: "storm", center: target!, radius: 2, turnsLeft: 3 });
@@ -208,6 +213,7 @@ export const hiiro: Kit = {
     },
     {
       id: "hiiro.move", name: "ขยับพายุ", mana: 0, cooldown: 0, actions: 0,
+      short: "ย้ายพายุ · ไกล 4 ช่อง",
       desc: "หลังใช้ Ult: ขยับพายุได้ 1 ครั้งในเทิร์นถัดไป (ไม่มีดาเมจ) · ไม่ใช้ act",
       targets: (ctx) => pointsWithin(ctx, 4),
       area: (ctx, t) => (t ? square(ctx, t, 2) : []),
@@ -286,6 +292,7 @@ export const pangko: Kit = {
     {
       id: "pangko.s1", name: "deluxe", mana: 0, cooldown: 2, moves: true,
       area: (ctx, t) => (t ? square(ctx, t, 1) : []),
+      short: "กระโดดทับศัตรู ดาเมจตาม def · ระยะ 2",
       desc: "กระโดดทับศัตรูในระยะ 5×5 ดาเมจ 100% ของ def",
       targets: (ctx) => enemyTiles(ctx, 2).filter((p) => landingNear(ctx, p)),
       cast(ctx, target) {
@@ -300,6 +307,7 @@ export const pangko: Kit = {
     },
     {
       id: "pangko.s2", name: "dominant", mana: 0, cooldown: 4,
+      short: "ตรึงศัตรู 2 เทิร์น + บัฟ · ระยะ 4",
       desc: "ยิงลำแสงล็อคเป้าศัตรูในระยะ 4 ช่อง ตรึง 2 เทิร์น (กดที่ตัวเอง = ใช้แค่บัฟ) · 2 เทิร์น: ลด def ตัวเอง 50%, spd +25% ของ def, ระยะตี +1 (ยกเลิกบัฟของ Ult)",
       // patch v0.3 + ผู้ใช้ยืนยัน: ยิงแล้วเป้าโดนตรึง
       // ไม่มีเป้า: กดที่ตัวเอง = ใช้แค่บัฟ (ผู้ใช้ยืนยัน)
@@ -319,6 +327,7 @@ export const pangko: Kit = {
     {
       id: "pangko.ult", name: "complete aromatic", mana: 0, cooldown: 5, // v0.3: cd 6 → 5
       area: (ctx) => square(ctx, ctx.unit.pos!, 3),
+      short: "stun + ดาเมจ 4 รอบตัว 7×7",
       desc: "ศัตรูในวง 7×7 โดน stun 1 เทิร์น + ดาเมจ 4 (+50% atk) · 3 เทิร์น: atk/spd 50% เป็นเกราะ ตีปกติผลักศัตรู",
       cast(ctx) {
         // ⚠️ บอร์ดบอกว่าทำงานเมื่อ "ชนขอบวง" · beta ทำดาเมจทันทีตอนร่ายไปก่อน
@@ -356,6 +365,7 @@ export const mesu: Kit = {
     {
       id: "mesu.s1", name: "อสรพิษกระหายเลือด", mana: 0, cooldown: 3, moves: true,
       area: (ctx, t) => (t ? line(ctx, t) : []),
+      short: "พุ่งชน ดาเมจทุกตัวที่ผ่าน · 3 ช่อง",
       desc: "พุ่ง 3 ช่อง (ทแยงได้) ดาเมจ 2 (+25% atk) ใส่ทุกตัวที่พุ่งผ่าน ถ้าผ่านศัตรูได้ตีปกติฟรี 1 ครั้งทันที",
       targets(ctx) {
         const reach = hasStatus(ctx.unit, "mesuFrenzy") ? 4 : 3;
@@ -391,6 +401,7 @@ export const mesu: Kit = {
     {
       // patch v0.2: ชื่อ กลิ่นเทวา → กลืนเทวา · +25% → +40%
       id: "mesu.s2", name: "กลืนเทวา", mana: 0, cooldown: 1,
+      short: "ตีเป้าเดี่ยว ดาเมจ 2 · ระยะ 2",
       desc: "ตีเป้าเดี่ยวในระยะ 5×5 ดาเมจ 2 (+40% atk) ถ้าเป้าตายใน 2 เทิร์น รีเซ็ต cd ของ S1 · มอนสเตอร์ป่าโดน ×2",
       targets: (ctx) => enemyTiles(ctx, 2),
       cast(ctx, target) {
@@ -403,6 +414,7 @@ export const mesu: Kit = {
     },
     {
       id: "mesu.ult", name: "อสุราเขมือบเทพ", mana: 0, cooldown: 4,
+      short: "ตีแรง x2 + ดูดเลือด · 2 เทิร์น",
       desc: "2 เทิร์น: S1 พุ่งไกลขึ้น 1 ช่อง, ตีปกติแรงขึ้น 100% และดูดเลือด 100%",
       cast(ctx) {
         addStatus(ctx, ctx.unit, "mesuFrenzy", 2);
@@ -438,6 +450,7 @@ export const bluescape: Kit = {
   skills: [
     {
       id: "bluescape.s1", name: "คนเก่งออกแรงน้อย", mana: 1, cooldown: 0,
+      short: "+3 stack แล้วจบเทิร์น",
       desc: "ได้ 3 stack แล้วจบเทิร์นของตัวนี้ทันที",
       cast(ctx) {
         setAura(ctx.unit, aura(ctx.unit) + 3);
@@ -448,6 +461,7 @@ export const bluescape: Kit = {
     {
       id: "bluescape.s2", name: "เมื่อครูพี่เท่หรือไม่", mana: 1, cooldown: 3, moves: true, // v0.3: มานา 1
       // ผู้ใช้ยืนยัน: ใช้ stack เฉพาะตอน counter (ใช้ในเทิร์นคู่ต่อสู้ ใช้ 2 stack)
+      short: "กระโดดไปช่องว่าง · ระยะ 2",
       desc: "กระโดดไปช่องไหนก็ได้ในระยะ 5×5 · Counter: ใช้ในเทิร์นศัตรูได้ เสีย aura 2 stack",
       counterStacks: 2,
       canUse: (ctx) => (ctx.unit.team !== ctx.state.activeTeam && aura(ctx.unit) < 2 ? "counter ต้องมี aura 2 stack" : null),
@@ -464,6 +478,7 @@ export const bluescape: Kit = {
       id: "bluescape.ult", name: "ความภาคภูมิใจของวงศ์ตระกูล", mana: 3, cooldown: 2, // v0.3: มานา 6 → 3
       targets: (ctx) => dirTiles(ctx),
       area: (ctx, t) => (t ? beam(ctx, t, ultLen(ctx.unit)) : []),
+      short: "ลำแสงตรง ดาเมจตาม stack · 6+ ช่อง",
       desc: "ลำแสง 2×6 เลือกทิศได้ (ขึ้น/ลง/ซ้าย/ขวา) ดาเมจ 3 +20% atk · แรงขึ้น 25% ต่อ stack · ไกลขึ้น stack ละ 1 ช่อง ใช้ stack หมด",
       cast(ctx, target) {
         const n = aura(ctx.unit);
@@ -509,6 +524,7 @@ export const godGenerator: Kit = {
     {
       id: "godGenerator.s1", name: "เกสรแห่งการถือกำเนิด", mana: 0, cooldown: 0,
       area: (ctx, t) => (t ? square(ctx, t, 1) : []),
+      short: "วางเมล็ด · ระยะ 2",
       desc: "ปล่อยเมล็ดลงช่องรอบตัวไม่เกิน 2 ช่อง",
       targets: (ctx) => tilesWithin(ctx, 2, () => true),
       cast(ctx, target) {
@@ -530,6 +546,7 @@ export const godGenerator: Kit = {
         return out;
       },
       area: (ctx, t) => (t ? line(ctx, t) : []),
+      short: "พุ่ง ทำเมล็ดโตเร็ว · 3 ช่อง",
       desc: "พุ่งตรงไปทางไหนก็ได้ไม่เกิน 3 ช่อง เมล็ดรอบ ๆ ทางที่พุ่งผ่านโตเร็วขึ้น 2 รอบ",
       cast(ctx, target) {
         const path = [ctx.unit.pos!, ...line(ctx, target!)];
@@ -544,6 +561,7 @@ export const godGenerator: Kit = {
       id: "godGenerator.ult", name: "เห็นกงจักรเป็นดอกบัว", mana: 0, cooldown: 5,
       targets: (ctx) => pointsWithin(ctx, 3),
       area: (ctx, t) => (t ? square(ctx, t, 3) : []),
+      short: "ระเบิดเมล็ด/ดอกไม้ 7×7 · ไกล 3 ช่อง",
       desc: "เลือกจุดรอบตัวไม่เกิน 3 ช่อง เมล็ดและดอกไม้ทุกอันในระยะ 7×7 รอบจุดนั้นระเบิดทันที",
       cast(ctx, target) {
         const center = target!;
@@ -578,6 +596,7 @@ export const yellowscape: Kit = {
   skills: [
     {
       id: "yellowscape.s1", name: "drink", mana: 3, cooldown: 2, actions: 2,
+      short: "ใช้ 2 act · ตาหน้าตี 3 ครั้ง",
       desc: "ใช้ 2 action · เทิร์นถัดไปตีครั้งแรกจะตี 3 ครั้ง",
       canUse: (ctx) => (ctx.unit.actionsUsed.length === 0 ? null : "ต้องยังไม่ใช้ action ในเทิร์นนี้"),
       cast(ctx) {
@@ -586,6 +605,7 @@ export const yellowscape: Kit = {
     },
     {
       id: "yellowscape.s2", name: "กลางวันฉันเป็นผู้บริหาร...", mana: 0, cooldown: 2,
+      short: "ฮีล 3 + ฟื้นต่อ 2 เทิร์น · ตัวเอง",
       desc: "ฟื้น hp 3 และฟื้น 10% ของ hp ที่เสียไปทุกเทิร์นใน 2 เทิร์นถัดไป",
       cast(ctx) {
         heal(ctx, ctx.unit, 3);
@@ -594,6 +614,7 @@ export const yellowscape: Kit = {
     },
     {
       id: "yellowscape.ult", name: "alcoholism", mana: 4, cooldown: 6,
+      short: "โล่ 2 + ตีได้โล่เพิ่ม · 3 เทิร์น",
       desc: "ได้โล่ 2 ทันที · 3 เทิร์น: ตีปกติแต่ละครั้งได้โล่ +1",
       cast(ctx) {
         const s = getStatus(ctx.unit, "shield");
@@ -629,6 +650,7 @@ export const titanKay: Kit = {
       id: "titanKay.s1", name: "ภัยพิบัติระดับเก่", mana: 0, cooldown: 5,
       targets: (ctx) => dirTiles(ctx),
       area: (ctx, t) => (t ? beam(ctx, t, 3) : []),
+      short: "บังคับศัตรูมาตีเรา · แนว 2×3",
       desc: "ศัตรูในระยะ 2×3 เลือกทิศได้ ถูกบังคับให้เข้ามาตีเก่ 3 รอบ (เดินหนี/ใช้สกิลพุ่งไม่ได้)",
       cast(ctx, target) {
         const tiles = beam(ctx, target!, 3);
@@ -642,6 +664,7 @@ export const titanKay: Kit = {
     },
     {
       id: "titanKay.s2", name: "unstoppable", mana: 0, cooldown: 5, actions: 0,
+      short: "กันสโลว์/ผลัก/ดึง · 3 เทิร์น",
       desc: "3 เทิร์น: ต้านทาน slow และสกิลควบคุมตำแหน่ง · ไม่ใช้ act",
       cast(ctx) {
         removeStatus(ctx.unit, "slow");
@@ -651,6 +674,7 @@ export const titanKay: Kit = {
     },
     {
       id: "titanKay.ult", name: "ล้างบางมวลมนุษย์", mana: 0, cooldown: 6,
+      short: "ดูดเลือด +def ตีซ้ำได้ · 4 เทิร์น",
       desc: "4 เทิร์น: ดูดเลือด 35% (+25% ต่อศัตรูที่โดนตี), +2 def, ตีปกติ +1 true damage, เดิน/ตีซ้ำในเทิร์นได้ · ได้ +1 stack ทันที",
       cast(ctx) {
         addStatus(ctx, ctx.unit, "kayRage", 4);

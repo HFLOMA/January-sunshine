@@ -701,6 +701,7 @@ export class App {
         const cd = sel.cooldowns[sk.id] ?? 0;
         return `<button class="r-row" data-skill="${sk.id}" ${why ? "disabled" : ""} title="${why ?? sk.desc}">
           <b>${["S1", "S2", "Ult"][i] ?? "+"}</b> ${sk.name}
+          ${sk.short ? `<span class="r-short">${sk.short}</span>` : ""}
           <small>${ico("mana")}${sk.mana}${cd ? ` · ${ico("cooldown")}${cd}` : ""}${why ? ` · ${why}` : ""}</small></button>`;
       });
       if (sel.defId === "godGenerator") {

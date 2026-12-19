@@ -160,6 +160,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .radial.list .r-row { position: static; transform: none; width: auto; height: auto; margin: 0; text-align: left; background: #4a3a6b; color: #fff;
   border: 1px solid #6d5a96; border-radius: 8px; padding: 6px 8px; font-size: 13px; display: block; box-shadow: none; }
 .radial.list .r-row small { display: block; opacity: .8; font-size: 11px; font-weight: 400; }
+.radial.list .r-row .r-short { display: block; font-size: 12px; font-weight: 400; color: #ffe08a; line-height: 1.3; }
 .radial.list .r-row:hover:not(:disabled) { background: #5e4a88; }
 .radial.list .r-row:disabled { opacity: .5; }
 .radial.list .r-back { background: #3a3150; text-align: center; }
