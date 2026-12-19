@@ -69,13 +69,14 @@ CHARACTERS.titanKay = {
   color: "#9b2226",
 };
 
-// 4 ตัวใหม่ (เอกสารตัวละครของเพื่อน 2569-12-20) · ยังไม่มีรูป portrait ใช้โมเดล 3D แทน
+// 4 ตัวใหม่ (เอกสารตัวละครของเพื่อน 2569-12-20)
 CHARACTERS.elisha = {
   id: "elisha",
   name: "Elisia",
   roles: ["mage"],
   species: ["human"],
   hp: 19, atk: 2, def: 0, spd: 3, range: 3,
+  art: "/art/portraits/elisha.png", // ครอปจากรูปวาดมือของเพื่อน (docs/art/elisha.jpg)
   color: "#8ecae6",
 };
 
@@ -85,6 +86,7 @@ CHARACTERS.ariana = {
   roles: ["mage", "assassin"],
   species: ["evil", "human"],
   hp: 18, atk: 2, def: 0, spd: 3, range: 2 /* ⚠️ เอกสารไม่ได้เขียนระยะตี */,
+  art: "/art/portraits/ariana.png", // ครอปจากรูปวาดมือของเพื่อน (docs/art/ariana.jpg)
   color: "#5e548e",
 };
 
@@ -94,6 +96,7 @@ CHARACTERS.harmChainsaw = {
   roles: ["fighter"],
   species: ["harm", "human"],
   hp: 23, atk: 2, def: 1, spd: 2, range: 1 /* ⚠️ เอกสารไม่ได้เขียนระยะตี */,
+  art: "/art/portraits/harm-chainsaw.png", // ครอปจากรูปวาดมือของเพื่อน (docs/art/harm-chainsaw.jpg)
   color: "#bc4749",
 };
 
@@ -103,6 +106,7 @@ CHARACTERS.harmStretch = {
   roles: ["support", "assassin"],
   species: ["harm", "human"],
   hp: 26, atk: 2, def: 0, spd: 3, range: 3, // ระยะตีสุ่ม 2–4 ทุกรอบ (game.ts startRound)
+  art: "/art/portraits/harm-stretch.png", // ครอปจากรูปวาดมือของเพื่อน (docs/art/harm-stretch.jpg)
   color: "#f2a65a",
 };
 
