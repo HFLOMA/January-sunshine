@@ -68,6 +68,8 @@ export class App {
   /** ช่องที่เมาส์ชี้อยู่ / สกิลที่ชี้อยู่ (ไว้พรีวิวพื้นที่) */
   private hoverTile: Pos | null = null;
   private hoverSkill: string | null = null;
+  /** ปุ่มสกิลแบบลัดด้านล่างจอ (เปิด/ปิดได้ จำไว้ในเครื่อง) */
+  private skillBar = localStorage.getItem("js-skillbar") === "1";
   private shopOpen = false;
   /** ทำหลังได้ผลคำสั่งที่ส่งไป (ออนไลน์ผลมาทีหลัง จอเดียวมาทันที) */
   private afterResult: (() => void) | null = null;
@@ -160,6 +162,14 @@ export class App {
     };
     // ปุ่มใน index.html ที่มี data-ico → ใส่ไอคอนนำหน้าข้อความเดิม
     document.querySelectorAll<HTMLElement>("#game [data-ico]").forEach((b) => { if (!b.querySelector("svg")) b.insertAdjacentHTML("afterbegin", ico(b.dataset.ico!)); });
+    // ปุ่มสกิลแบบลัด (แบบแรกตาม Miro: ปุ่มสกิลอยู่บนจอตลอด) · จำค่าไว้ในเครื่อง · ค่าเริ่มต้น = ปิด (ใช้เมนูรอบตัว)
+    $("btn-skillbar").classList.toggle("on", this.skillBar);
+    $("btn-skillbar").onclick = () => {
+      this.skillBar = !this.skillBar;
+      localStorage.setItem("js-skillbar", this.skillBar ? "1" : "0");
+      $("btn-skillbar").classList.toggle("on", this.skillBar);
+      this.render();
+    };
     toggle("btn-map", "minimap");
     toggle("btn-log", "log");
     toggle("btn-info", "drawer", () => { if ($("drawer").hidden) this.shopOpen = false; });
@@ -615,6 +625,7 @@ export class App {
     $("actions").querySelectorAll<HTMLButtonElement>("[data-counter]").forEach((b) => {
       b.onclick = () => this.startCounter(b.dataset.counter!, b.dataset.skill!);
     });
+    this.renderSkillBar();
     const acting = this.actingUnit();
     $("end-turn").textContent = acting ? `จบตา: ${this.nameOf(acting)}` : "End turn";
 
@@ -671,6 +682,37 @@ export class App {
     $("log").innerHTML = s.log.slice(-8).map((l) => `<div>${withIcons(l)}</div>`).join("");
     this.renderMenu();
     if (this.hoverUid) this.showHoverCard(this.hoverUid);
+  }
+
+  /** ปุ่มสกิลแบบลัด: S1/S2/Ult ด้านล่างจอ กดทีเดียว = เริ่มเล็ง (เหมือนเลือกจากเมนูรอบตัว) */
+  private renderSkillBar(): void {
+    const el = $("skillbar");
+    const s = this.state();
+    const sel = this.selected();
+    const show = this.skillBar && this.myTurn() && !!sel && !!sel.pos && isPending(s, sel);
+    el.hidden = !show;
+    if (!show || !sel) { el.innerHTML = ""; return; }
+    const kit = KITS[sel.defId];
+    const rows = (kit?.skills ?? []).map((sk, i) => {
+      const why = skillBlocked(s, sel, sk);
+      const cd = sel.cooldowns[sk.id] ?? 0;
+      return `<button class="sb-btn ${this.aimingSkill === sk.id ? "aiming" : ""}" data-skill="${sk.id}" ${why ? "disabled" : ""} title="${why ?? sk.desc}">
+        <b>${["S1", "S2", "Ult"][i] ?? "+"}</b> <span class="sb-name">${sk.name}</span>
+        ${sk.short ? `<span class="sb-short">${sk.short}</span>` : ""}
+        <small>${ico("mana")}${sk.mana}${cd ? ` · ${ico("cooldown")}${cd}` : ""}</small></button>`;
+    });
+    if (sel.defId === "godGenerator") {
+      const n = plantTiles(s, sel).length;
+      rows.push(`<button class="sb-btn" data-plant ${n ? "" : "disabled"}>${ico("seed")} <span class="sb-name">วางเมล็ด</span>
+        <small>เหลือ ${sel.stacks.seeds ?? 0}${n ? "" : " · ต้องเดินก่อน"}</small></button>`);
+    }
+    el.innerHTML = rows.join("");
+    el.querySelectorAll<HTMLButtonElement>("[data-skill]").forEach((b) => {
+      b.onclick = this.guard(() => this.onSkill(b.dataset.skill!));
+      b.onmouseenter = () => { this.hoverSkill = b.dataset.skill!; this.renderBoard(); };
+      b.onmouseleave = () => { this.hoverSkill = null; this.renderBoard(); };
+    });
+    el.querySelector<HTMLButtonElement>("[data-plant]")?.addEventListener("click", this.guard(() => { this.setMenu(null); this.mode = "plant"; this.render(); }));
   }
 
   // ---------- เมนูรอบตัว + การ์ดตอนชี้ ----------
