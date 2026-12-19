@@ -192,6 +192,48 @@ body.ui-pixel #drawer .status { background: #fff3c4; color: #3b2414; box-shadow:
 body.ui-pixel #drawer .status .ico { color: #7a5c00; }
 body.ui-pixel #drawer button.skill, body.ui-pixel #drawer .shop-item button { text-align: left; }
 
+/* ---------- ร้านค้า: ป้ายไม้ + การ์ดไอเทมบนกระดาษ ---------- */
+body.ui-pixel #drawer .shop { background: transparent; padding: 0; gap: 8px; border-radius: 0; }
+body.ui-pixel #drawer .shop-head {
+  background: var(--px-panel); color: var(--px-text); padding: 8px 10px; margin: 2px;
+  box-shadow: inset 0 0 0 3px var(--px-frame), inset 0 -6px 0 0 var(--px-frame-lo), 0 0 0 2px var(--px-ink), 0 4px 0 2px rgba(42, 22, 8, .35);
+}
+body.ui-pixel #drawer .sh-gold { color: var(--px-gold); font-size: 18px; }
+body.ui-pixel #drawer .sh-gold .ico, body.ui-pixel #drawer .shop-head .ico { color: var(--px-gold); }
+body.ui-pixel #drawer .shop .msg-inline { margin: 2px; padding: 6px 8px; background: #ffe3a3; color: #6b3a00; box-shadow: 0 0 0 2px #8a4318; }
+body.ui-pixel #drawer .shop-slots { background: #ead3a8; padding: 8px; margin: 2px; box-shadow: inset 0 0 0 2px #b88a52, 0 0 0 2px #8a4318; }
+body.ui-pixel #drawer .sh-label { color: #6b4520; font-weight: 700; }
+body.ui-pixel #drawer .shop-slots .slot { border-radius: 0; border: none; background: #fbf1dc; color: #3b2414; box-shadow: 0 0 0 2px var(--px-ink), inset 0 -4px 0 0 #d9bd8c; }
+body.ui-pixel #drawer .shop-slots .slot .ico { color: #6b4e16; }
+body.ui-pixel #drawer .shop-slots .slot small { color: #a0331f; opacity: 1; font-weight: 700; }
+body.ui-pixel #drawer .shop-slots .slot:hover:not(:disabled) { background: #ffe0d6; }
+body.ui-pixel #drawer .shop-slots .slot.empty { background: rgba(0, 0, 0, .06); box-shadow: inset 0 0 0 2px rgba(107, 69, 32, .35); }
+body.ui-pixel #drawer .shop h5 {
+  margin: 10px 2px 0; padding: 3px 8px; align-self: flex-start; font-size: 12px;
+  background: #7a2333; color: #fbe8c8; box-shadow: 0 0 0 2px var(--px-ink);
+}
+body.ui-pixel #drawer .shop-item {
+  margin: 2px; padding: 8px 10px; border-radius: 0; border: none; background: #fbf1dc; color: #3b2414;
+  box-shadow: 0 0 0 2px #8a4318, inset 0 -4px 0 0 #e6cfa2, 0 4px 0 1px rgba(42, 22, 8, .25);
+}
+body.ui-pixel #drawer .shop-item .icon {
+  width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;
+  background: #ead3a8; box-shadow: 0 0 0 2px #8a4318;
+}
+body.ui-pixel #drawer .shop-item .icon .ico { width: 26px; height: 26px; }
+body.ui-pixel #drawer .shop-item b { color: #3b2414; }
+body.ui-pixel #drawer .si-desc { color: #5a3a1e; opacity: 1; }
+body.ui-pixel #drawer .si-recipe { color: #8a6a48; opacity: 1; }
+body.ui-pixel #drawer .si-price > span { background: var(--px-btn); color: var(--px-ink); padding: 2px 6px; box-shadow: 0 0 0 2px var(--px-ink); }
+body.ui-pixel #drawer .si-price em { color: #7a5a3a; margin-top: 5px; }
+body.ui-pixel #drawer .si-price.short > span { background: #e9c7b8; color: #a0331f; }
+body.ui-pixel #drawer .si-price.short em { color: #a0331f; font-weight: 700; }
+/* ซื้อได้: ขอบเขียว + เด้งตอนชี้ · ซื้อไม่ได้: ยังอ่านออก แค่จางลงนิด (ไม่เทาทั้งก้อน) */
+body.ui-pixel #drawer .shop-item.ok { box-shadow: 0 0 0 2px #2f7a1f, inset 0 0 0 2px #8fd16a, inset 0 -4px 0 0 #e6cfa2, 0 4px 0 1px rgba(42, 22, 8, .25); }
+body.ui-pixel #drawer .shop-item.ok:hover { background: #f1ffe3; }
+body.ui-pixel #drawer .shop-item.no:disabled { filter: none; opacity: 1; background: #efe2c6; }
+body.ui-pixel #drawer .shop-item.no:disabled .icon, body.ui-pixel #drawer .shop-item.no:disabled .si-body { opacity: .65; }
+
 /* จอแคบ: กรอบบางลงนิด */
 @media (max-width: 760px) {
   body.ui-pixel { --px-u: 2px; }

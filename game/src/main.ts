@@ -223,6 +223,7 @@ function setupFxDemo(transport: LocalTransport): void {
         u.hp = u.maxHp;
       }
       u.mana = 99;
+      u.gold = Math.max(u.gold, 150); // พอซื้อของ Lv1 ได้ จะได้เห็นร้านค้าทั้งแบบซื้อได้/ไม่ได้
       u.cooldowns = {};
       u.actionsUsed = [];
       u.statuses = u.statuses.filter((x) => x.kind === "stun" || x.kind === "rooted" || x.kind === "pangkoAromatic" || x.kind === "hiiroRapid");

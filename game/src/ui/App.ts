@@ -925,24 +925,32 @@ export class App {
     const group = (lv: 1 | 2 | 3) => Object.values(ITEMS).filter((it) => it.lv === lv).map((it) => {
       const plan = buyPlan(u, it.id);
       const full = plan.slotsAfter > MAX_ITEM_SLOTS;
-      const reason = why ?? (full ? "ช่องไอเทมเต็ม" : gold < plan.cost ? "เงินไม่พอ" : "");
-      const recipe = it.recipe.length ? `<small class="meta">ประกอบจาก: ${it.recipe.map((r) => ITEMS[r].name).join(" + ")}</small>` : "";
-      return `<button class="shop-item" data-buy="${it.id}" ${reason ? "disabled" : ""} title="${reason}">
+      const short = gold < plan.cost;
+      const reason = why ?? (full ? "ช่องไอเทมเต็ม" : short ? `เงินไม่พอ (ขาดอีก ${plan.cost - gold})` : "");
+      // เหตุผลสั้น ๆ ใต้ราคา (ถ้าห้ามซื้อทั้งร้าน เช่น ไม่ใช่ตาเรา บอกไว้ด้านบนแล้ว ไม่ต้องซ้ำทุกแถว)
+      const tag = why ? "" : full ? "ช่องเต็ม" : short ? `ขาด ${plan.cost - gold}` : plan.used.length ? "ใช้ของที่มี" : "";
+      const recipe = it.recipe.length ? `<small class="si-recipe">ประกอบจาก: ${it.recipe.map((r) => ITEMS[r].name).join(" + ")}</small>` : "";
+      return `<button class="shop-item ${reason ? "no" : "ok"}" data-buy="${it.id}" ${reason ? "disabled" : ""} title="${reason}">
         <span class="icon">${ico(it.icon)}</span>
-        <span><b>${it.name}</b> <small>${ico("gold")} ${plan.cost}${plan.used.length ? " (ใช้ของที่มี)" : ""}</small><br><small>${it.desc}</small>${recipe}</span>
+        <span class="si-body"><b>${it.name}</b><small class="si-desc">${it.desc}</small>${recipe}</span>
+        <span class="si-price ${short && !why ? "short" : ""}"><span>${ico("gold")} ${plan.cost}</span>${tag ? `<em>${tag}</em>` : ""}</span>
       </button>`;
     }).join("");
-    const owned = u.items.length
-      ? u.items.map((id, i) => `<button data-sell="${i}" ${why ? "disabled" : ""}>${ico(ITEMS[id].icon)} ${ITEMS[id].name} · ขาย +${Math.floor(ITEMS[id].price * 0.5)}</button>`).join("")
-      : "<small>ยังไม่มีไอเทม</small>";
+    const slots = Array.from({ length: MAX_ITEM_SLOTS }, (_, i) => {
+      const id = u.items[i];
+      if (!id) return `<span class="slot empty" title="ช่องว่าง"></span>`;
+      const it = ITEMS[id];
+      return `<button class="slot" data-sell="${i}" ${why ? "disabled" : ""} title="${it.name}: ${it.desc} · กดเพื่อขาย">
+        ${ico(it.icon)}<small>ขาย +${Math.floor(it.price * 0.5)}</small></button>`;
+    }).join("");
     return `
       <div class="shop">
-        <div class="shop-head"><b>${ico("shop")} ร้านค้า</b> · ${this.nameOf(u)} · ${ico("gold")} ${gold}</div>
+        <div class="shop-head"><span class="sh-title">${ico("shop")} ร้านค้า · ${this.nameOf(u)}</span><span class="sh-gold">${ico("gold")} ${gold}</span></div>
         ${why ? `<p class="msg-inline">${why}</p>` : ""}
-        <div class="owned">${owned}</div>
-        <h5>Lv 1</h5>${group(1)}
-        <h5>Lv 2</h5>${group(2)}
-        <h5>Lv 3</h5>${group(3)}
+        <div class="shop-slots"><span class="sh-label">ช่องไอเทม ${u.items.length}/${MAX_ITEM_SLOTS}</span>${slots}</div>
+        <h5>Lv 1 · พื้นฐาน</h5>${group(1)}
+        <h5>Lv 2 · ประกอบจาก Lv 1</h5>${group(2)}
+        <h5>Lv 3 · ประกอบจาก Lv 2</h5>${group(3)}
       </div>`;
   }
 
