@@ -418,12 +418,21 @@ function elisha(): THREE.Group {
   box(g, -1.4, 6.9, 1.6, 2.8, 0.3, 0.15, "#e6f7ff");
   box(g, -0.4, 6.3, 1.65, 0.8, 0.7, 0.2, GEM);
   // คทาน้ำแข็งในมือขวา: ด้ามขาวฟ้า + ผลึกบนยอด
-  box(g, 5.0, 0.4, 0.4, 0.6, 9.4, 0.6, "#e6f7ff");
-  box(g, 4.4, 3.2, 0.2, 1.4, 0.8, 1.0, skin); // มือกำคทา
-  box(g, 4.6, 9.8, 0.0, 1.4, 1.6, 1.4, "#9fd0ff");
-  box(g, 4.85, 11.4, 0.25, 0.9, 1.1, 0.9, "#cfeeff");
-  box(g, 5.05, 12.5, 0.45, 0.5, 0.7, 0.5, "#ffffff");
-  box(g, 4.95, 10.2, 1.4, 0.7, 0.7, 0.15, GEM);
+  // (เด่นขึ้น: ด้ามหนา สีน้ำเงินตัดกับแขนขาว ยาวเลยหัว + หัวคทาเป็นเกล็ดหิมะใหญ่ + ผลึกเรืองแสง)
+  const ROD = "#3d7fe0", BAND = "#e6f7ff", CRY = "#8fd0ff";
+  box(g, 4.9, 0.2, 0.2, 0.9, 12.0, 0.9, ROD);
+  for (const y of [1.0, 6.0, 11.0]) box(g, 4.75, y, 0.05, 1.2, 0.4, 1.2, BAND);
+  box(g, 4.3, 3.2, 0.0, 1.6, 0.9, 1.3, skin); // มือกำคทา
+  // หัวคทา: เกล็ดหิมะ 4 แฉก + ผลึกกลาง
+  const cx = 5.35, cy = 14.2, cz = 0.65;
+  box(g, cx - 0.8, cy - 1.4, cz - 0.8, 1.6, 2.8, 1.6, CRY);
+  box(g, cx - 2.2, cy - 0.35, cz - 0.35, 4.4, 0.7, 0.7, BAND);
+  box(g, cx - 0.35, cy - 2.4, cz - 0.35, 0.7, 4.8, 0.7, BAND);
+  for (const [dx, dy] of [[-2.2, 0], [1.6, 0], [-0.3, 2.0], [-0.3, -2.3]]) box(g, cx + dx, cy + dy - 0.3, cz - 0.3, 0.6, 0.6, 0.6, "#ffffff");
+  box(g, cx - 0.5, cy - 0.5, cz + 0.8, 1.0, 1.0, 0.2, GEM);
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(2.4 * V, 16, 12), new THREE.MeshBasicMaterial({ color: "#bfe6ff", transparent: true, opacity: 0.35, depthWrite: false }));
+  glow.position.set(cx * V, cy * V, cz * V);
+  g.add(glow);
   // ตาฟ้า + ปากเล็ก
   eyes(g, "#3f6fd8");
   box(g, -0.4, 8.4, 3.0, 0.8, 0.25, 0.2, "#c9566b");
