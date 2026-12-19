@@ -255,3 +255,39 @@ body.ui-pixel #dev-reset {
 }
 body.ui-pixel #dev-reset:active { transform: translate(-50%, 3px); }
 body.ui-pixel #hud-top #log { font-size: 13px; line-height: 1.5; }
+
+/* แถวเลือดในกล่องทีม: ชื่อยาว (Harm: chainsaw) กับสถานะ ห้ามบีบจนตัวหนังสือเรียงลงทีละคำ → ขึ้นบรรทัดใหม่ทั้งก้อน */
+.hp-info { min-width: 0; }
+.hp-name { flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
+.hp-name small { white-space: nowrap; }
+
+/* มือถือแนวนอน (จอเตี้ย): ทุกกล่องเล็กลง · ปุ่มเครื่องมือเรียงแถวบนข้างกล่องศัตรู · ไม่บังกระดาน */
+@media (max-height: 500px) {
+  body.ui-pixel { --px-u: 2px; }
+  body.ui-pixel #hud-top { max-width: calc(100vw - 400px); min-width: 220px; gap: 4px; }
+  body.ui-pixel #game #turn { font-size: 11px; padding: 3px 8px; gap: 4px; flex-wrap: wrap; }
+  body.ui-pixel #game #acts { font-size: 11px; padding: 3px 8px; }
+  body.ui-pixel #game #acts b { font-size: 13px; }
+  body.ui-pixel #game #team, body.ui-pixel #game #enemy {
+    width: 172px; font-size: 11px; padding: 5px 7px; box-sizing: border-box; max-height: calc(100vh - 96px); overflow: auto;
+  }
+  body.ui-pixel #game #enemy { top: 6px; bottom: auto; max-height: 46vh; }
+  body.ui-pixel #game #enemy .inspect { display: none; }
+  body.ui-pixel #game #team h4, body.ui-pixel #game #enemy h4 { font-size: 11px; margin-bottom: 3px; }
+  body.ui-pixel .hp-row { gap: 5px; padding: 2px; }
+  body.ui-pixel .hp-name { font-size: 11px; }
+  body.ui-pixel .hp-name small { font-size: 10px; }
+  body.ui-pixel .avatar { width: 22px; height: 22px; font-size: 9px; }
+  body.ui-pixel #toolbar { top: 6px; bottom: auto; right: 186px; flex-direction: row; gap: 4px; }
+  body.ui-pixel #toolbar button { width: 32px; height: 32px; }
+  body.ui-pixel #toolbar #btn-shop { width: auto; padding: 0 6px; font-size: 12px; }
+  body.ui-pixel #toolbar button .ico { width: 16px; height: 16px; }
+  body.ui-pixel #game #end-turn { width: 96px; height: 44px; font-size: 12px; }
+  body.ui-pixel #game #actions .tips { display: none; }
+  body.ui-pixel #game #minimap { bottom: 56px; right: 6px; width: 110px; }
+  body.ui-pixel #game #log { bottom: 56px; }
+  #skillbar .sb-btn { min-width: 0; padding: 3px 6px; font-size: 11px; }
+  #skillbar .sb-short { display: none; }
+  .radial > button { --r: 66px; width: 72px; height: 72px; margin: -36px 0 0 -36px; font-size: 11px; }
+  .radial.list { width: min(260px, 60vw); max-height: calc(100vh - 12px); }
+}
