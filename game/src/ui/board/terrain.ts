@@ -36,7 +36,14 @@ interface Ground {
   spawn: Map<string, TeamId>;
   /** ช่องที่แคมป์จองไว้ (ไม่วางต้นไม้/หินทับ) */
   reserved: Set<string>;
+  /** แผ่นไม้ของสะพานแต่ละช่อง */
+  planksOf: Map<string, Box[]>;
 }
+
+const addTo =
+  (list: Box[]): AddBox =>
+  (x, y, z, sx, sy, sz, color, wind = WIND.none) =>
+    list.push({ x, y, z, sx, sy, sz, color: typeof color === "string" ? new THREE.Color(color) : color, wind });
 
 /** คอลัมน์พื้นจาก -1 ถึงความสูง top */
 function column(add: AddBox, x: number, z: number, top: number, color: THREE.Color | string, side = "#8a6f4e"): void {
@@ -45,10 +52,21 @@ function column(add: AddBox, x: number, z: number, top: number, color: THREE.Col
 }
 
 /** สะพานไม้: แผ่นไม้ขวางทาง + เสา */
-function bridgeTile({ add, spots }: Ground, x: number, y: number): void {
+function bridgeTile({ add, spots, planksOf }: Ground, x: number, y: number): void {
   add(x, TOP - 0.55, y, 1, 0.1, 1, "#3e6f8a");
+  // แผ่นไม้แยกก้อนทีละช่อง: ยุบได้ตอนมีคนเหยียบ (life/)
+  const planks: Box[] = [];
+  planksOf.set(`${x},${y}`, planks);
   for (let i = 0; i < 4; i++)
-    add(x, TOP - 0.08, y - 0.375 + i * 0.25, 0.98, 0.14, 0.22, shade("#b9854f", (hash(x, y, i) - 0.5) * 0.08));
+    addTo(planks)(
+      x,
+      TOP - 0.08,
+      y - 0.375 + i * 0.25,
+      0.98,
+      0.14,
+      0.22,
+      shade("#b9854f", (hash(x, y, i) - 0.5) * 0.08),
+    );
   add(x, TOP - 0.3, y - 0.48, 0.12, 0.5, 0.08, "#7a5230");
   add(x, TOP - 0.3, y + 0.48, 0.12, 0.5, 0.08, "#7a5230");
   spots.bridgePosts.push(new THREE.Vector3(x, 0, y - 0.48), new THREE.Vector3(x, 0, y + 0.48));
@@ -122,7 +140,7 @@ function laneEdge(add: AddBox, x: number, y: number): void {
 }
 
 /** ริมตลิ่ง: โขดหิน กอกก ใบบัวเล็ก ๆ (ไม่มีดอก จะได้ไม่เหมือนของ God:Generator) · เตี้ยกว่าทางเดินหรือพอ ๆ กัน */
-function riverBank(add: AddBox, x: number, y: number): void {
+function riverBank({ add, spots }: Ground, x: number, y: number): void {
   const side = RIVER_COLS.includes(x - 1) ? 1 : -1; // ฝั่งที่ติดทางเดิน
   const pick = hash(x, y, 90);
   const at = (k: number) => (hash(x, y, k) - 0.5) * 0.6;
@@ -134,6 +152,7 @@ function riverBank(add: AddBox, x: number, y: number): void {
       add(x + side * (0.36 - i * 0.12), 0.06 + h / 2, y + at(94) + (i - 1) * 0.24, w, h, w * 0.85, grey);
     }
     add(x + side * 0.4, 0.33, y + at(94) - 0.22, 0.16, 0.03, 0.14, "#7fae5a"); // มอสบนหิน
+    spots.rocks.push(new THREE.Vector3(x + side * 0.36, 0.32, y + at(94) - 0.24));
   } else if (pick < 0.66) {
     for (let i = 0; i < 5; i++) {
       const h = 0.34 + hash(x, y, i + 100) * 0.26;
@@ -289,7 +308,7 @@ function groundTile(g: Ground, p: Pos): void {
   if (inMap && CAMPS.has(`${x},${y}`)) return monsterTile(g, x, y, r);
   if (inMap && river) {
     waterTile(g, x, y, r, y % 3 === 0 ? 0.02 : 0);
-    riverBank(g.add, x, y);
+    riverBank(g, x, y);
     g.spots.river.push(new THREE.Vector3(x, 0, y));
     return;
   }
@@ -349,14 +368,19 @@ function instanced(list: Box[], geo: THREE.BufferGeometry, mat: THREE.Material):
 }
 
 /** สร้างฉากทั้งหมดใส่ scene · คืนของมีชีวิต (ผีเสื้อ ปลา ควัน) กับเวลาลมให้กระดานขยับต่อ */
-export function buildTerrain(scene: THREE.Scene): { ambient: Ambient; windTime: { value: number } } {
+export function buildTerrain(scene: THREE.Scene): {
+  ambient: Ambient;
+  windTime: { value: number };
+  spots: AmbientSpots;
+} {
   const boxes: Box[] = [];
-  const add: AddBox = (x, y, z, sx, sy, sz, color, wind = WIND.none) =>
-    boxes.push({ x, y, z, sx, sy, sz, color: typeof color === "string" ? new THREE.Color(color) : color, wind });
+  const add = addTo(boxes);
   const bounds = { minX: -MARGIN + 1, maxX: MAP_WIDTH + MARGIN - 2, minZ: -MARGIN + 1, maxZ: MAP_HEIGHT + MARGIN - 2 };
   const spots: AmbientSpots = {
     meadow: [],
     river: [],
+    rocks: [],
+    bridges: new Map(),
     bridgePosts: [],
     fires: [],
     mapW: MAP_WIDTH,
@@ -371,7 +395,7 @@ export function buildTerrain(scene: THREE.Scene): { ambient: Ambient; windTime: 
   for (const c of camps)
     for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) reserved.add(`${c.x + dx},${c.y + dy}`);
 
-  const ground: Ground = { add, spots, spawn, reserved };
+  const ground: Ground = { add, spots, spawn, reserved, planksOf: new Map() };
   for (let y = -MARGIN; y < MAP_HEIGHT + MARGIN; y++)
     for (let x = -MARGIN; x < MAP_WIDTH + MARGIN; x++) groundTile(ground, { x, y });
   for (const c of camps) {
@@ -397,7 +421,12 @@ export function buildTerrain(scene: THREE.Scene): { ambient: Ambient; windTime: 
       mat,
     ),
   );
+  for (const [key, planks] of ground.planksOf) {
+    const m = instanced(planks, new THREE.BoxGeometry(1, 1, 1), mat);
+    spots.bridges.set(key, m);
+    scene.add(m);
+  }
   const ambient = new Ambient(spots);
   scene.add(ambient.group);
-  return { ambient, windTime: uTime };
+  return { ambient, windTime: uTime, spots };
 }

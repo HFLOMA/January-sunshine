@@ -130,6 +130,10 @@ export interface AmbientSpots {
   meadow: THREE.Vector3[];
   /** ช่องแม่น้ำ (ไม่ใช่ใต้สะพาน/เกาะ) */
   river: THREE.Vector3[];
+  /** ยอดโขดหินริมน้ำ (กบนั่ง) */
+  rocks: THREE.Vector3[];
+  /** สะพานแต่ละช่อง "x,y" (ยุบตอนมีคนเหยียบ) */
+  bridges: Map<string, THREE.Object3D>;
   /** เสาสะพาน (ระลอกน้ำรอบเสา) */
   bridgePosts: THREE.Vector3[];
   mapW: number;
@@ -164,6 +168,7 @@ export class Ambient {
     depthWrite: false,
   });
   private nextSmoke = 0;
+  private now = 0;
 
   constructor(private spots: AmbientSpots) {
     const colors = ["#ffffff", "#ffd166", "#f4a259", "#ef8fb1", "#a0d8ef", "#ffffff", "#ffd166", "#c3a6ff"];
@@ -204,6 +209,11 @@ export class Ambient {
     }
   }
 
+  /** ระลอกน้ำจากของข้างนอก (กบกระโดด) */
+  splash(at: THREE.Vector3): void {
+    this.ripple(at, this.now, 0.4, 1.1);
+  }
+
   /** ทุ่งฝั่งไหนของแมพ (ซ้าย/ขวา/หน้า/หลัง) */
   private side(p: THREE.Vector3): string {
     const { mapW, mapH } = this.spots;
@@ -218,6 +228,7 @@ export class Ambient {
 
   /** t = วินาที (เวลาเดียวกับ shader) · dt = วินาทีตั้งแต่เฟรมก่อน */
   update(t: number, dt: number): void {
+    this.now = t;
     this.updateButterflies(t, dt);
     this.updateWater(t);
     this.updateFlock(t);

@@ -1,4 +1,5 @@
 // การเคลื่อนไหวของตัวละคร: กระโดดเดิน พุ่งตี สะดุ้ง ท่ายืน ท่าใช้สกิล · เรียก stepUnit ทุกเฟรม
+import type * as THREE from "three";
 import type { Pos } from "../../core/types";
 import { blueHands, rocketDeco, type HandPose } from "../fx/bluescape";
 import { SKILL_MOVES, type SkillMove } from "../fx/skills";
@@ -15,6 +16,8 @@ export interface MotionEnv {
   yaw: number;
   /** เปิดฉากมีชีวิตอยู่ (ท่ายืน/หายใจ) */
   lively: boolean;
+  /** ตัวละครทุกตัวบนแมพ (มอนป่ามองหา) */
+  people: THREE.Vector3[];
 }
 
 /** ช่องที่เดินผ่านจาก prev ไป now (ดูจาก unit.walked) · ไม่รู้ทาง = กระโดดตรงไปทีเดียว */
@@ -86,6 +89,7 @@ function stepPosition(u: UnitObj, dt: number): { moving: boolean; squash: number
     u.hopT += dt / u.hopTime;
     while (u.hopT >= 1 && u.hops.length) {
       u.hopFrom.copy(u.hops.shift()!);
+      u.steps.push(u.hopFrom.clone());
       u.hopT -= 1;
     }
     if (!u.hops.length) {
@@ -125,22 +129,54 @@ function stepJolt(u: UnitObj, now: number): boolean {
   return true;
 }
 
+/** มอนป่ามองเห็นคนในระยะกี่ช่อง */
+const WATCH = 2.6;
+function nearest(at: THREE.Vector3, people: THREE.Vector3[]): { dist: number; yaw: number } | null {
+  let best: { dist: number; yaw: number } | null = null;
+  for (const p of people) {
+    const dist = Math.hypot(p.x - at.x, p.z - at.z);
+    if (!best || dist < best.dist) best = { dist, yaw: Math.atan2(p.x - at.x, p.z - at.z) };
+  }
+  return best;
+}
+
 /** มอนป่า: หายใจ ยกก้าม/กำปั้น สะดุ้งตอนโดนตี */
-function stepBeast(u: UnitObj, beast: NonNullable<UnitObj["beast"]>, { now, yaw, lively }: MotionEnv): void {
+function stepBeast(
+  u: UnitObj,
+  beast: NonNullable<UnitObj["beast"]>,
+  { now, dt, yaw, lively, people }: MotionEnv,
+): void {
   const sec = (lively ? now / 1000 : 0) + u.target.x * 1.7 + u.target.z; // แต่ละตัวจังหวะไม่ตรงกัน
   const hurt = u.jolt ? Math.max(0, 1 - Math.max(0, now - u.jolt.t0 - u.jolt.delay) / 250) : 0;
-  const sy = 1 + 0.03 * Math.sin(sec * 2.2) - (hurt < 1 ? 0.25 * hurt : 0);
+  // มีคนเข้าใกล้ = ตื่น/หันไปมอง · เห็ดไม่มีใครอยู่ใกล้ = หลับ (หมวกตกปิดตา ตัวฟุบ)
+  const near = lively && !u.wide ? nearest(u.target, people) : null;
+  const seen = near && near.dist < WATCH ? 1 : 0;
+  const was = u.awake ?? 0;
+  u.awake = hurt ? 1 : was + Math.sign(seen - was) * Math.min(Math.abs(seen - was), dt * 4);
+  const asleep = u.sleepy && lively ? 1 - u.awake : 0;
+  const jump = seen && was < 1 ? Math.sin(Math.min(1, was) * Math.PI) * 0.2 : 0; // สะดุ้งตื่น
+  beast.position.y = jump;
+  const sy =
+    1 + (asleep ? 0.05 : 0.03) * Math.sin(sec * (asleep ? 1.3 : 2.2)) - (hurt < 1 ? 0.25 * hurt : 0) - 0.1 * asleep;
   const sx = 1 / Math.sqrt(sy);
   beast.scale.set(sx, sy, sx);
   // zuse กว้าง 2 ช่อง: หันตรงตามแนวช่อง (0 หรือ 180°) เมฆจะได้ไม่ล้ำช่องอื่น
   beast.rotation.set(-0.45, u.wide ? Math.round(yaw / Math.PI) * Math.PI : yaw + 0.3, 0);
+  if (near && u.awake) {
+    const d = near.yaw - beast.rotation.y;
+    beast.rotation.y += Math.max(-0.8, Math.min(0.8, Math.atan2(Math.sin(d), Math.cos(d)))) * u.awake;
+  }
   const snap = Math.max(0, Math.sin(sec * 1.1)) ** 8; // นาน ๆ ยกก้าม/กำปั้นที
   const sway = 0.06 * Math.sin(sec * 2.2) - 0.25 * snap;
   for (const o of beast.children) {
     if (o.name === "clawL") o.rotation.set(-0.35 * snap, 0, sway);
     else if (o.name === "clawR") o.rotation.set(-0.35 * snap, 0, -sway);
     else if (o.name === "spark") o.visible = (Math.floor(sec * 9) * 7 + Math.round(o.position.x * 40)) % 4 === 0;
-    else if (o.name === "cap") o.rotation.z = 0.05 * Math.sin(sec * 1.6);
+    else if (o.name === "cap") {
+      o.userData.y ??= o.position.y;
+      o.position.y = o.userData.y - 0.12 * asleep;
+      o.rotation.set(0.28 * asleep, 0, 0.05 * Math.sin(sec * (asleep ? 0.8 : 1.6)));
+    }
   }
 }
 

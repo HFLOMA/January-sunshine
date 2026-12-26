@@ -31,6 +31,7 @@ import { KITS, MAX_WAR, cdKeyOf, findSkill, skillLabel, skillMana } from "../dat
 import type { Transport } from "../transport/Transport";
 import type { GameEvent, Pos, Status, TeamId, Unit } from "../core/types";
 import { BoardView, type Highlights } from "./BoardView";
+import { sound } from "./sound";
 import { ico, statusLook, withIcons } from "./icons";
 import type { BoardView3D } from "./BoardView3D";
 import type { HitStyle } from "./fx/basicAttack";
@@ -294,6 +295,16 @@ export class App {
         if ("setAmbient" in b) b.setAmbient(on);
       });
     };
+    const showSound = () => {
+      $("btn-sound").innerHTML = ico(sound.on ? "soundOn" : "soundOff");
+      $("btn-sound").classList.toggle("on", sound.on);
+    };
+    sound.init();
+    showSound();
+    $("btn-sound").onclick = () => {
+      sound.toggle();
+      showSound();
+    };
     toggle("btn-info", "drawer", () => {
       if ($("drawer").hidden) this.shopOpen = false;
     });
@@ -488,6 +499,7 @@ export class App {
     const s = this.state();
     events.forEach((e, i) => {
       if (e.type === "skillCast") {
+        sound.play("cast");
         const caster = this.unit(e.uid);
         // สกิลที่ย้ายตัว: ตำแหน่งที่ลง = event "moved" ถัดไปของตัวเดียวกัน
         const moved = events.slice(i + 1).find((x) => x.type === "moved" && x.uid === e.uid);
@@ -518,6 +530,7 @@ export class App {
           if ("attackFx" in b) b.attackFx(e, color, ranged, style, u ? stats(u).range : 1);
         });
       } else if (e.type === "damaged") {
+        sound.play("hit", 0.12);
         this.boards().forEach((b) =>
           b.floatText(e.at, `-${e.amount}${e.crit ? "!" : ""}`, e.crit ? "#f77f00" : "#d62828", e.crit ? 20 : 16),
         );
@@ -531,7 +544,10 @@ export class App {
       } else if (e.type === "turnStarted") {
         for (const u of s.units)
           if (u.pos && u.team !== "N") this.boards().forEach((b) => b.floatText(u.pos!, "+1 มานา", "#3a86ff", 13));
+      } else if (e.type === "gameOver") {
+        sound.play("win", 0.4);
       } else if (e.type === "towerDamaged") {
+        sound.play("tower", 0.12);
         this.boards().forEach((b) => b.floatText(s.towers[e.team].pos, `-${e.amount}`, "#d62828"));
       }
     });

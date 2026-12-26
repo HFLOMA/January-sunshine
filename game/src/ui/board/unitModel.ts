@@ -48,6 +48,11 @@ export interface UnitObj {
   /** ท่ายืนประจำตัว + เวลาของตัวเอง (หยุดเดินตอนโดน stun/แช่แข็ง/หิน) */
   idle?: Idle;
   idleT: number;
+  /** ช่องที่เพิ่งเหยียบลงในเฟรมนี้ (ฝุ่น สะพานยุบ กบหนี) · กระดานหยิบไปแล้วล้าง */
+  steps: THREE.Vector3[];
+  /** มอนป่า: 0 = ไม่มีใครใกล้ → 1 = เห็นคนแล้ว · sleepy = ชนิดที่หลับ (เห็ด) */
+  awake?: number;
+  sleepy?: boolean;
   /** กำลังเลือกอยู่ (ยืนเด้งเบา ๆ) */
   selected?: boolean;
   /** กว้าง 2 ช่อง (zuse) */
@@ -143,6 +148,8 @@ export function makeUnit(u: Unit): UnitObj {
     hopHeight: HOP.height,
     land: 0,
     away: [],
+    steps: [],
+    sleepy: u.defId === "monsterSide",
     decos: new Map(),
   };
 }

@@ -28,6 +28,9 @@ import { pangkoRingHit } from "./fx/pangko";
 import { skillFxOf, type SkillMove } from "./fx/skills";
 import { kayWhip } from "./fx/titanKay";
 import { boardStatusOf } from "./icons";
+import { MapLife } from "./life";
+import { Daylight, timeOfDay } from "./life/daylight";
+import { sound } from "./sound";
 
 /** ฉากมีชีวิตอย่างเดียว (ไม่มีอะไรในเกมขยับ): วาดแค่ ~30 เฟรม/วิ */
 const AMBIENT_FRAME_MS = 33;
@@ -56,6 +59,10 @@ export class BoardView3D {
   private ambient: Ambient;
   private windTime: { value: number };
   private lastAmbient = 0;
+  /** ของที่ตอบสนองกับเกม (ฝุ่นเท้า กบ ทหาร ลาง zuse) */
+  private life: MapLife;
+  private daylight!: Daylight;
+  private turn = 1;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -72,7 +79,7 @@ export class BoardView3D {
 
     this.camera = new BoardCamera(canvas);
     this.setupLights();
-    const { ambient, windTime } = buildTerrain(this.scene);
+    const { ambient, windTime, spots } = buildTerrain(this.scene);
     this.ambient = ambient;
     this.windTime = windTime;
     ambient.group.visible = this.ambientOn;
@@ -86,6 +93,15 @@ export class BoardView3D {
       },
       facing: () => new THREE.Vector3(Math.sin(this.camera.yawShown + 0.35), 0, Math.cos(this.camera.yawShown + 0.35)),
     });
+    this.life = new MapLife({
+      scene: this.scene,
+      spots,
+      fx: this.fxl,
+      labels: this.labels,
+      ripple: (at) => ambient.splash(at),
+    });
+    this.life.setOn(this.ambientOn);
+    sound.setScenery(this.ambientOn);
     if (import.meta.env.DEV) (window as unknown as { __board: unknown }).__board = this; // ทดสอบเอฟเฟกต์จาก console
 
     this.loadPortraits(onReady);
@@ -114,7 +130,7 @@ export class BoardView3D {
   }
 
   private setupLights(): void {
-    this.scene.add(new THREE.HemisphereLight("#fff6e0", "#7a9a5a", 1.6));
+    const sky = new THREE.HemisphereLight("#fff6e0", "#7a9a5a", 1.6);
     const sun = new THREE.DirectionalLight("#ffe2b0", 2.4);
     sun.position.set(-10, 22, 6);
     sun.target.position.set(7.5, 0, 9);
@@ -129,7 +145,8 @@ export class BoardView3D {
     s.far = 70;
     sun.shadow.bias = -0.0008;
     sun.shadow.normalBias = 0.02;
-    this.scene.add(sun, sun.target);
+    this.scene.add(sky, sun, sun.target);
+    this.daylight = new Daylight(sun, sky);
   }
 
   /** พื้นทั้งหมดเป็นกล่อง voxel รวมเป็น InstancedMesh เดียว */
@@ -282,6 +299,10 @@ export class BoardView3D {
   setAmbient(on: boolean): void {
     this.ambientOn = on;
     this.ambient.group.visible = on;
+    this.life.setOn(on);
+    sound.setScenery(on);
+    this.daylight.set(this.turn, on);
+    this.renderer.shadowMap.needsUpdate = true;
     this.loop();
   }
 
@@ -298,6 +319,9 @@ export class BoardView3D {
     this.markers.clear();
     this.zones.sync(state);
     this.markers.highlight(state, hl);
+    this.turn = state.turn;
+    this.daylight.set(state.turn, this.ambientOn);
+    this.life.sync(state, this.markers);
     this.renderer.shadowMap.needsUpdate = true;
     this.loop();
   }
@@ -397,8 +421,13 @@ export class BoardView3D {
   /** กล้อง + ตัวละคร · คืน true ถ้ายังขยับอยู่ */
   private step(now: number, dt: number): boolean {
     let moving = this.camera.step(dt);
-    const env = { now, dt, yaw: this.camera.yawShown, lively: this.ambientOn };
-    for (const u of this.units.values()) moving = stepUnit(u, env) || moving;
+    moving = this.daylight.step(dt) || moving;
+    const people = [...this.units.values()].filter((u) => u.model).map((u) => u.shown);
+    const env = { now, dt, yaw: this.camera.yawShown, lively: this.ambientOn, people };
+    for (const u of this.units.values()) {
+      moving = stepUnit(u, env) || moving;
+      for (const at of u.steps.splice(0)) this.life.stepOn(at, now / 1000);
+    }
     return moving;
   }
 
@@ -406,6 +435,8 @@ export class BoardView3D {
     const dt = Math.min(0.1, (now - (this.lastAmbient || now)) / 1000);
     this.windTime.value = now / 1000;
     this.ambient.update(now / 1000, dt);
+    this.life.update(now / 1000, dt, this.units.values());
+    sound.ambience(timeOfDay(this.turn) > 1.5);
     this.lastAmbient = now;
   }
 

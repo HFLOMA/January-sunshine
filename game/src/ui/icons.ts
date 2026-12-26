@@ -30,6 +30,8 @@ import {
   Sword,
   Link,
   Snowflake,
+  Volume2,
+  VolumeX,
 } from "lucide";
 import type { Status, Unit } from "../core/types";
 
@@ -62,6 +64,8 @@ const LUCIDE: Record<string, LucideNode> = {
   leaf: Leaf,
   attack: Sword,
   rooted: Link,
+  soundOn: Volume2,
+  soundOff: VolumeX,
   rootIce: Snowflake,
   rootSnow: Snowflake,
 } as unknown as Record<string, LucideNode>;

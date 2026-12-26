@@ -102,12 +102,13 @@ function wall(b: Blocks, g: THREE.Group, x0: number, w: number, z: number, h: nu
 }
 
 /** ทางเดินบนกำแพง: พื้นหิน + พรมสีทีม + ใบเสมาหัวสว่างสองฝั่ง */
-function battlements(b: Blocks, cx: number, w: number, z: number, y: number, main: string): void {
+function battlements(b: Blocks, cx: number, w: number, z: number, y: number, main: string, stage: number): void {
   b.add(cx, y - 0.02, z, w - 0.04, 0.08, 0.88, shade(STONE, -0.06));
   b.add(cx, y + 0.05, z, w - 0.1, 0.03, 0.3, main);
   for (let i = 0; i < w * 2; i++) {
     const x = cx - w / 2 + 0.25 + i * 0.5;
     for (const side of [-0.36, 0.36]) {
+      if (hash(i, side > 0 ? 7 : 8, z) < stage * 0.17) continue; // เสมาหัก
       b.add(x, y + 0.04, z + side, 0.27, 0.2, 0.16, STONE);
       b.add(x, y + 0.24, z + side, 0.31, 0.05, 0.2, TRIM);
     }
@@ -201,6 +202,51 @@ function rubble(b: Blocks, x0: number, w: number, z: number, h: number, stone: s
   }
 }
 
+/** ป้อมพังแค่ไหน: 0 ปกติ · 1 เลือดไม่เกิน 2/3 (ร้าว มีควัน) · 2 ไม่เกิน 1/3 (ไฟไหม้) */
+export function damageStage(t: Tower): number {
+  const k = t.hp / t.maxHp;
+  return t.hp <= 0 || k > 2 / 3 ? 0 : k > 1 / 3 ? 1 : 2;
+}
+
+/** จุดที่ควัน/ไฟออก (บนหลังคาป้อมประตู) */
+export function castleFires(t: Tower): THREE.Vector3[] {
+  const stage = damageStage(t);
+  if (!stage) return [];
+  const z = t.tiles[0].y + (t.team === "A" ? 0.32 : -0.32);
+  const at = (x: number, y: number) => new THREE.Vector3(x, TOP + y, z);
+  const spots = [at(2.3, 1.1), at(12.6, 1.1), at(7.8, 1.6)];
+  return stage === 1 ? [spots[0], spots[2]] : [...spots, at(6.7, 1.3), at(13.8, 1.2)];
+}
+
+/** รอยร้าวบนกำแพง + เขม่า + เศษหินด้านนอก */
+function battleScars(b: Blocks, x0: number, w: number, z: number, h: number, t: Tower): void {
+  const stage = damageStage(t);
+  const out = t.team === "A" ? 1 : -1;
+  for (let i = 0; i < w; i++) {
+    const x = x0 + i + (hash(i, 21, z) - 0.5) * 0.5;
+    if (!isWalkable({ x: x0 + i, y: z }) || hash(i, 20, z) > stage * 0.42) continue;
+    for (const side of [-1, 1]) {
+      let cx = x;
+      for (let k = 0; k < 4; k++) {
+        const step = (hash(i, 22 + k, z) < 0.5 ? -1 : 1) * 0.07;
+        b.add(cx, TOP + h - 0.12 * (k + 1), z + side * 0.4, 0.045, 0.14, 0.03, DARK);
+        b.add(cx + step / 2, TOP + h - 0.12 * (k + 1), z + side * 0.4, 0.1, 0.035, 0.03, DARK);
+        cx += step;
+      }
+    }
+    const s = 0.14 + hash(i, 30, z) * 0.16;
+    b.add(x + 0.2, TOP, z + out * 0.62, s, s * 0.7, s, shade(STONE, -0.12));
+  }
+  for (const f of castleFires(t)) {
+    b.add(f.x, f.y - 0.12, f.z, 0.42, 0.14, 0.36, "#3b3532"); // เขม่า
+    if (stage === 2) {
+      // เปลวไฟนิ่ง (เห็นแม้ปิดฉากมีชีวิต)
+      b.add(f.x, f.y, f.z, 0.24, 0.14, 0.2, "#ff7b22");
+      b.add(f.x + 0.03, f.y + 0.12, f.z, 0.13, 0.12, 0.12, "#ffc23d");
+    }
+  }
+}
+
 /** ช่องที่เดินได้ของเลนนี้ในแถวป้อม (คอลัมน์) */
 export const laneCols = (t: Tower, lane: number) =>
   t.tiles.filter((p) => laneOf(p.x) === lane && isWalkable(p)).map((p) => p.x);
@@ -218,7 +264,8 @@ export function buildCastle(t: Tower): THREE.Group {
   const stone = alive ? STONE : "#8f8b84";
   wall(b, g, x0, w, z, h, stone);
   if (alive) {
-    battlements(b, x0 + w / 2 - 0.5, w, z, TOP + h, main);
+    battlements(b, x0 + w / 2 - 0.5, w, z, TOP + h, main, damageStage(t));
+    if (damageStage(t)) battleScars(b, x0, w, z, h, t);
     for (const lane of [0, 1, 2]) {
       const cols = laneCols(t, lane);
       gatehouse(b, (Math.min(...cols) + Math.max(...cols)) / 2, z, t.team === "A" ? 1 : -1, main, lane === 1);

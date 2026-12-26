@@ -25,6 +25,7 @@
 | ท่ายืน | `ui/idle/<ตัวละคร>.ts` |
 | ของบนตัว + ท่าขยับตอนตี/ใช้สกิล | `ui/fx/held.ts`, `ui/board/unitHeld.ts` และ `props`/`acts` ท้ายไฟล์ `ui/idle/<ตัวละคร>.ts` |
 | ฉาก กล้อง ป้อม สีช่อง | `ui/board/` (ประกอบกันใน `ui/BoardView3D.ts`) |
+| ของมีชีวิตบนแมพ (กบ ทหาร ไฟไหม้ป้อม ลาง zuse แสงตามรอบ) · เสียง | `ui/life/` · `ui/sound.ts` |
 | ปุ่ม เมนู ร้านค้า | `ui/App.ts` |
 
 ชื่อไฟล์ตัวละคร: Elisia = `elisha` · ยืดหด = `harmStretch` · Chainsaw = `harmChainsaw`
