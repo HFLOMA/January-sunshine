@@ -1112,7 +1112,7 @@ export class BoardView3D {
       }
       if (z.kind === "shadow" || z.kind === "ring") continue; // วาดเป็นโมเดลข้างล่าง
       // ดอกไม้ = ชมพูบัว (ตามม็อกอัป) · เกล็ดหิมะ = ฟ้าน้ำแข็ง · ตุ๊กตา = ม่วงคำสาป
-      const color = z.kind === "storm" ? "#f08cbc" : z.kind === "snow" ? "#1e88e5" : z.kind === "doll" ? "#a884d6" : "#ff8fc8";
+      const color = z.kind === "storm" ? "#f08cbc" : z.kind === "snow" ? "#3cc4f5" : z.kind === "doll" ? "#a884d6" : "#ff8fc8";
       const rx = z.rx ?? z.radius;
       const ry = z.ry ?? z.radius;
       for (let dy = -ry; dy <= ry; dy++)
@@ -1120,7 +1120,7 @@ export class BoardView3D {
           const p = { x: z.center.x + dx, y: z.center.y + dy };
           if (p.x >= 0 && p.y >= 0 && p.x < state.width && p.y < state.height) this.mark(p, color, z.kind === "snow" ? 0.62 : 0.32);
         }
-      if (z.kind === "snow") this.areaBorder(state, z.center, rx, ry, "#0d47a1");
+      if (z.kind === "snow") this.areaBorder(state, z.center, rx, ry, "#12a5e0");
     }
 
     // พายุ: สร้าง/ย้าย/ลบโมเดลให้ตรงกับ zone
