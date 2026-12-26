@@ -220,7 +220,7 @@ async function demo(): Promise<void> {
 function setupFxDemo(transport: LocalTransport): void {
   const place: Record<string, { x: number; y: number }> = { pangko: { x: 7, y: 10 }, hiiro: { x: 6, y: 12 }, mesu: { x: 7, y: 8 }, titanKay: { x: 9, y: 9 }, yellowscape: { x: 9, y: 9 }, bluescape: { x: 9, y: 9 },
     elisha: { x: 7, y: 11 }, ariana: { x: 8, y: 11 }, harmChainsaw: { x: 7, y: 8 }, harmStretch: { x: 9, y: 8 } };
-  if (new URLSearchParams(location.search).has("near")) place.titanKay = { x: 8, y: 10 }; // &near = ติดปังโกะ ลองตีปกติได้เลย
+  if (new URLSearchParams(location.search).has("near")) { place.titanKay = { x: 8, y: 10 }; place.harmStretch = { x: 9, y: 10 }; } // &near = ศัตรูอยู่ติดตัว ลองตีปกติได้เลย
   const reset = () => {
     const s = transport.getState();
     s.activeTeam = new URLSearchParams(location.search).has("teamB") ? "B" : "A"; // &teamB = เริ่มที่ตาฝั่ง B (ลองสกิลเมซู/เยลโลว์สเคป)

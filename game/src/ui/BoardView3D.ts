@@ -1047,6 +1047,15 @@ export class BoardView3D {
     bar(x1 - W / 2, cy, W, y1 - y0);
   }
 
+  /** ร่างเงาของ Ariana: โมเดลเดียวกับเจ้าของ ขนาด/มุมเอนเท่ากัน */
+  private shadowBody(uid: string, state: GameState): THREE.Object3D {
+    const body = buildModel(state.units.find((u) => u.uid === uid)?.defId ?? "ariana") ?? new THREE.Group();
+    body.scale.setScalar(MODEL_SCALE);
+    body.rotation.order = "YXZ";
+    body.rotation.x = -0.5;
+    return body;
+  }
+
   /** เลขนับถอยหลังกลางวง: เหลืออีกกี่เทิร์น · 2 ลงไป = แดง (ใกล้หาย) */
   private turnNumber(p: Pos, left: number): void {
     const key = `turns|${left}`;
@@ -1153,7 +1162,7 @@ export class BoardView3D {
           : z.kind === "ring" ? goldRingDeco(z.center, z.radius)
           : z.kind === "doll" ? dollDeco()
           : z.kind === "seed" ? lotusBudDeco(Math.max(0, Math.min(1, 1 - (z.growIn ?? 3) / 3)))
-          : shadowDeco();
+          : shadowDeco(this.shadowBody(z.ownerUid, state));
         d.position.set(to.x, d.position.y, to.z);
         rec = { d, key };
         this.zoneDecos.set(z.id, rec);
@@ -1623,6 +1632,7 @@ export class BoardView3D {
           const to = d.userData.to as THREE.Vector3;
           d.position.x += (to.x - d.position.x) * Math.min(1, dt * 4);
           d.position.z += (to.z - d.position.z) * Math.min(1, dt * 4);
+          if (d.userData.body) d.userData.body.rotation.y = this.yawShown + 0.35;
           d.userData.tick(now / 1000);
           this.decoCount++;
         }

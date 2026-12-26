@@ -27,7 +27,7 @@ import type { HitStyle } from "./skillFx";
 /** ท่าตีปกติของแต่ละตัว (ไม่มี = กระสุน/ฟันสีประจำตัว) */
 const HIT_STYLE: Record<string, HitStyle> = {
   hiiro: "panty", pangko: "coin", titanKay: "whip", yellowscape: "beer", godGenerator: "petal",
-  elisha: "ice", ariana: "curse", harmChainsaw: "saw", harmStretch: "stretch",
+  elisha: "ice", ariana: "claw", harmChainsaw: "saw", harmStretch: "stretch",
 };
 
 const VIEW_KEY = "js-board-view";
@@ -381,8 +381,8 @@ export class App {
       } else if (e.type === "attacked") {
         const u = this.unit(e.uid);
         const color = u ? CHARACTERS[u.defId].color : "#ffffff";
-        // ระยะ 3+ = ยิง · ต่ำกว่า = พุ่งเข้าไปฟัน (Ariana ยิงลูกคำสาป · Harm ยืดหด ยืดแขนชก)
-        const ranged = u ? CHARACTERS[u.defId].range >= 3 || u.defId === "ariana" : false;
+        // ระยะ 3+ = ยิง · ต่ำกว่า = พุ่งเข้าไปฟัน (Harm ยืดหด ยืดแขนชก)
+        const ranged = u ? CHARACTERS[u.defId].range >= 3 : false;
         // ท่าตีปกติประจำตัว · เมซูติด Ult = หัวงูงับ
         const style: HitStyle = u?.defId === "mesu" && u.statuses.some((x) => x.kind === "mesuFrenzy") ? "bite" : u?.defId === "titanKay" && u.statuses.some((x) => x.kind === "kayRage") ? "firewhip" : HIT_STYLE[u?.defId ?? ""] ?? "bolt";
         this.boards().forEach((b) => { if ("attackFx" in b) b.attackFx(e, color, ranged, style, u ? stats(u).range : 1); });

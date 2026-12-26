@@ -25,6 +25,8 @@ const INK = "#2b1d0e";
 export const PANGKO_JUMP = { time: 0.5, height: 1.5 };
 /** S1 เมซู: พุ่งตรง ๆ เตี้ย ๆ (ไม่กระโดด) */
 export const MESU_DASH = { time: 0.32, height: 0.06 };
+/** เส้นข่วนแหลมหัวท้าย: ปลายบนอยู่ที่ 0 ยืดลงล่าง 1 หน่วย */
+const BLADE = new THREE.ShapeGeometry(new THREE.Shape([[0, 0], [0.5, -0.4], [0, -1], [-0.5, -0.4]].map(([x, y]) => new THREE.Vector2(x, y))));
 /** Titan Kay: เวลาแส้หมุนครบรอบ */
 export const KAY_WHIP = 0.42;
 /** S2 Bluescape: ขี่จรวด */
@@ -329,7 +331,7 @@ const SAW = "#e2483d";
 const STRETCH = "#f2a65a";
 const BLUE = "#3a8fd9";
 /** แบบตีปกติ: ไกล = กระสุน · ใกล้ = ฟัน (ตามตัวละคร) */
-export type HitStyle = "bolt" | "panty" | "bite" | "ice" | "curse" | "petal" | "beer" | "coin" | "saw" | "heavy" | "stretch" | "whip" | "firewhip";
+export type HitStyle = "bolt" | "panty" | "bite" | "ice" | "claw" | "petal" | "beer" | "coin" | "saw" | "heavy" | "stretch" | "whip" | "firewhip";
 /** สีบัฟ ult Harm ยืดหด: เร็ว / แรง / ฮีล / เจาะเกราะ */
 export const LING_COLORS: Record<string, string> = { lingSpd: "#4cc9f0", lingAtk: "#e63946", lingHeal: HEAL, lingPen: "#ffb703" };
 
@@ -824,12 +826,12 @@ export class FxLayer {
     }
     const slow = style === "panty" || style === "beer" || style === "petal";
     const travel = ranged ? Math.min(slow ? 0.45 : 0.35, (slow ? 0.14 : 0.08) + a.distanceTo(b) * 0.05) : 0.09; // ประชิด: ฟันโดนตอนพุ่งไปสุด
-    const spark = style === "ice" ? ICE : style === "curse" ? CURSE : style === "petal" ? LOTUS : style === "beer" ? BEER : style === "saw" ? SAW : color;
+    const spark = style === "ice" ? ICE : style === "claw" ? CURSE : style === "petal" ? LOTUS : style === "beer" ? BEER : style === "saw" ? SAW : color;
     for (let i = 0; i < hits; i++) {
       const d = i * gap;
       const start = a.clone().addScaledVector(dir, 0.3);
       if (ranged && style === "panty") this.pantyThrow(start, b, travel, d, i);
-      else if (ranged && (style === "ice" || style === "curse" || style === "petal" || style === "beer")) this.missile(start, b, style, travel, d);
+      else if (ranged && (style === "ice" || style === "petal" || style === "beer")) this.missile(start, b, style, travel, d);
       else if (ranged) this.bolt(start, b, color, travel, d);
       else if (style === "saw") {
         // เลื่อยยนต์: ฟันถี่ 3 ที สะเก็ดแดง/เหลือง
@@ -842,6 +844,9 @@ export class FxLayer {
         this.slash(b.clone().addScaledVector(dir, -0.1), dir, "#9b2226", d + 0.06);
         this.ring(this.host.world(to, TOP), 0.2, 1.1, 0.3, d + 0.1, "#e63946");
         this.dust(b.clone().setY(TOP), 6, 0.4, 0.4, d + 0.1, ["#8d7b63", "#c9b79c"]);
+      } else if (style === "claw") {
+        // Ariana: ข่วนไขว้ 2 ที รอยม่วงเข้มเป็นเส้นขนแปรง
+        this.claw(b, d + 0.05);
       } else if (style === "coin") {
         // ปังโกะ: ฟันทอง เหรียญเด้งออก
         this.slash(b.clone().addScaledVector(dir, -0.1), dir, GOLD, d + 0.06, i % 2 === 1);
@@ -907,8 +912,44 @@ export class FxLayer {
     if (fire) this.glow(c, radius * 2.4, 0.5, 0.05, "#ff7b1a");
   }
 
+  /** Ariana ตีปกติ: รอยข่วนม่วงเข้ม 2 รอยไขว้กัน (เส้นแหลมบาง ๆ รวมเป็นมัด) หันเข้าหากล้อง */
+  private claw(at: THREE.Vector3, delay = 0): void {
+    const mats = ["#2b1146", "#3f1d66", "#5a2f8a"].map((c) => flat(c, 0.95));
+    for (const m of mats) { m.depthTest = false; m.side = THREE.DoubleSide; }
+    const root = new THREE.Group();
+    const n = (this.host.facing?.() ?? new THREE.Vector3(0, 0, 1)).clone().multiplyScalar(0.6).setY(0.8);
+    root.position.copy(at);
+    root.lookAt(at.clone().add(n));
+    const blades: { m: THREE.Mesh; s: number; len: number; w: number }[] = [];
+    // [มุมเอียง, ยาว, กว้างของมัด, จำนวนเส้น, เริ่มที่]
+    const strokes: [number, number, number, number, number][] = [[-1.0, 2.1, 0.36, 19, 0], [0.2, 1.45, 0.55, 13, 0.25]];
+    strokes.forEach(([ang, len, wide, count, s], k) => {
+      const g = new THREE.Group();
+      g.rotation.z = ang;
+      for (let i = 0; i < count; i++) {
+        const u = (i / (count - 1)) * 2 - 1; // -1..1 ขวางมัด
+        const m = new THREE.Mesh(BLADE, mats[(i * 2 + k) % 3]);
+        m.position.set(u * wide * 0.5, len * 0.5 + (Math.random() - 0.5) * 0.45, 0); // จุดเริ่ม = ปลายบน
+        m.rotation.z = u * 0.07 + (Math.random() - 0.5) * 0.06;
+        m.renderOrder = 9 + k;
+        g.add(m);
+        blades.push({ m, s, len: len * (1 - Math.abs(u) * 0.35) * (0.8 + Math.random() * 0.3), w: (0.034 + Math.random() * 0.036) * (1 - Math.abs(u) * 0.4) });
+      }
+      root.add(g);
+    });
+    this.add(root, 0.42, (t) => {
+      const out = clamp01((t - 0.6) / 0.4);
+      for (const b of blades) {
+        const e = ease(clamp01((t - b.s) / 0.25));
+        b.m.visible = e > 0;
+        b.m.scale.set(Math.max(0.001, b.w * (1 - out * 0.7)), Math.max(0.001, b.len * e), 1);
+      }
+      for (const m of mats) m.opacity = 0.95 * (1 - out);
+    }, mats, delay);
+  }
+
   /** กระสุนตีปกติแบบเฉพาะตัว: เกล็ดหิมะ (Elisia) · ลูกคำสาป (Ariana) · กลีบบัว (God:Generator) · แก้วเบียร์ (Yellowscape) */
-  private missile(from: THREE.Vector3, to: THREE.Vector3, kind: "ice" | "curse" | "petal" | "beer", dur: number, delay = 0): void {
+  private missile(from: THREE.Vector3, to: THREE.Vector3, kind: "ice" | "petal" | "beer", dur: number, delay = 0): void {
     const g = new THREE.Group();
     let mats: THREE.Material[] = [];
     let spin = (t: number) => { g.rotation.y = t * 10; };
@@ -919,18 +960,6 @@ export class FxLayer {
       f.rotation.x = 1.1;
       g.add(f);
       mats = m.all;
-    } else if (kind === "curse") {
-      const outer = toon(CURSE);
-      const core = toon("#e63946");
-      const ink = inkMat();
-      g.add(outlined(new THREE.OctahedronGeometry(0.15, 0), outer, ink, 1.3));
-      g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), core));
-      const { sprite, mat } = glowSprite();
-      sprite.scale.setScalar(0.8);
-      mat.opacity = 0.7;
-      g.add(sprite);
-      mats = [outer, core, ink, mat];
-      spin = (t) => g.rotation.set(t * 8, t * 12, 0);
     } else if (kind === "petal") {
       const m = toon(LOTUS);
       const light = toon(LOTUS_LIGHT);
@@ -2631,22 +2660,32 @@ export function dollDeco(): Deco {
   }, [cloth, dark, btn, red, ink, glowM]);
 }
 
-/** เงาของ Ariana (S2): เงาคนสีดำโปร่ง ไหววูบวาบ */
-export function shadowDeco(): Deco {
-  const m = new THREE.MeshBasicMaterial({ color: "#241433", transparent: true, opacity: 0.55, depthWrite: false });
+/** เงาของ Ariana (S2): ร่างเดียวกับตัวจริงแต่เป็นม่วงดำทั้งตัว + ควันม่วงลอยขึ้น (body = โมเดลที่ตั้งขนาด/เอนแล้ว) */
+export function shadowDeco(body: THREE.Object3D): Deco {
+  const m = new THREE.MeshLambertMaterial({ color: "#3a1a5c", emissive: "#160824", transparent: true, opacity: 0.92 });
+  const poolM = flat("#241038", 0.5);
+  const wispM = flat("#4a2470", 0.7);
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.5, 4, 10), m);
-  body.position.y = 0.45;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), m);
-  head.position.y = 0.98;
-  const pool = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24).rotateX(-Math.PI / 2), m);
-  pool.position.y = 0.01;
-  g.add(body, head, pool);
+  body.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = m; o.castShadow = false; } });
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24).rotateX(-Math.PI / 2), poolM);
+  pool.position.y = 0.02;
+  g.add(body, pool);
+  const wisps = Array.from({ length: 10 }, (_, i) => {
+    const w = new THREE.Mesh(cubeGeo, wispM);
+    g.add(w);
+    return { w, a: i * 2.4, ph: (i * 0.37) % 1 };
+  });
   g.position.y = TOP;
+  g.userData.body = body; // BoardView3D หมุนให้หันหน้าทางเดียวกับตัวละคร
   return deco(g, (sec) => {
-    m.opacity = 0.42 + Math.sin(sec * 5) * 0.1;
-    body.scale.set(1 + Math.sin(sec * 3) * 0.05, 1, 1);
-  }, [m]);
+    m.opacity = 0.88 + Math.sin(sec * 4) * 0.07;
+    for (const q of wisps) {
+      const u = (sec * 0.45 + q.ph) % 1;
+      q.w.position.set(Math.cos(q.a + u) * 0.5, 0.05 + u * 1.2, Math.sin(q.a + u) * 0.4);
+      q.w.scale.setScalar(0.11 * Math.sin(u * Math.PI) + 0.001);
+      q.w.rotation.y = sec + q.a;
+    }
+  }, [m, poolM, wispM]);
 }
 
 /** แช่แข็ง (passive Elisia): ก้อนน้ำแข็งโปร่งครอบตัว */
