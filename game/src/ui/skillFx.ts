@@ -331,7 +331,7 @@ const SAW = "#e2483d";
 const STRETCH = "#f2a65a";
 const BLUE = "#3a8fd9";
 /** แบบตีปกติ: ไกล = กระสุน · ใกล้ = ฟัน (ตามตัวละคร) */
-export type HitStyle = "bolt" | "panty" | "bite" | "ice" | "claw" | "petal" | "beer" | "coin" | "saw" | "heavy" | "stretch" | "whip" | "firewhip";
+export type HitStyle = "bolt" | "panty" | "bite" | "ice" | "claw" | "petal" | "beer" | "coin" | "saw" | "stretch" | "whip" | "firewhip";
 /** สีบัฟ ult Harm ยืดหด: เร็ว / แรง / ฮีล / เจาะเกราะ */
 export const LING_COLORS: Record<string, string> = { lingSpd: "#4cc9f0", lingAtk: "#e63946", lingHeal: HEAL, lingPen: "#ffb703" };
 
@@ -839,11 +839,6 @@ export class FxLayer {
           this.slash(b.clone().addScaledVector(dir, -0.1), dir, SAW, d + 0.04 + k * 0.06, k % 2 === 1);
           this.hitSpark(b, k % 2 ? "#ffd60a" : SAW, d + 0.08 + k * 0.06);
         }
-      } else if (style === "heavy") {
-        // Titan Kay: ฟาดหนัก วงแรงกระแทกที่พื้น
-        this.slash(b.clone().addScaledVector(dir, -0.1), dir, "#9b2226", d + 0.06);
-        this.ring(this.host.world(to, TOP), 0.2, 1.1, 0.3, d + 0.1, "#e63946");
-        this.dust(b.clone().setY(TOP), 6, 0.4, 0.4, d + 0.1, ["#8d7b63", "#c9b79c"]);
       } else if (style === "claw") {
         // Ariana: ข่วนไขว้ 2 ที รอยม่วงเข้มเป็นเส้นขนแปรง
         this.claw(b, d + 0.05);
@@ -854,7 +849,7 @@ export class FxLayer {
       } else this.slash(b.clone().addScaledVector(dir, -0.1), dir, color, d + 0.06, i % 2 === 1);
       this.hitSpark(b, spark, d + travel, onTower);
     }
-    const power = style === "heavy" ? 0.06 : style === "saw" ? 0.04 : 0.025;
+    const power = style === "saw" ? 0.04 : 0.025;
     setTimeout(() => this.host.shake(onTower ? 0.05 : power), travel * 1000);
     return travel;
   }
@@ -1900,16 +1895,18 @@ export class FxLayer {
     this.host.shake(0.14);
   }
 
-  /** ขยับพายุ (ฮิอิโระ) / สั่งตุ๊กตาเดิน (Ariana): วงที่จุดใหม่ */
-  zoneMove(to: Pos, kind: "storm" | "doll"): void {
+  /** ขยับพายุกางเกงใน (หลัง Ult ฮิอิโระ): วงชมพูที่จุดใหม่ */
+  stormMove(to: Pos): void {
     const c = this.host.world(to, TOP);
-    if (kind === "storm") {
-      this.ring(c, 0.3, 2.2, 0.45, 0, PINK);
-      this.pantyBurst(c.clone().setY(TOP + 0.4), 5, 1.2, 0.6, 0, 0.8);
-    } else {
-      this.smoke(c, 6);
-      this.ring(c, 0.3, 1.4, 0.4, 0, CURSE);
-    }
+    this.ring(c, 0.3, 2.2, 0.45, 0, PINK);
+    this.pantyBurst(c.clone().setY(TOP + 0.4), 5, 1.2, 0.6, 0, 0.8);
+  }
+
+  /** สั่งตุ๊กตาคำสาปของ Ariana เดิน: ควัน + วงม่วงที่จุดใหม่ */
+  dollMove(to: Pos): void {
+    const c = this.host.world(to, TOP);
+    this.smoke(c, 6);
+    this.ring(c, 0.3, 1.4, 0.4, 0, CURSE);
   }
 
   /** S1 Harm ยืดหด: วงส้มขยายรอบตัว + ฝุ่นส้มลอย */

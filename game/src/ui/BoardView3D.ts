@@ -847,8 +847,8 @@ export class BoardView3D {
       case "titanKay.s1": this.fxl.kayS1(from, e.tiles); break;
       case "titanKay.s2": this.fxl.kayS2(from); break;
       case "titanKay.ult": this.fxl.kayUlt(from); break;
-      case "hiiro.move": this.fxl.zoneMove(e.target ?? from, "storm"); break;
-      case "ariana.doll": this.fxl.zoneMove(e.target ?? from, "doll"); break;
+      case "hiiro.move": this.fxl.stormMove(e.target ?? from); break;
+      case "ariana.doll": this.fxl.dollMove(e.target ?? from); break;
       case "elisha.s1":
       case "elisha.free": {
         // เกล็ดรวมกัน: กลางวง = กลางพื้นที่ที่โดน (ไม่ใช่จุดที่กด)
