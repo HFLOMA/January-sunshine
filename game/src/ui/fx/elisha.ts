@@ -239,3 +239,79 @@ export function frostAura(): Deco {
     [ringM, ...m.all],
   );
 }
+
+const gemGeo = new THREE.OctahedronGeometry(0.07, 0).scale(1, 1.7, 1);
+const shardGeo = new THREE.ConeGeometry(0.11, 1, 5).translate(0, 0.5, 0);
+
+/** โดน S2 ล็อกขา: ก้อนน้ำแข็งเกาะแค่ขา มีแท่งแหลมแทงขึ้นรอบเท้า (คนละแบบกับ iceBlock ที่ครอบทั้งตัว) */
+export function iceFeet(): Deco {
+  const ice = toon("#4db4ee");
+  const light = toon(ICE_LIGHT);
+  const ink = inkMat();
+  const clear = new THREE.MeshLambertMaterial({ color: "#5cc0f5", transparent: true, opacity: 0.6, depthWrite: false });
+  const frost = flat("#8fd8ff", 0.7);
+  const g = new THREE.Group();
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.56, 7).rotateX(-Math.PI / 2), frost);
+  floor.position.y = 0.025;
+  const lump = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.44, 0.34, 7), clear);
+  lump.position.y = 0.17;
+  g.add(floor, lump);
+  const N = 9;
+  const shards = Array.from({ length: N }, (_, i) => {
+    const s = outlined(shardGeo, i % 3 ? ice : light, ink, 1.12);
+    const pivot = new THREE.Group();
+    pivot.rotation.y = (i / N) * TAU + (i % 2) * 0.12;
+    s.position.x = 0.4 + (i % 2) * 0.08;
+    s.rotation.z = -0.08 - (i % 3) * 0.08; // เอนออกจากตัว
+    pivot.add(s);
+    g.add(pivot);
+    return { s, h: 0.36 + (i % 3) * 0.13, d: (i % 4) * 0.04 };
+  });
+  let born = -1;
+  return deco(
+    g,
+    (sec) => {
+      if (born < 0) born = sec;
+      const t = sec - born;
+      for (const q of shards) q.s.scale.set(1, Math.max(0.01, q.h * ease(clamp01((t - q.d) / 0.2))), 1);
+      lump.scale.y = Math.max(0.01, ease(clamp01(t / 0.25)));
+      clear.opacity = 0.58 + 0.08 * Math.sin(sec * 2);
+    },
+    [ice, light, ink, clear, frost],
+  );
+}
+
+/** Elisia ล็อกขาตัวเองหลังใช้ S2: ยืนกลางเกล็ดหิมะใหญ่ที่พื้น มีผลึกเล็กลอยรอบ (ดูเป็นเวทของเธอ ไม่ใช่โดนจับ) */
+export function snowSeal(): Deco {
+  const m = snowMats();
+  const rim = flat(ICE, 0.6);
+  const g = new THREE.Group();
+  const flake = snowflake(m);
+  flake.position.y = 0.05;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.66, 32).rotateX(-Math.PI / 2), rim);
+  ring.position.y = 0.03;
+  g.add(flake, ring);
+  const gems = Array.from({ length: 6 }, (_, i) => {
+    const c = outlined(gemGeo, i % 2 ? m.core : m.body, m.ink, 1.25);
+    g.add(c);
+    return { c, a: (i / 6) * TAU };
+  });
+  let born = -1;
+  return deco(
+    g,
+    (sec) => {
+      if (born < 0) born = sec;
+      const k = ease(clamp01((sec - born) / 0.35));
+      flake.scale.set(k, 1, k);
+      ring.scale.setScalar(Math.max(0.01, k));
+      flake.rotation.y = sec * 0.25;
+      rim.opacity = 0.45 + 0.15 * Math.sin(sec * 2);
+      for (const q of gems) {
+        const a = q.a + sec * 0.25;
+        q.c.position.set(Math.cos(a) * 0.63 * k, 0.16 + 0.04 * Math.sin(sec * 2 + q.a * 2), Math.sin(a) * 0.63 * k);
+        q.c.rotation.y = sec;
+      }
+    },
+    [...m.all, rim],
+  );
+}

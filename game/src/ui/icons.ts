@@ -28,7 +28,10 @@ import {
   CircleCheck,
   CircleX,
   Sword,
+  Link,
+  Snowflake,
 } from "lucide";
+import type { Status, Unit } from "../core/types";
 
 type LucideNode = [string, Record<string, string | number>][];
 
@@ -58,6 +61,9 @@ const LUCIDE: Record<string, LucideNode> = {
   cancel: CircleX,
   leaf: Leaf,
   attack: Sword,
+  rooted: Link,
+  rootIce: Snowflake,
+  rootSnow: Snowflake,
 } as unknown as Record<string, LucideNode>;
 
 // ชื่อเรียก → ไฟล์ใน assets/gi
@@ -82,7 +88,6 @@ const GI_FILE: Record<string, string> = {
   clover: "clover",
   // สถานะ
   stun: "knocked-out-stars",
-  rooted: "sunbeams",
   slow: "snail",
   shield: "magic-shield",
   goldStack: "two-coins",
@@ -282,7 +287,21 @@ export function fillIconText(
 export const BOARD_STATUS: [kind: string, color: string][] = [
   ["stun", "#f4a100"],
   ["rooted", "#b08900"],
+  ["rootIce", "#1f8fd6"],
+  ["rootSnow", "#1f8fd6"],
   ["slow", "#5c677d"],
   ["shield", "#3a86ff"],
   ["taunted", "#d62828"],
 ];
+
+/** ล็อกขาเป็นของใคร: โซ่ทอง = ปังโกะ · น้ำแข็งเกาะขา = โดน Elisia · วงเกล็ดหิมะ = Elisia ล็อกตัวเอง */
+export function statusLook(st: Status): string {
+  if (st.kind !== "rooted") return st.kind;
+  return st.source === "elisha.s2" ? "rootIce" : st.source === "elisha.self" ? "rootSnow" : "rooted";
+}
+
+/** ไอคอนสถานะของตัวนี้ที่โชว์บนกระดาน */
+export function boardStatusOf(u: Unit): [look: string, color: string][] {
+  const has = new Set(u.statuses.map(statusLook));
+  return BOARD_STATUS.filter(([k]) => has.has(k));
+}

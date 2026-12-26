@@ -3,7 +3,7 @@
 //   terrain ฉาก · camera กล้อง · towers ป้อม · unit* ตัวละคร · zones พื้นที่สกิล · markers สีช่อง · popups ตัวเลขลอย
 // เอฟเฟกต์สกิลอยู่ใน fx/ · โมเดลใน models/ · ท่ายืนใน idle/
 import * as THREE from "three";
-import { hasStatus, shieldOf } from "../core/effects";
+import { shieldOf } from "../core/effects";
 import type { GameState, Pos, TeamId, Unit } from "../core/types";
 import { CHARACTERS } from "../data/characters";
 import { MAP_HEIGHT, MAP_WIDTH } from "../data/map";
@@ -27,7 +27,7 @@ import { petrify } from "./fx/mesu";
 import { pangkoRingHit } from "./fx/pangko";
 import { skillFxOf, type SkillMove } from "./fx/skills";
 import { kayWhip } from "./fx/titanKay";
-import { BOARD_STATUS } from "./icons";
+import { boardStatusOf } from "./icons";
 
 /** ฉากมีชีวิตอย่างเดียว (ไม่มีอะไรในเกมขยับ): วาดแค่ ~30 เฟรม/วิ */
 const AMBIENT_FRAME_MS = 33;
@@ -351,7 +351,7 @@ export class BoardView3D {
   private syncBadge(obj: UnitObj, u: Unit, hl: Highlights): void {
     const selected = hl.selected?.uid === u.uid;
     const targeted = hl.targets.some((t) => t.uid === u.uid);
-    const icons = BOARD_STATUS.filter(([k]) => hasStatus(u, k as never))
+    const icons = boardStatusOf(u)
       .map(([k]) => k)
       .join(",");
     const key = [u.defId, u.team, u.hp, u.maxHp, shieldOf(u), icons, selected, targeted].join("|");

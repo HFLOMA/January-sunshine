@@ -156,10 +156,10 @@ export const elisha: Kit = {
         for (const e of enemiesIn(ctx, target!, 2)) {
           frostHit(ctx, e);
           if (!e.pos) continue;
-          addStatus(ctx, e, "rooted", 2);
+          addStatus(ctx, e, "rooted", 2, { source: "elisha.s2" }); // source: กระดานโชว์น้ำแข็งเกาะขา
           if (hasStatus(e, "rooted")) log(ctx, `  ${nameOf(e)} ถูกตรึง 2 เทิร์น`);
         }
-        addStatus(ctx, ctx.unit, "rooted", 2);
+        addStatus(ctx, ctx.unit, "rooted", 2, { source: "elisha.self" }); // source: กระดานโชว์วงเกล็ดหิมะของตัวเอง
         ctx.unit.stacks.freeSnow = ctx.state.turn;
       },
     },

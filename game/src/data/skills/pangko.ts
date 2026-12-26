@@ -74,7 +74,7 @@ export const pangko: Kit = {
       cast(ctx, target) {
         const enemy = unitOn(ctx, target!);
         if (enemy && enemy !== ctx.unit) {
-          addStatus(ctx, enemy, "rooted", 2);
+          addStatus(ctx, enemy, "rooted", 2, { source: "pangko.s2" }); // source: กระดานโชว์โซ่ของปังโกะ
           if (hasStatus(enemy, "rooted")) log(ctx, `  ${nameOf(enemy)} ถูกตรึง 2 เทิร์น`);
         }
         removeStatus(ctx.unit, "pangkoAromatic");

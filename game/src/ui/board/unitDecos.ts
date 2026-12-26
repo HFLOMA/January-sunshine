@@ -2,21 +2,24 @@
 import { hasStatus } from "../../core/effects";
 import type { Unit } from "../../core/types";
 import { charmHalo } from "../fx/ariana";
-import { frostAura, iceBlock } from "../fx/elisha";
+import { frostAura, iceBlock, iceFeet, snowSeal } from "../fx/elisha";
 import { LING_COLORS } from "../fx/harmStretch";
 import { pantyOrbit } from "../fx/hiiro";
 import { hairSnakes, snakeEye } from "../fx/mesu";
-import { goldArmor, goldAura } from "../fx/pangko";
+import { goldArmor, goldAura, goldShackles } from "../fx/pangko";
 import type { Deco } from "../fx/shared";
-import { buffAura, rootChains, stunStars } from "../fx/status";
+import { buffAura, stunStars } from "../fx/status";
 import { darkFlames, footSparks } from "../fx/titanKay";
 import { boozeSwirl, healMotes, mugOrbit } from "../fx/yellowscape";
+import { statusLook } from "../icons";
 import type { UnitObj } from "./unitModel";
 
 /** สถานะ → ของที่ติดตัว · head = ความสูงหัว */
 const DECOS: [status: string, make: (head: number) => Deco][] = [
   ["stun", (h) => stunStars(h)],
-  ["rooted", () => rootChains()],
+  ["rooted", () => goldShackles()], // ล็อกขา 3 แบบ แยกตามคนทำ (statusLook)
+  ["rootIce", () => iceFeet()],
+  ["rootSnow", () => snowSeal()],
   ["pangkoAromatic", () => goldAura()],
   ["pangkoArmor", () => goldArmor()], // เกราะทองตอน Ult ปังโกะ (ไม่ใช่สถานะจริง · ใส่คู่กับ pangkoAromatic)
   ["unstoppable", () => footSparks()],
@@ -51,7 +54,7 @@ function isOn(k: string, u: Unit, obj: UnitObj): boolean {
   if (k === "frozen") return isFrozen(u);
   if (k === "pangkoArmor") return !!obj.model && hasStatus(u, "pangkoAromatic");
   if (k === "stun" && (isFrozen(u) || (obj.model && isStone(u)))) return false;
-  return hasStatus(u, k as never);
+  return u.statuses.some((x) => statusLook(x) === k);
 }
 
 /** ใส่/ถอดของให้ตรงกับสถานะตอนนี้ */

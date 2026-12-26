@@ -46,6 +46,10 @@ test("Elisia S2: ตรึงศัตรู + ตรึงตัวเอง �
   place(s, "B-hiiro-0", { x: 7, y: 10 });
   s = run(s, { type: "skill", uid: "A-elisha-0", skillId: "elisha.s2", target: { x: 7, y: 10 } });
   assert.ok(hasStatus(unit(s, "B-hiiro-0"), "rooted"));
+  // กระดานใช้ source เลือกหน้าตาล็อกขา (statusLook)
+  const rootBy = (uid: string) => unit(s, uid).statuses.find((x) => x.kind === "rooted")?.source;
+  assert.equal(rootBy("B-hiiro-0"), "elisha.s2");
+  assert.equal(rootBy("A-elisha-0"), "elisha.self");
   assert.ok(hasStatus(unit(s, "A-elisha-0"), "rooted"));
   s = run(s, { type: "skill", uid: "A-elisha-0", skillId: "elisha.free", target: { x: 7, y: 10 } });
   assert.deepEqual(unit(s, "A-elisha-0").actionsUsed, ["skill"]);

@@ -3,8 +3,8 @@
 // ฝั่งของคนที่ดูอยู่จะอยู่ด้านล่างเสมอ (ตอนออนไลน์ใช้หลักเดียวกัน)
 import { CHARACTERS } from "../data/characters";
 import { spawnTiles } from "../core/game";
-import { hasStatus, shieldOf } from "../core/effects";
-import { BOARD_STATUS, drawIcon, fillIconText } from "./icons";
+import { shieldOf } from "../core/effects";
+import { boardStatusOf, drawIcon, fillIconText } from "./icons";
 import { isWalkable, laneOf } from "../data/map";
 import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 
@@ -432,7 +432,7 @@ export class BoardView {
       ctx.fillRect(bx, by - 3, w * Math.min(1, shieldOf(u) / u.maxHp), 3);
     }
 
-    BOARD_STATUS.filter(([k]) => hasStatus(u, k as never)).forEach(([k, color], i) => {
+    boardStatusOf(u).forEach(([k, color], i) => {
       drawIcon(ctx, k, s.x * TILE + 8 + i * 13, s.y * TILE + 8, 13, color, "#fff");
     });
 

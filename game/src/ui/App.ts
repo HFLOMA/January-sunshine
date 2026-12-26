@@ -31,7 +31,7 @@ import { KITS, MAX_WAR, cdKeyOf, findSkill, skillLabel, skillMana } from "../dat
 import type { Transport } from "../transport/Transport";
 import type { GameEvent, Pos, Status, TeamId, Unit } from "../core/types";
 import { BoardView, type Highlights } from "./BoardView";
-import { ico, withIcons } from "./icons";
+import { ico, statusLook, withIcons } from "./icons";
 import type { BoardView3D } from "./BoardView3D";
 import type { HitStyle } from "./fx/basicAttack";
 
@@ -61,7 +61,7 @@ type Menu = null | "main" | "skills";
 // {i:ชื่อ} = ไอคอน (แปลงด้วย withIcons)
 const STATUS_TEXT_RAW: Record<Status["kind"], string> = {
   stun: "{i:stun} stun",
-  rooted: "{i:rooted} ถูกตรึง",
+  rooted: "{i:rooted} โซ่ทองล็อกขา: เดินไม่ได้",
   slow: "{i:slow} ช้าลง",
   shield: "{i:shield} โล่",
   goldStack: "{i:goldStack} god of gold",
@@ -88,6 +88,12 @@ const STATUS_TEXT_RAW: Record<Status["kind"], string> = {
   lingHeal: "{i:lingHeal} ลึงค์ไร้ล้ม",
   lingPen: "{i:lingPen} ลึงค์เลาะโล่",
 };
+/** ล็อกขาแบบของ Elisia (ชื่อจาก statusLook) */
+const ROOT_TEXT: Record<string, string> = {
+  rootIce: withIcons("{i:rootIce} น้ำแข็งเกาะขา: เดินไม่ได้"),
+  rootSnow: withIcons("{i:rootSnow} ตรึงตัวเอง: เดินไม่ได้"),
+};
+const statusText = (st: Status) => ROOT_TEXT[statusLook(st)] ?? STATUS_TEXT[st.kind];
 const STATUS_TEXT = Object.fromEntries(Object.entries(STATUS_TEXT_RAW).map(([k, v]) => [k, withIcons(v)])) as Record<
   Status["kind"],
   string
@@ -1286,7 +1292,7 @@ export class App {
       <div class="inspect">
         <b>${def.name}</b> ${def.monster ? `<small>${ico("gold")} ${def.monster.gold}</small>` : ""}
         <div class="stats"><span>ATK ${st.atk}</span><span>DEF ${st.def}</span><span>SPD ${st.spd}</span><span>ระยะ ${st.range}</span>${def.monster ? "" : "<span>มานา ?</span>"}</div>
-        ${u.statuses.length ? `<div>${u.statuses.map((x) => `<span class="status">${STATUS_TEXT[x.kind]}</span>`).join("")}</div>` : ""}
+        ${u.statuses.length ? `<div>${u.statuses.map((x) => `<span class="status">${statusText(x)}</span>`).join("")}</div>` : ""}
         ${kit ? `<small>P: ${kit.passive.name} · ${kit.skills.map((x) => x.name).join(" / ")}</small>` : ""}
       </div>`;
   }
@@ -1369,7 +1375,7 @@ export class App {
       .filter((x) => x.kind !== "goldStack")
       .map(
         (st) =>
-          `<span class="status">${st.source === "mesu.passive" ? `${ico("curse")} กลายเป็นหิน (stun)` : STATUS_TEXT[st.kind]}${this.statusValue(st)}${turns(st.turns)}</span>`,
+          `<span class="status">${st.source === "mesu.passive" ? `${ico("curse")} กลายเป็นหิน (stun)` : statusText(st)}${this.statusValue(st)}${turns(st.turns)}</span>`,
       );
     if (gold.length) {
       chips.unshift(

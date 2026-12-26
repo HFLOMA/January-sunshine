@@ -1,8 +1,6 @@
 // ของติดตัวจากสถานะที่ไม่ใช่ของตัวละครไหนโดยเฉพาะ
 import * as THREE from "three";
-import { cubeGeo, deco, type Deco, flat, GOLD, inkMat, outlined, TAU, toon } from "./shared";
-
-const linkGeo = new THREE.TorusGeometry(0.065, 0.022, 4, 8);
+import { cubeGeo, deco, type Deco, flat, inkMat, outlined, TAU, toon } from "./shared";
 
 function starGeo(): THREE.ExtrudeGeometry {
   const s = new THREE.Shape();
@@ -37,30 +35,6 @@ export function stunStars(head: number): Deco {
         s.position.set(Math.cos(a) * 0.3, Math.sin(sec * 5 + i) * 0.03, Math.sin(a) * 0.26);
         s.rotation.set(0, -a, sec * 3);
       });
-    },
-    [mat, ink],
-  );
-}
-
-/** rooted: วงโซ่ทองรอบเท้า */
-export function rootChains(): Deco {
-  const mat = toon(GOLD);
-  const ink = inkMat();
-  const g = new THREE.Group();
-  const N = 12;
-  for (let i = 0; i < N; i++) {
-    const l = outlined(linkGeo, mat, ink, 1.25);
-    const a = (i / N) * Math.PI * 2;
-    l.position.set(Math.cos(a) * 0.4, 0, Math.sin(a) * 0.4);
-    l.rotation.set(0, -a + Math.PI / 2, i % 2 ? Math.PI / 2 : 0);
-    g.add(l);
-  }
-  g.position.y = 0.14;
-  return deco(
-    g,
-    (sec) => {
-      g.rotation.y = sec * 0.7;
-      g.position.y = 0.14 + Math.sin(sec * 3) * 0.02;
     },
     [mat, ink],
   );

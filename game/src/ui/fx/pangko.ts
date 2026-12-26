@@ -16,6 +16,7 @@ import {
   flat,
   GOLD,
   GOLD_DARK,
+  TAU,
   GOLD_LIGHT,
   INK,
   inkMat,
@@ -568,5 +569,59 @@ export function goldRingDeco(center: Pos, r: number): Deco {
       }
     },
     [tileM, gemM, railM, darkM, lightM, ink, wallM],
+  );
+}
+
+const linkGeo = new THREE.TorusGeometry(0.075, 0.024, 5, 10).scale(1.35, 1, 1);
+const cuffGeo = new THREE.TorusGeometry(0.29, 0.05, 6, 16).rotateX(Math.PI / 2);
+const pegGeo = new THREE.CylinderGeometry(0.07, 0.09, 0.16, 6);
+
+/** โดน S2 ล็อกขา: ปลอกทองรัดข้อเท้า + โซ่ 4 เส้นตึงไปหาหมุดที่มุมช่อง + วงหกเหลี่ยมที่พื้น (วงเดียวกับตอนยิง) */
+export function goldShackles(): Deco {
+  const gold = toon(GOLD);
+  const dark = toon(GOLD_DARK);
+  const ink = inkMat();
+  const seal = flat(GOLD, 0.5);
+  const g = new THREE.Group();
+  const floor = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.57, 6).rotateX(-Math.PI / 2), seal);
+  floor.position.y = 0.03;
+  const cuff = outlined(cuffGeo, gold, ink, 1.12);
+  cuff.position.y = 0.17;
+  g.add(floor, cuff);
+  const LINKS = 4;
+  const chains = [0, 1, 2, 3].map((c) => {
+    const arm = new THREE.Group();
+    arm.rotation.y = Math.PI / 4 + (c / 4) * TAU;
+    const peg = outlined(pegGeo, dark, ink, 1.25);
+    peg.position.set(0.72, 0.08, 0);
+    arm.add(peg);
+    const links = Array.from({ length: LINKS }, (_, i) => {
+      const l = outlined(linkGeo, i % 2 ? dark : gold, ink, 1.25);
+      l.rotation.x = i % 2 ? Math.PI / 2 : 0.35; // ห่วงสลับแนวตั้ง-นอนเหมือนโซ่จริง
+      arm.add(l);
+      return l;
+    });
+    g.add(arm);
+    return links;
+  });
+  let born = -1;
+  return deco(
+    g,
+    (sec) => {
+      if (born < 0) born = sec;
+      const pull = ease(clamp01((sec - born) / 0.25)); // โซ่พุ่งจากหมุดมารัด
+      const tug = Math.max(0, Math.sin(sec * 1.6)) ** 10; // นาน ๆ กระตุกที เหมือนพยายามดิ้น
+      cuff.scale.setScalar(2 - pull);
+      cuff.position.y = 0.17 + 0.03 * tug;
+      seal.opacity = 0.4 + 0.15 * Math.sin(sec * 3);
+      chains.forEach((links, c) =>
+        links.forEach((l, i) => {
+          const u = (i + 0.5) / LINKS; // 0 = หมุด · 1 = ข้อเท้า
+          const shake = tug * 0.025 * Math.sin(sec * 45 + i * 2 + c);
+          l.position.set(0.7 - 0.4 * u * pull, 0.08 + 0.1 * u + shake, 0);
+        }),
+      );
+    },
+    [gold, dark, ink, seal],
   );
 }
