@@ -7,7 +7,7 @@ import type { HandPose } from "../fx/bluescape";
 import type { Deco } from "../fx/shared";
 import { makeIdle, type Idle } from "../idle";
 import { buildModel } from "../models";
-import { clearMat, MODEL_SCALE } from "./layout";
+import { clearMat, MODEL_SCALE, UNIT_SCALE } from "./layout";
 
 /** เวลากระโดด 1 ช่อง (วินาที) / ความสูง (หน่วยช่อง) */
 export const HOP = { time: 0.2, height: 0.32 };
@@ -70,6 +70,7 @@ const monsterFace = (u: Unit) =>
 export function makeUnit(u: Unit): UnitObj {
   const def = CHARACTERS[u.defId];
   const group = new THREE.Group();
+  group.scale.setScalar(UNIT_SCALE);
   // เงาใต้ตัว
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20).rotateX(-Math.PI / 2), clearMat("#000000", 0.22));
   shadow.position.y = 0.015;

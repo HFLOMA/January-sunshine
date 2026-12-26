@@ -6,6 +6,10 @@ import type { Pos, Side } from "../../core/types";
 export const TOP = 0.5;
 /** ขอบตกแต่งนอกแผนที่ กว้างกี่ช่อง */
 export const MARGIN = 12;
+/** กระเบื้องใหญ่กว่าเดิมกี่เท่าเมื่อเทียบกับตัวละคร (จำนวนช่องเท่าเดิม) · 1 = ขนาดเดิม */
+export const TILE_GROW = 1.2;
+/** 1 ช่อง = 1 หน่วยเสมอ → กระเบื้องใหญ่ขึ้น = ย่อทั้งตัวละคร/มอน + ป้าย แล้วให้กล้องซูมเข้าชดเชย */
+export const UNIT_SCALE = 1 / TILE_GROW;
 /** ตัวละครใหญ่กว่าโมเดลจริงเท่านี้ */
 export const MODEL_SCALE = 1.1;
 export const TEAM_COLOR: Record<Side, string> = { A: "#3a86ff", B: "#ff006e", N: "#9a8c98" };

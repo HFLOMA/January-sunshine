@@ -3,12 +3,12 @@
 import * as THREE from "three";
 import type { Pos, TeamId } from "../../core/types";
 import { MAP_HEIGHT, MAP_WIDTH } from "../../data/map";
-import { MARGIN, TOP } from "./layout";
+import { MARGIN, TILE_GROW, TOP } from "./layout";
 
 const YAW = 0.28;
 const PITCH = 1.07;
 const MIN_PPU = 24;
-const MAX_PPU = 130;
+const MAX_PPU = 130 * TILE_GROW;
 /** ขอบโลก (เผื่อเข้ามา 1.5 ช่อง ไม่ให้เห็นข้างกล่องริมสุด) */
 const WORLD = { x0: -MARGIN + 1, x1: MAP_WIDTH + MARGIN - 2, z0: -MARGIN + 1, z1: MAP_HEIGHT + MARGIN - 2 };
 const GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP);
@@ -80,9 +80,9 @@ export class BoardCamera {
     this.update();
   }
 
-  /** ซูมเริ่มต้นตามขนาดจอ: ช่องใหญ่ (จำนวนช่องเท่าเดิม) · จอสูงเห็นราว 9–10 แถว · มือถือเห็นราว 6 ช่องกว้าง */
+  /** ซูมเริ่มต้นตามขนาดจอ: ช่องใหญ่ (จำนวนช่องเท่าเดิม) · คอมเห็นราว 8 แถว (ตัวละครใหญ่เท่าเดิม กระเบื้องใหญ่ขึ้น) · มือถือเห็นราว 6 ช่องกว้างเท่าเดิม */
   fit(w: number, h: number): void {
-    if (!this.userZoomed) this.ppu = this.clampPpu(Math.min(h / 9.5, w / 6));
+    if (!this.userZoomed) this.ppu = this.clampPpu(Math.min((h / 9.5) * TILE_GROW, w / 6));
   }
 
   shake(power: number): void {

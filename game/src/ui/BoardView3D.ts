@@ -10,7 +10,7 @@ import { MAP_HEIGHT, MAP_WIDTH } from "../data/map";
 import type { Ambient } from "./ambient";
 import type { Highlights } from "./BoardView";
 import { BoardCamera } from "./board/camera";
-import { TOP, world } from "./board/layout";
+import { TOP, UNIT_SCALE, world } from "./board/layout";
 import { Markers } from "./board/markers";
 import { Popups } from "./board/popups";
 import { buildTerrain } from "./board/terrain";
@@ -171,10 +171,10 @@ export class BoardView3D {
       if (!p) continue;
       const hit = u.sprite.userData.hit as { base: number; w: number; h: number } | undefined;
       const foot = this.camera.toScreen(
-        u.shown.clone().add(new THREE.Vector3(0, hit ? hit.base : u.sprite.position.y, 0)),
+        u.shown.clone().add(new THREE.Vector3(0, hit ? hit.base : u.sprite.position.y * UNIT_SCALE, 0)),
       );
-      const w = (hit ? hit.w : u.sprite.scale.x) * this.camera.ppu;
-      const h = (hit ? hit.h : u.sprite.scale.y) * this.camera.ppu;
+      const w = (hit ? hit.w : u.sprite.scale.x * UNIT_SCALE) * this.camera.ppu;
+      const h = (hit ? hit.h : u.sprite.scale.y * UNIT_SCALE) * this.camera.ppu;
       if (Math.abs(clientX - foot.x) <= w / 2 && clientY <= foot.y + 4 && clientY >= foot.y - h) {
         const d = Math.hypot(clientX - foot.x, clientY - (foot.y - h / 2));
         if (!best || d < best.d) best = { p, d };

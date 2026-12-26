@@ -9,7 +9,7 @@ import { stormDeco } from "../fx/hiiro";
 import { goldRingDeco } from "../fx/pangko";
 import type { Deco } from "../fx/shared";
 import { buildModel } from "../models";
-import { MODEL_SCALE, TOP, world } from "./layout";
+import { MODEL_SCALE, TOP, UNIT_SCALE, world } from "./layout";
 import type { Markers } from "./markers";
 
 /** สีพื้นของพื้นที่ · ชนิดที่ไม่อยู่ในนี้ = ไม่ระบายพื้น (มีแต่โมเดล) */
@@ -24,7 +24,7 @@ const SNOW_BORDER = "#12a5e0";
 /** ร่างเงาของ Ariana: โมเดลเดียวกับเจ้าของ ขนาด/มุมเอนเท่ากัน */
 function shadowBody(uid: string, state: GameState): THREE.Object3D {
   const body = buildModel(state.units.find((u) => u.uid === uid)?.defId ?? "ariana") ?? new THREE.Group();
-  body.scale.setScalar(MODEL_SCALE);
+  body.scale.setScalar(MODEL_SCALE * UNIT_SCALE);
   body.rotation.order = "YXZ";
   body.rotation.x = -0.5;
   return body;
