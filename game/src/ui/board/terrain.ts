@@ -56,17 +56,11 @@ function bridgeTile({ add, spots }: Ground, x: number, y: number): void {
 
 /** แถวกลางแมพ = เส้นแบ่งฝั่ง */
 const MID_ROW = (MAP_HEIGHT - 1) / 2;
-/** สีพื้นที่ปลายแต่ละฝั่ง (จางมาก จะได้ไม่ตีกับสีช่องเดิน/สกิล) */
-const SIDE_TINT = { A: new THREE.Color("#7cc0ff"), B: new THREE.Color("#ee9fb4") };
-
-/** สีแผ่นหิน: ครีมกลางแมพ → ค่อย ๆ ติดสีฟ้าไปทางฝั่ง A / ชมพูไปทางฝั่ง B · แถวกลาง = หินเทา */
+/** สีแผ่นหิน: ครีมสลับอ่อนเข้ม · แถวกลาง = หินเข้มกว่า */
 function stoneColor(x: number, y: number): THREE.Color {
   const odd = (x + y) % 2 !== 0;
   if (y === MID_ROW) return new THREE.Color(odd ? "#c9c2b4" : "#bdb5a5");
-  const far = Math.abs(y - MID_ROW) / MID_ROW;
-  const side = y > MID_ROW ? "A" : "B";
-  const strength = side === "A" ? 0.16 + 0.66 * far : 0.08 + 0.34 * far; // แดดในฉากออกเหลือง ฟ้าต้องใส่มากกว่า
-  return new THREE.Color(odd ? "#f6efdc" : "#ece2c8").lerp(SIDE_TINT[side], strength);
+  return new THREE.Color(odd ? "#f6efdc" : "#ece2c8");
 }
 
 /** ทางเดินหิน: ฐานเข้ม + แผ่นหินเล็กกว่าช่องนิดหน่อย (เห็นเส้นช่องชัด) · ช่องเกิด = สีทีม */
