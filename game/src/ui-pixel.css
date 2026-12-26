@@ -304,3 +304,33 @@ body.ui-pixel #hud-top #log { font-size: 13px; line-height: 1.5; }
 .hp-bar .shield-bar { position: absolute; left: 0; bottom: 0; height: 45%; background: #4cc9f0; }
 .shield-num { color: #1b8fb8; white-space: nowrap; }
 body.ui-pixel .shield-num { color: #8be9ff; }
+
+/* คัตซีนอัลติ (ui/ultCutscene.ts) */
+.ult-cut { position: fixed; inset: 0; z-index: 70; overflow: hidden; cursor: pointer; animation: uc-in .2s both;
+  background: linear-gradient(90deg, transparent 35%, rgba(15,8,20,.62) 75%); }
+.ult-cut.out { opacity: 0; transition: opacity .2s; pointer-events: none; }
+.uc-bar { position: absolute; left: 0; right: 0; height: 13%; background: #140b12; border: 0 solid var(--c); }
+.uc-bar.top { top: 0; border-bottom-width: 5px; animation: uc-top .28s ease-out both; }
+.uc-bar.bot { bottom: 0; border-top-width: 5px; animation: uc-bot .28s ease-out both; }
+.uc-lines { position: absolute; inset: 13% -40%; opacity: .3;
+  background: repeating-linear-gradient(172deg, transparent 0 46px, #fff 46px 49px, transparent 49px 88px, var(--c) 88px 94px);
+  -webkit-mask-image: linear-gradient(90deg, transparent 45%, #000 80%); mask-image: linear-gradient(90deg, transparent 45%, #000 80%);
+  animation: uc-lines 1.5s linear both; }
+.uc-text { position: absolute; left: 54%; right: 3%; top: 50%; transform: translateY(-50%); color: #fff; font-family: "Mitr", "Noto Sans Thai", sans-serif;
+  text-shadow: 0 3px 0 #140b12, 0 0 14px rgba(0,0,0,.6); }
+.uc-name { font-size: clamp(16px, 2.2vw, 30px); color: var(--c); animation: uc-slide .3s .12s ease-out both; }
+.uc-ult { font-size: clamp(46px, 8.5vw, 128px); line-height: 1.05; font-weight: 600; animation: uc-slam .32s .18s cubic-bezier(.2,1.5,.5,1) both; }
+.uc-skill { font-size: clamp(16px, 2.4vw, 34px); line-height: 1.3; animation: uc-slide .3s .38s ease-out both; }
+@media (orientation: portrait) {
+  .ult-cut { background: linear-gradient(180deg, transparent 45%, rgba(15,8,20,.66) 75%); }
+  .uc-text { left: 4%; right: 4%; top: auto; bottom: 16%; transform: none; text-align: center; }
+  .uc-ult { font-size: 17vw; }
+}
+body:has(> .ult-cut:not(.out)) :is(#skillbar, .radial, #bottom, #hovercard, #toolbar, #hud-top, #game #enemy) { visibility: hidden; }
+@keyframes uc-in { from { opacity: 0; } }
+@keyframes uc-top { from { transform: translateY(-100%); } }
+@keyframes uc-bot { from { transform: translateY(100%); } }
+@keyframes uc-lines { from { transform: translateX(12%); } to { transform: translateX(-12%); } }
+@keyframes uc-slide { from { opacity: 0; transform: translateX(60px); } }
+@keyframes uc-slam { from { opacity: 0; transform: scale(2.2); } }
+@media (prefers-reduced-motion: reduce) { .ult-cut * { animation: none !important; } }
