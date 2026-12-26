@@ -238,11 +238,11 @@ function campList(): { x: number; y: number; face: Face; tents: number; team: Te
   ];
 }
 
-/** ลานหลังป้อม: ธงสีทีม */
+/** ลานหลังป้อม: ธงสีทีมบนฝั่งหญ้าสองข้างเลนกลาง (ไม่ปักในแม่น้ำ) */
 function flags(add: AddBox): void {
   for (const team of ["A", "B"] as TeamId[]) {
     const z = team === "A" ? MAP_HEIGHT + 0.5 : -1.5;
-    for (const x of [5, 10]) {
+    for (const x of [6, 9]) {
       add(x, TOP + 0.7, z, 0.08, 1.6, 0.08, "#6b4f35");
       add(x + 0.22, TOP + 1.3, z, 0.4, 0.3, 0.04, TEAM_COLOR[team], WIND.flag);
     }
