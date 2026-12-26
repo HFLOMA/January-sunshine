@@ -2,6 +2,7 @@
 // สไตล์: ทรงการ์ตูนขอบดำ (เข้ากับ voxel) + วิ่งตามช่องกระดาน (เห็นระยะสกิลชัด) + แสงเรืองนิดหน่อยเฉพาะจุดเด่น
 // ทั้งหมดเป็นภาพอย่างเดียว ไม่ยุ่งกับกฎ · ยาวไม่เกินราว 1 วิ จะได้ไม่ถ่วงตาเดิน
 import * as THREE from "three";
+import { pangkoArmor } from "./voxelModels";
 import type { Pos } from "../core/types";
 import { MAP_HEIGHT, MAP_WIDTH, isWalkable } from "../data/map";
 
@@ -1819,6 +1820,22 @@ export function goldAura(): Deco {
       b.m.rotation.set(sec * 3, sec * 2, 0);
     }
   }, [ringM, bitM]);
+}
+
+/** เกราะทองปังโกะ (Ult): ชิ้นเกราะลอยเข้ามาสวมทีละชิ้น แล้วค้างไว้จนบัฟหมด */
+export function goldArmor(): Deco {
+  const g = new THREE.Group();
+  const parts = pangkoArmor();
+  for (const p of parts) { p.g.visible = false; g.add(p.g); }
+  let t0 = 0;
+  return deco(g, (now) => {
+    t0 ||= now;
+    parts.forEach((p, i) => {
+      const t = clamp01((now - t0 - 0.1 - i * 0.09) / 0.22);
+      p.g.visible = t > 0;
+      p.g.position.copy(p.from).multiplyScalar(1 - ease(t));
+    });
+  }, []);
 }
 
 /** บัฟ S1 ฮิอิโระ: กางเกงใน 2 ตัวลอยวนข้างตัว */

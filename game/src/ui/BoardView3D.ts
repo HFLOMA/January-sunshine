@@ -12,7 +12,7 @@ import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable, laneOf } from "../da
 import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 import type { Highlights } from "./BoardView";
 import { Ambient, WIND, windMaterial, type AmbientSpots } from "./ambient";
-import { FxLayer, pantyOrbit, stormDeco, lotusDeco, PANGKO_JUMP, goldAura, rootChains, stunStars, type Deco, MESU_DASH, snakeEye, hairSnakes, mugOrbit, healMotes, boozeSwirl,
+import { FxLayer, pantyOrbit, stormDeco, lotusDeco, PANGKO_JUMP, goldArmor, goldAura, rootChains, stunStars, type Deco, MESU_DASH, snakeEye, hairSnakes, mugOrbit, healMotes, boozeSwirl,
   type HitStyle, lotusBudDeco, snowFieldDeco, goldRingDeco, dollDeco, shadowDeco, iceBlock, frostAura, charmHalo, buffAura, LING_COLORS } from "./skillFx";
 
 /** ความสูงผิวช่องที่เดินได้ */
@@ -163,6 +163,7 @@ const DECOS: [status: string, make: (head: number) => Deco][] = [
   ["stun", (h) => stunStars(h)],
   ["rooted", () => rootChains()],
   ["pangkoAromatic", () => goldAura()],
+  ["pangkoArmor", () => goldArmor()], // เกราะทองตอน Ult ปังโกะ (ไม่ใช่สถานะจริง · ใส่คู่กับ pangkoAromatic)
   ["hiiroRapid", (h) => pantyOrbit(h)],
   ["mesuMark", (h) => snakeEye(h)],
   ["mesuFrenzy", (h) => hairSnakes(h)],
@@ -1198,20 +1199,22 @@ export class BoardView3D {
       // พาสซีฟ Elisia: stun แบบ "แช่แข็ง" = ก้อนน้ำแข็งครอบ (ไม่มีดาว)
       const frozen = u.statuses.some((x) => x.kind === "stun" && x.source === "elisha.freeze");
       for (const [k, make] of DECOS) {
-        const on = k === "frozen" ? frozen : hasStatus(u, k as never) && !(k === "stun" && (stone || frozen));
+        const on = k === "frozen" ? frozen : k === "pangkoArmor" ? !!obj.model && hasStatus(u, "pangkoAromatic") : hasStatus(u, k as never) && !(k === "stun" && (stone || frozen));
         const d = obj.decos.get(k);
         if (on && !d) {
           // ดาว stun ติดไปกับโมเดล (โมเดลเอนหลัง หัวไม่ได้อยู่ตรงเหนือเท้า) · อย่างอื่นอยู่ที่เท้า
           const onHead = HEAD_DECOS.has(k) && obj.model;
           const nd = make(onHead ? obj.headY + 0.12 : 0.75);
           obj.decos.set(k, nd);
-          (onHead ? obj.model! : obj.group).add(nd);
+          (onHead || k === "pangkoArmor" ? obj.model! : obj.group).add(nd);
         } else if (!on && d) {
           d.parent?.remove(d);
           d.userData.dispose();
           obj.decos.delete(k);
         }
       }
+      const sword = obj.model?.getObjectByName("sword");
+      if (sword) sword.visible = !obj.decos.has("pangkoArmor");
       obj.target.copy(target);
       obj.sprite.userData.pos = { ...u.pos };
       if (obj.key !== key) {
