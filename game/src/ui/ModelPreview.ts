@@ -1,6 +1,7 @@
 // หน้าดูโมเดลตัวละครตอนพัฒนา: /?model=hiiro → โมเดลใหญ่ 3 มุม + ขนาดจริงบนช่อง
 import * as THREE from "three";
 import { buildModel } from "./voxelModels";
+import { makeIdle } from "./idle";
 
 export function previewModel(id: string): void {
   document.body.innerHTML = "";
@@ -33,6 +34,11 @@ export function previewModel(id: string): void {
     const cam = who === "zuse" ? new THREE.OrthographicCamera(-1.35, 1.35, 1.75, -1.4, 0.1, 50) : new THREE.OrthographicCamera(-0.9, 0.9, 1.25, -0.85, 0.1, 50);
     cam.position.set(Math.sin(yaw) * 5 * Math.cos(pitch), 0.7 + Math.sin(pitch) * 5, Math.cos(yaw) * 5 * Math.cos(pitch));
     cam.lookAt(0, 0.7, 0);
-    r.render(scene, cam);
+    // ท่ายืนขยับจริง · &t=วินาที = หยุดดูที่เวลานั้น
+    const at = new URLSearchParams(location.search).get("t");
+    const idle = makeIdle(who, m);
+    const draw = () => { idle(at ? Number(at) : performance.now() / 1000, true); r.render(scene, cam); };
+    draw();
+    if (!at) setInterval(draw, 33);
   }
 }

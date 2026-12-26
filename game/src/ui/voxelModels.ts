@@ -3,7 +3,7 @@
 // หน่วย: 1 voxel = V หน่วยในโลก · จุดกำเนิด = กลางเท้า · หน้าหันไปทาง +z
 import * as THREE from "three";
 
-const V = 0.075;
+export const V = 0.075;
 
 const matCache = new Map<string, THREE.MeshLambertMaterial>();
 const mat = (color: string) => {
@@ -661,6 +661,7 @@ function ariana(): THREE.Group {
     }
     w.position.set(side * 4.2 * V, 3.5 * V, 0.6 * V);
     w.rotation.y = side * 0.45;
+    w.name = "blade"; // ควงได้ (idle.ts)
     g.add(w);
   }
   return g;

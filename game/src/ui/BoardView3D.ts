@@ -8,6 +8,7 @@ import { CHARACTERS } from "../data/characters";
 import { spawnTiles } from "../core/game";
 import { hasStatus, shieldOf } from "../core/effects";
 import { buildModel } from "./voxelModels";
+import { makeIdle, type Idle } from "./idle";
 import { BOARD_STATUS, drawIcon, fillIconText, hasIcon } from "./icons";
 import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable, laneOf } from "../data/map";
 import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
@@ -157,6 +158,10 @@ interface UnitObj {
   chug?: number;
   /** โมเดลมอนป่า (ปูหิน/เห็ด/zuse): หายใจ ขยับก้าม/หมวก สะดุ้งตอนโดนตี */
   beast?: THREE.Group;
+  /** ท่ายืนประจำตัว + เวลาของตัวเอง (หยุดเดินตอนโดน stun/แช่แข็ง/หิน) */
+  idle?: Idle;
+  idleT: number;
+  selected?: boolean;
   wide?: boolean;
   /** Titan Kay ฟาดแส้: เวลาเริ่ม (ซ่อนสายแส้ในมือระหว่างหมุน) */
   whipT0?: number;
@@ -1343,6 +1348,7 @@ export class BoardView3D {
       }
       const sword = obj.model?.getObjectByName("sword");
       if (sword) sword.visible = !obj.decos.has("pangkoArmor");
+      obj.selected = selected;
       obj.target.copy(target);
       obj.sprite.userData.pos = { ...u.pos };
       if (obj.key !== key) {
@@ -1420,7 +1426,7 @@ export class BoardView3D {
     }
     sprite.renderOrder = 6;
     group.add(sprite);
-    return { group, sprite, beast: beast ?? undefined, wide: big > 1, model: model ?? undefined, key: "", shown: new THREE.Vector3(), target: new THREE.Vector3(),
+    return { group, sprite, beast: beast ?? undefined, idle: model ? makeIdle(u.defId, model) : undefined, idleT: Math.random() * 20, wide: big > 1, model: model ?? undefined, key: "", shown: new THREE.Vector3(), target: new THREE.Vector3(),
       hops: [], hopFrom: new THREE.Vector3(), hopT: 0, land: 0, hopTime: HOP_TIME, hopHeight: HOP_HEIGHT, decos: new Map(), headY };
   }
 
@@ -1683,7 +1689,7 @@ export class BoardView3D {
         moving = true;
       }
       if (u.beast) {
-        const sec = performance.now() / 1000 + u.target.x * 1.7 + u.target.z; // แต่ละตัวจังหวะไม่ตรงกัน
+        const sec = (this.ambientOn ? performance.now() / 1000 : 0) + u.target.x * 1.7 + u.target.z; // แต่ละตัวจังหวะไม่ตรงกัน
         const hurt = u.jolt ? Math.max(0, 1 - Math.max(0, performance.now() - u.jolt.t0 - u.jolt.delay) / 250) : 0;
         const sy = 1 + 0.03 * Math.sin(sec * 2.2) - (hurt < 1 ? 0.25 * hurt : 0);
         const sx = 1 / Math.sqrt(sy);
@@ -1708,7 +1714,15 @@ export class BoardView3D {
           moving = true;
         }
         u.model.rotation.x = lean;
-        const sy = 1 - squash;
+        // ท่ายืน: ตามปุ่ม "ฉากมีชีวิต" · โดนคุมจนขยับไม่ได้ = ค้างท่าเดิม
+        const held = u.stone || u.decos.has("frozen") || u.decos.has("stun");
+        const live = this.ambientOn && !held;
+        if (live) {
+          u.idleT += dt;
+          u.idle?.(u.idleT, !u.decos.has("pangkoArmor") && !u.decos.has("kayRage"));
+          if (u.selected && !u.hops.length && !u.pose) u.group.position.y += 0.07 * Math.abs(Math.sin(u.idleT * 3.6)); // ตัวที่เลือกอยู่: เด้งให้รู้ว่าถึงตา
+        }
+        const sy = 1 - squash + (this.ambientOn ? 0.02 * Math.sin(u.idleT * 2.1) : 0);
         const sx = 1 / Math.sqrt(sy); // ปริมาตรเท่าเดิม: เตี้ยลงก็อ้วนขึ้น
         u.model.scale.set(MODEL_SCALE * sx, MODEL_SCALE * sy, MODEL_SCALE * sx);
       }
