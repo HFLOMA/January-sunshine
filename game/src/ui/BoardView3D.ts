@@ -245,6 +245,7 @@ export class BoardView3D {
   /** ดอกไม้ God:Generator บนกระดาน (ตาม zone id) */
   private lotuses = new Map<number, Deco>();
   /** ของค้างของพื้นที่สกิลตัวใหม่ (เกล็ดหิมะ / ตุ๊กตา / เงา) · key = ชนิด+ขนาด (ขนาดเปลี่ยน = สร้างใหม่) */
+  private areaGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   private zoneDecos = new Map<number, { d: Deco; key: string }>();
   /** เมล็ด/ดอกไม้ที่วาดอยู่ตอนนี้ (Ult ใช้หาจุดระเบิด เพราะ state ใหม่ลบไปแล้ว) */
   private bloomSites: { center: Pos; owner: string }[] = [];
@@ -1027,6 +1028,25 @@ export class BoardView3D {
     this.dynamic.add(line);
   }
 
+  /** เส้นขอบหนารอบพื้นที่สกิล (ตัดที่ขอบกระดาน) · อยู่เหนือสีช่องเดิน จะได้เห็นระยะชัดเสมอ */
+  private areaBorder(state: GameState, c: Pos, rx: number, ry: number, color: string): void {
+    const x0 = Math.max(0, c.x - rx) - 0.5, x1 = Math.min(state.width - 1, c.x + rx) + 0.5;
+    const y0 = Math.max(0, c.y - ry) - 0.5, y1 = Math.min(state.height - 1, c.y + ry) + 0.5;
+    const W = 0.11;
+    const bar = (x: number, y: number, w: number, h: number) => {
+      const m = new THREE.Mesh(this.areaGeo, this.mat(color, 0.95));
+      m.position.copy(this.world({ x, y }, TOP + 0.04));
+      m.scale.set(w, 1, h);
+      m.renderOrder = 3;
+      this.dynamic.add(m);
+    };
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    bar(cx, y0 + W / 2, x1 - x0, W);
+    bar(cx, y1 - W / 2, x1 - x0, W);
+    bar(x0 + W / 2, cy, W, y1 - y0);
+    bar(x1 - W / 2, cy, W, y1 - y0);
+  }
+
   /** เลขนับถอยหลังกลางวง: เหลืออีกกี่เทิร์น · 2 ลงไป = แดง (ใกล้หาย) */
   private turnNumber(p: Pos, left: number): void {
     const key = `turns|${left}`;
@@ -1092,14 +1112,15 @@ export class BoardView3D {
       }
       if (z.kind === "shadow" || z.kind === "ring") continue; // วาดเป็นโมเดลข้างล่าง
       // ดอกไม้ = ชมพูบัว (ตามม็อกอัป) · เกล็ดหิมะ = ฟ้าน้ำแข็ง · ตุ๊กตา = ม่วงคำสาป
-      const color = z.kind === "storm" ? "#f08cbc" : z.kind === "snow" ? "#2b8fe0" : z.kind === "doll" ? "#a884d6" : "#ff8fc8";
+      const color = z.kind === "storm" ? "#f08cbc" : z.kind === "snow" ? "#1e88e5" : z.kind === "doll" ? "#a884d6" : "#ff8fc8";
       const rx = z.rx ?? z.radius;
       const ry = z.ry ?? z.radius;
       for (let dy = -ry; dy <= ry; dy++)
         for (let dx = -rx; dx <= rx; dx++) {
           const p = { x: z.center.x + dx, y: z.center.y + dy };
-          if (p.x >= 0 && p.y >= 0 && p.x < state.width && p.y < state.height) this.mark(p, color, z.kind === "snow" ? 0.5 : 0.32);
+          if (p.x >= 0 && p.y >= 0 && p.x < state.width && p.y < state.height) this.mark(p, color, z.kind === "snow" ? 0.62 : 0.32);
         }
+      if (z.kind === "snow") this.areaBorder(state, z.center, rx, ry, "#0d47a1");
     }
 
     // พายุ: สร้าง/ย้าย/ลบโมเดลให้ตรงกับ zone

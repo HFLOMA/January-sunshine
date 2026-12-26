@@ -321,8 +321,8 @@ const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 
 // ---------- 4 ตัวใหม่ ----------
 
-const ICE = "#1f7fd1";
-const ICE_LIGHT = "#6cc0f7";
+const ICE = "#7cc8f2";
+const ICE_LIGHT = "#d4f0ff";
 const CURSE = "#8e5cc4";
 const CURSE_LIGHT = "#d6b8f5";
 const SAW = "#e2483d";
@@ -2415,7 +2415,7 @@ export function snowFieldDeco(rx: number, ry: number): Deco {
   let last = 0;
   flake.position.y = 0.1;
   g.add(flake);
-  const fm = toon(ICE_LIGHT);
+  const fm = toon("#ffffff");
   const bits = Array.from({ length: 8 + (rx + ry) * 3 }, () => {
     const b = new THREE.Mesh(cubeGeo, fm);
     g.add(b);
