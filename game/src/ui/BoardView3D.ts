@@ -650,37 +650,17 @@ export class BoardView3D {
     return { x: c.x, y: c.z - ahead };
   }
 
-  /** คัตซีนอัลติ: ซูมเข้าหาตัวที่กด (null = ถอยกลับ) */
-  private cutUid: string | null = null;
-  private cutAmt = 0;
-  private cutAt = new THREE.Vector3();
-
-  focusCut(uid: string | null): void {
-    const u = uid ? this.units.get(uid) : undefined;
-    if (u) this.cutAt.copy(u.shown);
-    this.cutUid = u ? uid : null;
-    this.loop();
-  }
-
   private updateCamera(): void {
     this.ppu = this.clampPpu(this.ppu);
     const w = this.canvas.clientWidth || 352;
     const h = this.canvas.clientHeight || 572;
-    const c = this.cutAmt * this.cutAmt * (3 - 2 * this.cutAmt);
-    const wide = w > h; // จอกว้าง: ตัวละครอยู่ซ้าย คำว่า Ultimate อยู่ขวา · จอตั้ง: ตัวอยู่กลาง
-    const zoom = Math.max(this.ppu, Math.min(w / 3, h / 3.5));
-    const ppu = this.ppu + (zoom - this.ppu) * c;
-    const hw = w / 2 / ppu;
-    const hh = h / 2 / ppu;
+    const hw = w / 2 / this.ppu;
+    const hh = h / 2 / this.ppu;
     Object.assign(this.cam, { left: -hw, right: hw, top: hh, bottom: -hh });
     this.cam.updateProjectionMatrix();
     const d = 40;
     const v = this.clampView(this.camShown.x, this.camShown.z);
     const t = new THREE.Vector3(v.x, this.camShown.y, v.z);
-    if (c > 0) {
-      const side = wide ? (w * 0.17) / zoom : 0;
-      t.lerp(this.cutAt.clone().add(new THREE.Vector3(Math.cos(this.yawShown) * side, 0.7, -Math.sin(this.yawShown) * side)), c);
-    }
     this.cam.position.set(
       t.x + Math.sin(this.yawShown) * Math.cos(PITCH) * d,
       t.y + Math.sin(PITCH) * d,
@@ -1544,12 +1524,6 @@ export class BoardView3D {
     let moving = false;
     if (this.camShown.distanceToSquared(this.camTarget) > 1e-4) { this.camShown.lerp(this.camTarget, k); moving = true; }
     else this.camShown.copy(this.camTarget);
-    const cutTo = this.cutUid ? 1 : 0;
-    if (this.cutAmt !== cutTo) {
-      const d = dt / (cutTo ? 0.35 : 0.3);
-      this.cutAmt = cutTo ? Math.min(1, this.cutAmt + d) : Math.max(0, this.cutAmt - d);
-      moving = true;
-    }
     const dy = this.yaw - this.yawShown;
     if (Math.abs(dy) > 1e-3) { this.yawShown += dy * k; moving = true; } else this.yawShown = this.yaw;
     for (const u of this.units.values()) {

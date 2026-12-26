@@ -23,7 +23,6 @@ import { BoardView, type Highlights } from "./BoardView";
 import { ico, withIcons } from "./icons";
 import type { BoardView3D } from "./BoardView3D";
 import type { HitStyle } from "./skillFx";
-import { playUltCutscene } from "./ultCutscene";
 
 /** ท่าตีปกติของแต่ละตัว (ไม่มี = กระสุน/ฟันสีประจำตัว) */
 const HIT_STYLE: Record<string, HitStyle> = {
@@ -287,8 +286,6 @@ export class App {
 
   /** เกมใหม่ในห้องเดิม: ล้างสิ่งที่ค้างจากเกมก่อน */
   resetView(): void {
-    this.fxQueue = [];
-    this.endCut?.();
     this.lastTurnKey = "";
     this.selectedUid = this.inspectUid = this.aimingSkill = null;
     this.setMenu(null);
@@ -364,47 +361,10 @@ export class App {
     else { this.selectedUid = null; this.camera = null; }
   }
 
-  /** event ที่รอเล่นเอฟเฟกต์ (ค้างไว้ระหว่างคัตซีนอัลติ) */
-  private fxQueue: { events: GameEvent[]; from: number }[] = [];
-  private endCut: (() => void) | null = null;
-
-  /** เล่นเอฟเฟกต์ตาม event · เจออัลติ = เล่นคัตซีนก่อน แล้วค่อยเล่นเอฟเฟกต์ที่เหลือต่อ */
+  /** เล่นเอฟเฟกต์ตาม event ที่ได้จากกฎ */
   private playFx(events: GameEvent[]): void {
-    if (events.length) this.fxQueue.push({ events, from: 0 });
-    this.pumpFx();
-  }
-
-  private pumpFx(): void {
-    while (!this.endCut && this.fxQueue.length) {
-      const { events, from } = this.fxQueue[0];
-      const at = events.findIndex((e, i) => i >= from && e.type === "skillCast" && /\.ult\d*$/.test(e.skillId));
-      const e = events[at];
-      const caster = e?.type === "skillCast" ? this.unit(e.uid) : undefined;
-      const skill = e?.type === "skillCast" && caster ? findSkill(caster.defId, e.skillId) : undefined;
-      // แท็บซ่อนอยู่ หรือค้างหลายชุด (เน็ตเพิ่งกลับมา) = ข้ามคัตซีน
-      if (!caster || !skill || document.hidden || this.fxQueue.length > 4) {
-        this.fxQueue.shift();
-        this.runFx(events, from, events.length);
-        continue;
-      }
-      this.runFx(events, from, at);
-      const c = CHARACTERS[caster.defId];
-      if (this.use3d) this.board3d?.focusCut(caster.uid);
-      this.endCut = playUltCutscene({ name: c.name, skill: skill.name, color: c.color }, () => {
-        this.endCut = null;
-        this.board3d?.focusCut(null);
-        if (this.fxQueue[0]?.events !== events) return; // เริ่มเกมใหม่ระหว่างคัตซีน
-        this.runFx(events, at, at + 1);
-        this.fxQueue[0].from = at + 1;
-        this.pumpFx();
-      });
-    }
-  }
-
-  private runFx(events: GameEvent[], from: number, to: number): void {
     const s = this.state();
     events.forEach((e, i) => {
-      if (i < from || i >= to) return;
       if (e.type === "skillCast") {
         const caster = this.unit(e.uid);
         // สกิลที่ย้ายตัว: ตำแหน่งที่ลง = event "moved" ถัดไปของตัวเดียวกัน
