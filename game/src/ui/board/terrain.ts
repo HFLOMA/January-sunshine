@@ -54,23 +54,109 @@ function bridgeTile({ add, spots }: Ground, x: number, y: number): void {
   spots.bridgePosts.push(new THREE.Vector3(x, 0, y - 0.48), new THREE.Vector3(x, 0, y + 0.48));
 }
 
+/** แถวกลางแมพ = เส้นแบ่งฝั่ง */
+const MID_ROW = (MAP_HEIGHT - 1) / 2;
+/** สีพื้นที่ปลายแต่ละฝั่ง (จางมาก จะได้ไม่ตีกับสีช่องเดิน/สกิล) */
+const SIDE_TINT = { A: new THREE.Color("#7cc0ff"), B: new THREE.Color("#ee9fb4") };
+
+/** สีแผ่นหิน: ครีมกลางแมพ → ค่อย ๆ ติดสีฟ้าไปทางฝั่ง A / ชมพูไปทางฝั่ง B · แถวกลาง = หินเทา */
+function stoneColor(x: number, y: number): THREE.Color {
+  const odd = (x + y) % 2 !== 0;
+  if (y === MID_ROW) return new THREE.Color(odd ? "#c9c2b4" : "#bdb5a5");
+  const far = Math.abs(y - MID_ROW) / MID_ROW;
+  const side = y > MID_ROW ? "A" : "B";
+  const strength = side === "A" ? 0.16 + 0.66 * far : 0.08 + 0.34 * far; // แดดในฉากออกเหลือง ฟ้าต้องใส่มากกว่า
+  return new THREE.Color(odd ? "#f6efdc" : "#ece2c8").lerp(SIDE_TINT[side], strength);
+}
+
 /** ทางเดินหิน: ฐานเข้ม + แผ่นหินเล็กกว่าช่องนิดหน่อย (เห็นเส้นช่องชัด) · ช่องเกิด = สีทีม */
 function stoneTile({ add, spawn }: Ground, x: number, y: number, r: number): void {
   const team = spawn.get(`${x},${y}`);
   add(x, (TOP - 0.1 - 1.2) / 2, y, 1, TOP - 0.1 + 1.2, 1, "#9c8a6c");
-  const base = team ? shade(TEAM_COLOR[team], 0.28) : new THREE.Color((x + y) % 2 ? "#f6efdc" : "#ece2c8");
+  const base = team ? shade(TEAM_COLOR[team], 0.28) : stoneColor(x, y);
   add(x, TOP - 0.07, y, 0.92, 0.14, 0.92, base.clone().offsetHSL(0, 0, (r - 0.5) * 0.04));
-  // รายละเอียดเล็ก ๆ บนหิน: รอยแตก/ตะไคร่ (เตี้ยมาก ไม่บังอะไร)
-  if (!team && r < 0.16)
-    add(
-      x + (hash(x, y, 1) - 0.5) * 0.5,
-      TOP + 0.005,
-      y + (hash(x, y, 2) - 0.5) * 0.5,
-      0.18,
-      0.02,
-      0.12,
-      r < 0.08 ? "#b9c98f" : "#d8ccae",
-    );
+  if (y === MID_ROW) {
+    // เส้นแบ่งฝั่ง: แถบทองฝังในหิน
+    add(x, TOP + 0.002, y, 0.92, 0.012, 0.07, "#d9a441");
+    add(x, TOP + 0.003, y, 0.2, 0.014, 0.2, "#d9a441");
+    add(x, TOP + 0.005, y, 0.1, 0.014, 0.1, "#7a6a50");
+  } else if (!team) wornStone(add, x, y, r, base);
+  laneEdge(add, x, y);
+}
+
+/** หินเก่า: มุมบิ่น รอยแตก · แบนติดพื้นและอยู่ริมช่อง กลางช่องโล่งเสมอ (สีช่องสกิลทับได้) */
+function wornStone(add: AddBox, x: number, y: number, r: number, base: THREE.Color): void {
+  const sx = hash(x, y, 1) < 0.5 ? -1 : 1;
+  const sz = hash(x, y, 2) < 0.5 ? -1 : 1;
+  const flat = TOP + 0.002;
+  if (r < 0.26) {
+    // มุมบิ่น (สีเดียวกับร่อง)
+    add(x + sx * 0.4, flat, y + sz * 0.42, 0.14, 0.012, 0.1, "#9c8a6c");
+    add(x + sx * 0.44, flat, y + sz * 0.34, 0.06, 0.012, 0.08, "#9c8a6c");
+  } else if (r < 0.44) {
+    // รอยแตกหยักจากขอบเข้ามา
+    const crack = base.clone().offsetHSL(0, 0, -0.16);
+    let z = y + sz * 0.42;
+    let cx = x + sx * 0.26;
+    for (let i = 0; i < 3; i++) {
+      add(cx, flat, z, 0.03, 0.012, 0.12, crack);
+      const step = (hash(x, y, i + 61) < 0.5 ? -1 : 1) * 0.06;
+      add(cx + step / 2, flat, z - sz * 0.06, 0.09, 0.012, 0.03, crack);
+      cx += step;
+      z -= sz * 0.12;
+    }
+  }
+}
+
+/** ขอบเลน: มอสกับหญ้าแซมตามแนวขอบด้านที่ติดน้ำ/ทุ่งหญ้า */
+function laneEdge(add: AddBox, x: number, y: number): void {
+  for (const s of [-1, 1]) {
+    if (isWalkable({ x: x + s, y })) continue;
+    for (let i = 0; i < 3; i++) {
+      const h = hash(x * 3 + s, y, i + 71);
+      if (h > 0.62) continue;
+      const z = y - 0.33 + i * 0.33 + (h - 0.3) * 0.2;
+      const green = shade("#7fae5a", (hash(x + s, y, i + 75) - 0.5) * 0.12);
+      add(x + s * 0.44, TOP - 0.01, z, 0.12, 0.05, 0.16 + h * 0.2, green);
+      if (h > 0.3) continue;
+      for (let k = 0; k < 3; k++) {
+        const tall = 0.1 + hash(x + s, y, i * 3 + k + 80) * 0.1;
+        add(x + s * (0.43 + k * 0.02), TOP + tall / 2, z - 0.07 + k * 0.07, 0.035, tall, 0.035, green, WIND.grass);
+      }
+    }
+  }
+}
+
+/** ริมตลิ่ง: โขดหิน กอกก ใบบัวเล็ก ๆ (ไม่มีดอก จะได้ไม่เหมือนของ God:Generator) · เตี้ยกว่าทางเดินหรือพอ ๆ กัน */
+function riverBank(add: AddBox, x: number, y: number): void {
+  const side = RIVER_COLS.includes(x - 1) ? 1 : -1; // ฝั่งที่ติดทางเดิน
+  const pick = hash(x, y, 90);
+  const at = (k: number) => (hash(x, y, k) - 0.5) * 0.6;
+  if (pick < 0.36) {
+    for (let i = 0; i < 3; i++) {
+      const w = 0.32 - i * 0.07;
+      const h = 0.26 - i * 0.06;
+      const grey = shade("#9aa39c", (hash(x, y, i + 91) - 0.5) * 0.12);
+      add(x + side * (0.36 - i * 0.12), 0.06 + h / 2, y + at(94) + (i - 1) * 0.24, w, h, w * 0.85, grey);
+    }
+    add(x + side * 0.4, 0.33, y + at(94) - 0.22, 0.16, 0.03, 0.14, "#7fae5a"); // มอสบนหิน
+  } else if (pick < 0.66) {
+    for (let i = 0; i < 5; i++) {
+      const h = 0.34 + hash(x, y, i + 100) * 0.26;
+      const rx = x + side * (0.3 + hash(x, y, i + 105) * 0.16);
+      const rz = y + at(98) + (i - 2) * 0.08;
+      add(rx, 0.08 + h / 2, rz, 0.04, h, 0.04, shade("#5f9a4a", (hash(x, y, i + 110) - 0.5) * 0.12), WIND.grass);
+      if (i % 2 === 0) add(rx, 0.08 + h, rz, 0.065, 0.13, 0.065, "#7a4a2a", WIND.grass);
+    }
+  }
+  if (hash(x, y, 120) < 0.3)
+    for (let i = 0; i < 2; i++) {
+      const px = x - side * (0.05 + i * 0.2);
+      const pz = y + at(121) + i * 0.22;
+      const w = 0.24 - i * 0.07;
+      add(px, 0.095, pz, w, 0.03, w * 0.7, "#4f8f58", WIND.wave);
+      add(px, 0.095, pz, w * 0.7, 0.032, w, "#4f8f58", WIND.wave);
+    }
 }
 
 /** ค่ายมอนสเตอร์: เกาะหินกลางน้ำ (มอนกลาง) / ลานหญ้ามีหินล้อม (มอนข้าง) */
@@ -209,6 +295,7 @@ function groundTile(g: Ground, p: Pos): void {
   if (inMap && CAMPS.has(`${x},${y}`)) return monsterTile(g, x, y, r);
   if (inMap && river) {
     waterTile(g, x, y, r, y % 3 === 0 ? 0.02 : 0);
+    riverBank(g.add, x, y);
     g.spots.river.push(new THREE.Vector3(x, 0, y));
     return;
   }

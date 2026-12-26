@@ -120,7 +120,7 @@ export class Markers {
       this.mark(p, "#2ecc40", 0.62, TOP + 0.02, 0.9);
       this.outline(p, "#1b7a2a");
     }
-    for (const p of hl.attackRange ?? []) this.mark(p, "#ff3b30", 0.2);
+    for (const p of hl.attackRange ?? []) this.mark(p, "#ff3b30", 0.3);
     for (const p of hl.plantPick ?? []) {
       this.mark(p, LOTUS, 0.55, TOP + 0.02, 0.9);
       this.outline(p, "#a8326f");
