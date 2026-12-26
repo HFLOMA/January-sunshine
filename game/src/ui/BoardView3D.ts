@@ -12,7 +12,7 @@ import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable, laneOf } from "../da
 import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 import type { Highlights } from "./BoardView";
 import { Ambient, WIND, windMaterial, type AmbientSpots } from "./ambient";
-import { FxLayer, pantyOrbit, stormDeco, lotusDeco, PANGKO_JUMP, goldArmor, goldAura, rootChains, stunStars, type Deco, MESU_DASH, snakeEye, hairSnakes, mugOrbit, healMotes, boozeSwirl,
+import { FxLayer, pantyOrbit, stormDeco, lotusDeco, PANGKO_JUMP, goldArmor, BLUE_ROCKET, blueHands, rocketDeco, goldAura, rootChains, stunStars, type Deco, MESU_DASH, snakeEye, hairSnakes, mugOrbit, healMotes, boozeSwirl,
   type HitStyle, lotusBudDeco, snowFieldDeco, goldRingDeco, dollDeco, shadowDeco, iceBlock, frostAura, charmHalo, buffAura, LING_COLORS } from "./skillFx";
 
 /** ความสูงผิวช่องที่เดินได้ */
@@ -154,6 +154,8 @@ interface UnitObj {
   jolt?: { dir: THREE.Vector3; t0: number; hits: number; amp: number; delay: number };
   /** เงยหน้ากระดกเบียร์ (เยลโลว์สเคป S1/S2): เวลาเริ่ม */
   chug?: number;
+  /** ท่าใช้สกิลของ Bluescape: พิมพ์โน้ตบุ๊ก / หันจอยิง / ขี่จรวด */
+  pose?: { kind: "type" | "blast" | "ride"; t0: number; dur: number; yaw?: number };
   /** ความสูงหัวของโมเดล (หน่วยของโมเดล ก่อนย่อขยาย) */
   headY: number;
 }
@@ -231,6 +233,8 @@ export class BoardView3D {
   private bigJumps = new Set<string>();
   /** ตัวที่กำลังพุ่งตรง (S1 เมซู) */
   private dashes = new Set<string>();
+  /** ขี่จรวด (Bluescape S2) */
+  private rockets = new Set<string>();
   /** พายุฮิอิโระที่ค้างบนกระดาน (zone id → โมเดล) · ขยับพายุ = เลื่อนไปช้า ๆ */
   private storms = new Map<number, Deco>();
   /** ดอกไม้ God:Generator บนกระดาน (ตาม zone id) */
@@ -807,13 +811,22 @@ export class BoardView3D {
         this.fxl.ggUlt(c, sites);
         break;
       }
-      case "bluescape.s1": this.fxl.blueS1(from); break;
+      case "bluescape.s1":
+        this.setPose(e.uid, "type", 1.15);
+        this.fxl.blueS1(from);
+        break;
       case "bluescape.s2":
         if (!land) return false;
-        this.bigJumps.add(e.uid);
+        this.rockets.add(e.uid);
+        this.setPose(e.uid, "ride", BLUE_ROCKET.time);
         this.fxl.blueS2(from, land);
         break;
-      case "bluescape.ult": this.fxl.blueUlt(from, e.tiles); break;
+      case "bluescape.ult": {
+        const to = e.target ?? e.tiles[0] ?? from;
+        this.setPose(e.uid, "blast", 1.25, Math.atan2(to.x - from.x, to.y - from.y));
+        this.fxl.blueUlt(from, e.tiles);
+        break;
+      }
       case "titanKay.s1": this.fxl.kayS1(from, e.tiles); break;
       case "titanKay.s2": this.fxl.kayS2(from); break;
       case "titanKay.ult": this.fxl.kayUlt(from); break;
@@ -865,6 +878,38 @@ export class BoardView3D {
     }
     this.loop();
     return true;
+  }
+
+  /** เริ่มท่าใช้สกิล: ซ่อนแขน/ของท่ายืน แล้วใส่แขน + ของของท่านั้น */
+  private setPose(uid: string, kind: "type" | "blast" | "ride", dur: number, yaw?: number): void {
+    const u = this.units.get(uid);
+    if (!u?.model) return;
+    this.endPose(u);
+    u.pose = { kind, t0: performance.now(), dur, yaw };
+    for (const o of u.model.children) if (o.name === "idle") o.visible = false;
+    const hands = blueHands(kind);
+    u.decos.set("pose", hands);
+    u.model.add(hands);
+    if (kind === "ride") {
+      const r = rocketDeco();
+      r.scale.setScalar(MODEL_SCALE * 1.25);
+      r.rotation.order = "YXZ";
+      u.decos.set("rocket", r);
+      u.group.add(r);
+    }
+  }
+
+  private endPose(u: UnitObj): void {
+    if (!u.pose || !u.model) return;
+    u.pose = undefined;
+    for (const k of ["pose", "rocket"]) {
+      const d = u.decos.get(k);
+      d?.parent?.remove(d);
+      d?.userData.dispose();
+      u.decos.delete(k);
+    }
+    for (const o of u.model.children) if (o.name === "idle") o.visible = true;
+    u.model.position.set(0, 0, 0);
   }
 
   /** ตีปกติ: ตัวตีพุ่ง/ถอย · กระสุนหรือรอยฟัน · เป้าสะดุ้ง */
@@ -1185,9 +1230,10 @@ export class BoardView3D {
         obj.hopT = 0;
         const big = this.bigJumps.delete(u.uid);
         const dash = this.dashes.delete(u.uid);
-        obj.hopTime = big ? PANGKO_JUMP.time : dash ? MESU_DASH.time : HOP_TIME;
-        obj.hopHeight = big ? PANGKO_JUMP.height : dash ? MESU_DASH.height : HOP_HEIGHT;
-        obj.hops = big || dash ? [target.clone()] : hopPath(u.walked, prev, u.pos).map((p) => this.world(p, TOP).add(lift));
+        const rocket = this.rockets.delete(u.uid);
+        obj.hopTime = rocket ? BLUE_ROCKET.time : big ? PANGKO_JUMP.time : dash ? MESU_DASH.time : HOP_TIME;
+        obj.hopHeight = rocket ? BLUE_ROCKET.height : big ? PANGKO_JUMP.height : dash ? MESU_DASH.height : HOP_HEIGHT;
+        obj.hops = big || dash || rocket ? [target.clone()] : hopPath(u.walked, prev, u.pos).map((p) => this.world(p, TOP).add(lift));
       }
       // ของติดตัวตามสถานะ
       // พาสซีฟเมซู: stun แบบ "กลายเป็นหิน" = ทั้งตัวเป็นสีหิน (ไม่มีดาว)
@@ -1584,6 +1630,29 @@ export class BoardView3D {
       }
       // หันหน้าเข้ากล้อง (เอียง 3/4 นิดนึงให้เห็นความหนา)
       if (u.model) u.model.rotation.y = this.yawShown + 0.35;
+      if (u.pose && u.model) {
+        moving = true;
+        const sec = (performance.now() - u.pose.t0) / 1000;
+        // จรวด: จบตอนลงพื้นจริง (เครื่องช้าก็ไม่หลุดกลางอากาศ)
+        if (u.pose.kind === "ride" ? sec > 0.1 && !u.hops.length : sec >= u.pose.dur) this.endPose(u);
+        else if (u.pose.kind === "type") {
+          u.model.rotation.y = this.yawShown + 0.95; // หันข้าง: เห็นแป้นพิมพ์
+          u.model.rotation.x = -0.32 + 0.03 * Math.sin(sec * 13);
+        }
+        else if (u.pose.kind === "blast") {
+          u.model.rotation.y = u.pose.yaw!;
+          u.model.rotation.x = -0.12 - 0.1 * Math.min(1, Math.max(0, (sec - 0.18) / 0.08)) * Math.max(0, 1 - sec / u.pose.dur);
+        } else {
+          // จรวดอยู่ซ้ายจอ ตัวเกาะทางขวา หันหน้าเข้าหาจรวด
+          const rx = Math.cos(this.yawShown), rz = -Math.sin(this.yawShown);
+          const r = u.decos.get("rocket")!;
+          r.position.set(-rx * 0.34, 0.15, -rz * 0.34);
+          r.rotation.set(-0.6, this.yawShown + 0.2, 0); // เอนหลัง: กล้องมองจากบน จะได้เห็นทั้งลำกับไฟท้าย
+          u.model.position.set(rx * 0.28, 0.2, rz * 0.28);
+          u.model.rotation.y = this.yawShown - 0.8;
+          u.model.rotation.x = -0.35;
+        }
+      }
     }
     if (this.shakeAmt > 0.003) { this.shakeAmt *= Math.exp(-dt * 9); moving = true; } else this.shakeAmt = 0;
     return moving;

@@ -2,7 +2,7 @@
 // สไตล์: ทรงการ์ตูนขอบดำ (เข้ากับ voxel) + วิ่งตามช่องกระดาน (เห็นระยะสกิลชัด) + แสงเรืองนิดหน่อยเฉพาะจุดเด่น
 // ทั้งหมดเป็นภาพอย่างเดียว ไม่ยุ่งกับกฎ · ยาวไม่เกินราว 1 วิ จะได้ไม่ถ่วงตาเดิน
 import * as THREE from "three";
-import { pangkoArmor } from "./voxelModels";
+import { bluePose, blueRocket, pangkoArmor } from "./voxelModels";
 import type { Pos } from "../core/types";
 import { MAP_HEIGHT, MAP_WIDTH, isWalkable } from "../data/map";
 
@@ -25,6 +25,8 @@ const INK = "#2b1d0e";
 export const PANGKO_JUMP = { time: 0.5, height: 1.5 };
 /** S1 เมซู: พุ่งตรง ๆ เตี้ย ๆ (ไม่กระโดด) */
 export const MESU_DASH = { time: 0.32, height: 0.06 };
+/** S2 Bluescape: ขี่จรวด */
+export const BLUE_ROCKET = { time: 0.95, height: 2.1 };
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -92,6 +94,7 @@ function crackTexture(): THREE.CanvasTexture {
 
 const coinGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.04, 12);
 const cubeGeo = new THREE.BoxGeometry(1, 1, 1);
+const blueBeamGeo = new THREE.CylinderGeometry(1, 1, 1, 16).rotateX(Math.PI / 2);
 const tileGeo = new THREE.PlaneGeometry(0.92, 0.92).rotateX(-Math.PI / 2);
 const linkGeo = new THREE.TorusGeometry(0.065, 0.022, 4, 8);
 
@@ -122,6 +125,22 @@ function outlined(geo: THREE.BufferGeometry, mat: THREE.Material, ink: THREE.Mat
   edge.scale.setScalar(grow);
   g.add(edge, body);
   return g;
+}
+
+let glowWhite: THREE.CanvasTexture | null = null;
+/** แสงนวลสีขาว (เอาไปย้อมสีเองได้) */
+function whiteGlow(): THREE.CanvasTexture {
+  if (glowWhite) return glowWhite;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, "rgba(255,255,255,1)");
+  r.addColorStop(0.3, "rgba(255,255,255,0.6)");
+  r.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = r;
+  g.fillRect(0, 0, 128, 128);
+  return (glowWhite = new THREE.CanvasTexture(c));
 }
 
 function glowSprite(): { sprite: THREE.Sprite; mat: THREE.SpriteMaterial } {
@@ -379,8 +398,9 @@ export class FxLayer {
   // ---------- ชิ้นส่วนที่ใช้ซ้ำ ----------
 
   /** แสงวาบ */
-  private glow(at: THREE.Vector3, size: number, dur: number, delay = 0): void {
+  private glow(at: THREE.Vector3, size: number, dur: number, delay = 0, tint?: string): void {
     const { sprite, mat } = glowSprite();
+    if (tint) { mat.map = whiteGlow(); mat.color.set(tint); }
     sprite.position.copy(at);
     this.add(sprite, dur, (t) => {
       sprite.scale.setScalar(size * ease(Math.min(1, t * 2.5)));
@@ -1628,53 +1648,133 @@ export class FxLayer {
     setTimeout(() => this.host.shake(0.12), 400);
   }
 
-  /** S1 Bluescape (คนเก่งออกแรงน้อย): ออร่าฟ้าวนขึ้นรอบตัว 3 ชั้น (ได้ 3 stack) */
+  /** S1 Bluescape (คนเก่งออกแรงน้อย): พิมพ์โน้ตบุ๊ก (ท่าอยู่ใน BoardView3D) → พิกเซลฟ้าลอยจากจอ → ออร่า 3 ชั้น (ได้ 3 stack) */
   blueS1(from: Pos): void {
     const c = this.host.world(from, TOP);
-    for (let i = 0; i < 3; i++) this.ring(c.clone().setY(TOP + i * 0.35), 0.9, 0.4, 0.5, i * 0.12, BLUE);
-    this.dust(c, 12, 0.4, 0.9, 0, [BLUE, "#a8d8ff", "#ffffff"]);
-    this.glow(c.clone().setY(TOP + 0.6), 1.4, 0.4, 0.3);
+    const face = this.host.facing?.() ?? new THREE.Vector3(0, 0, 1);
+    const at = c.clone().addScaledVector(face, 0.55).setY(TOP + 0.55);
+    for (let i = 0; i < 4; i++) this.dust(at, 5, 0.25, 0.7, i * 0.22, [BLUE, "#7cd4ff", "#d8f3ff", "#ffffff"]);
+    for (let i = 0; i < 3; i++) this.ring(c.clone().setY(TOP + i * 0.35), 0.9, 0.4, 0.5, 0.75 + i * 0.12, BLUE);
+    this.glow(at, 1.0, 1.0, 0, "#4fc3ff");
   }
 
-  /** S2 Bluescape: ควันฟ้าที่จุดเดิม → ลงพื้นที่ใหม่มีวงฟ้า */
+  /** S2 Bluescape: จรวดพุ่งขึ้นจากจุดเดิม พื้นแตกเป็นวง เศษหินกระเด็น → ลงพื้นที่ใหม่มีฝุ่น */
   blueS2(from: Pos, land: Pos): void {
-    const J = PANGKO_JUMP.time;
-    this.smoke(this.host.world(from, TOP), 5);
-    this.ring(this.host.world(land, TOP), 0.3, 1.3, 0.4, J, BLUE);
-    this.dust(this.host.world(land, TOP), 8, 0.5, 0.5, J, [BLUE, "#a8d8ff"]);
+    const a = this.host.world(from, TOP);
+    const b = this.host.world(land, TOP);
+    const T = BLUE_ROCKET.time;
+    // วงหินแตก: ก้อนหินเรียงเป็นวงเด้งขึ้นมา ค้างไว้แล้วจมหาย
+    const mats = ["#b5a88f", "#9a8e78", "#cbbd9f"].map((c) => toon(c));
+    const g = new THREE.Group();
+    g.position.copy(a);
+    const rocks = Array.from({ length: 26 }, (_, i) => {
+      const inner = i >= 18;
+      const ang = (i / (inner ? 8 : 18)) * TAU + (i % 3) * 0.1;
+      const r = inner ? 0.24 : 0.5 + (i % 2) * 0.1;
+      const m = new THREE.Mesh(cubeGeo, mats[i % 3]);
+      const s = inner ? 0.07 : 0.13 + (i % 4) * 0.02;
+      m.scale.set(s * 1.4, s, s);
+      m.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
+      m.rotation.set((i % 5) * 0.2 - 0.4, -ang + 1.57, (i % 3) * 0.25 - 0.25);
+      g.add(m);
+      return { m, s };
+    });
+    this.add(g, 1.7, (t) => {
+      const up = ease(clamp01(t / 0.08));
+      const down = clamp01((t - 0.8) / 0.2);
+      for (const { m, s } of rocks) m.position.y = -s + (s * 1.35) * up - s * 1.5 * down;
+    }, mats);
+    const cm = new THREE.MeshBasicMaterial({ map: crackTexture(), transparent: true, depthWrite: false });
+    const crack = new THREE.Mesh(tileGeo, cm);
+    crack.position.copy(a).setY(TOP + 0.03);
+    crack.scale.setScalar(1.3);
+    this.add(crack, 1.7, (t) => { cm.opacity = t < 0.75 ? 0.9 : 0.9 * (1 - (t - 0.75) / 0.25); }, [cm]);
+    this.dust(a, 14, 0.9, 0.9, 0, ["#b5a88f", "#8d7b63", "#cbbd9f"]);
+    this.dust(a, 10, 0.7, 1.2, 0.1, ["#e8e2d6", "#cfc8ba"]);
+    this.glow(a.clone().setY(TOP + 0.2), 1.6, 0.45);
+    this.host.shake(0.08);
+    this.dust(b, 10, 0.6, 0.5, T, ["#d8ccb4", "#b5a88f"]);
+    this.dust(b, 6, 0.8, 0.7, T, ["#e8e2d6", "#cfc8ba"]);
+    setTimeout(() => this.host.shake(0.06), T * 1000);
   }
 
-  /** Ult Bluescape: ปืนใหญ่ลำแสงฟ้าตามแนว (กว้าง 2 ช่อง) + ช่องเด้ง + จอสั่น */
+  /** Ult Bluescape: ลำแสงฟ้าขาวยิงจากจอโน้ตบุ๊ก + วงแหวนพิกเซลวิ่งตามลำ + เศษพิกเซลกระจาย */
   blueUlt(from: Pos, tiles: Pos[]): void {
     if (!tiles.length) return;
     const a = this.host.world(from, CHEST);
     const pts = tiles.map((p) => this.host.world(p, CHEST));
     const center = pts.reduce((acc, p) => acc.add(p), new THREE.Vector3()).multiplyScalar(1 / pts.length);
     const far = pts.reduce((m, p) => (p.distanceTo(a) > m.distanceTo(a) ? p : m), pts[0]);
-    const axis = Math.abs(center.x - a.x) > Math.abs(center.z - a.z) ? "x" : "z";
-    const start = a.clone();
-    if (axis === "x") start.z = center.z; else start.x = center.x;
+    const alongX = Math.abs(center.x - a.x) > Math.abs(center.z - a.z);
     const end = far.clone();
-    if (axis === "x") end.z = center.z; else end.x = center.x;
-    const len = start.distanceTo(end) + 0.5;
-    const outer = flat(BLUE, 0.6);
-    const core = flat("#ffffff", 1);
+    if (alongX) end.z = center.z; else end.x = center.x;
+    const dir = new THREE.Vector3(alongX ? Math.sign(end.x - a.x) : 0, 0, alongX ? 0 : Math.sign(end.z - a.z));
+    const start = a.clone().addScaledVector(dir, 0.55); // หน้าจอโน้ตบุ๊ก
+    end.addScaledVector(dir, 0.5);
+    const len = start.distanceTo(end);
+    const WAIT = 0.18; // หันจอ + ชาร์จก่อนยิง
+    const DUR = 0.95;
+    const pw = (t: number) => (t < 0.12 ? t / 0.12 : 1 - clamp01((t - 0.65) / 0.35));
+
+    const layers: [number, string, number][] = [[0.46, BLUE, 0.35], [0.3, "#4fd2ff", 0.7], [0.16, "#ffffff", 1]];
+    const mats = layers.map(([, c, o]) => flat(c, o));
     const g = new THREE.Group();
-    const o = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 16).rotateX(Math.PI / 2), outer);
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1, 12).rotateX(Math.PI / 2), core);
-    g.add(o, c);
-    g.position.copy(start).lerp(end, 0.5);
+    const beams = layers.map(([r], i) => {
+      const m = new THREE.Mesh(blueBeamGeo, mats[i]);
+      m.renderOrder = 7 + i;
+      m.userData.r = r;
+      g.add(m);
+      return m;
+    });
+    g.position.copy(start);
     g.lookAt(end);
-    this.add(g, 0.7, (t) => {
-      const w = t < 0.15 ? t / 0.15 : 1 - Math.max(0, t - 0.5) / 0.5;
-      o.scale.set(w, w, len);
-      c.scale.set(w, w, len);
-      outer.opacity = 0.6 * w;
-    }, [outer, core]);
-    this.glow(a, 2, 0.4);
-    this.ring(this.host.world(from, TOP), 0.3, 1.4, 0.4, 0, BLUE);
-    this.tileFlash(from, tiles, [BLUE, "#a8d8ff"], 0.6, 0.05, 0.6);
-    this.host.shake(0.14);
+    this.add(g, DUR, (t, sec) => {
+      const w = pw(t) * (1 + 0.08 * Math.sin(sec * 50));
+      const l = len * ease(clamp01(t / 0.15));
+      for (const m of beams) { m.scale.set(m.userData.r * w, m.userData.r * w, l); m.position.z = l / 2; }
+      mats.forEach((m, i) => { m.opacity = layers[i][2] * Math.min(1, pw(t) * 1.5); });
+    }, mats, WAIT);
+
+    // วงแหวนพิกเซล: วงใหญ่ที่จอ + อีก 3 วงวิ่งไปตามลำแสง
+    for (let k = 0; k < 4; k++) {
+      const m = flat(k % 2 ? "#a8ecff" : "#4fd2ff", 0.95);
+      const hoop = new THREE.Group();
+      const n = 20;
+      for (let i = 0; i < n; i++) {
+        const c = new THREE.Mesh(cubeGeo, m);
+        c.scale.setScalar(0.085);
+        c.position.set(Math.cos((i / n) * TAU), Math.sin((i / n) * TAU), 0);
+        c.renderOrder = 10;
+        hoop.add(c);
+      }
+      hoop.position.copy(start);
+      hoop.lookAt(end);
+      const cubes = hoop.children;
+      this.add(hoop, k ? 0.65 : DUR, (t, sec) => {
+        const r = k ? 0.42 + 0.22 * t : 0.5 + 0.08 * Math.sin(sec * 14);
+        cubes.forEach((c, i) => c.position.set(Math.cos((i / n) * TAU + sec * 2) * r, Math.sin((i / n) * TAU + sec * 2) * r, 0));
+        if (k) hoop.position.copy(start).lerp(end, 0.1 + 0.85 * t);
+        m.opacity = 0.95 * (t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3);
+      }, [m], WAIT + (k ? (k - 1) * 0.13 + 0.05 : 0));
+    }
+    // เศษพิกเซลกระจายออกข้างลำแสง
+    const pm = ["#ffffff", "#7cd4ff", BLUE].map((c) => flat(c, 1));
+    const bits = new THREE.Group();
+    const sideV = new THREE.Vector3(-dir.z, 0, dir.x);
+    const list = Array.from({ length: 40 }, (_, i) => {
+      const c = new THREE.Mesh(cubeGeo, pm[i % 3]);
+      const p0 = start.clone().lerp(end, i < 12 ? 0 : Math.random());
+      const v = sideV.clone().multiplyScalar((Math.random() - 0.5) * 2.6).addScaledVector(dir, Math.random() * 1.6).setY((Math.random() - 0.3) * 1.6);
+      c.renderOrder = 10;
+      bits.add(c);
+      return { c, p0, v, s: 0.05 + Math.random() * 0.06 };
+    });
+    this.add(bits, DUR, (t) => {
+      for (const b of list) { b.c.position.copy(b.p0).addScaledVector(b.v, ease(t)); b.c.scale.setScalar(b.s * (1 - t)); }
+    }, pm, WAIT);
+    this.glow(start, 2.2, 0.8, WAIT, "#6fd6ff");
+    this.tileFlash(from, tiles, [BLUE, "#a8d8ff"], 0.6, WAIT, 0.6);
+    setTimeout(() => this.host.shake(0.14), WAIT * 1000);
   }
 
   /** S1 Titan Kay (ยั่วยุ): คลื่นเสียงคำรามสีแดงไปตามแนว + ช่องแดงเด้ง */
@@ -1836,6 +1936,43 @@ export function goldArmor(): Deco {
       p.g.position.copy(p.from).multiplyScalar(1 - ease(t));
     });
   }, []);
+}
+
+/** Bluescape: แขน + โน้ตบุ๊กตอนใช้สกิล · type = มือพิมพ์สลับกัน */
+export function blueHands(kind: "type" | "blast" | "ride"): Deco {
+  const { g, hands } = bluePose(kind);
+  return deco(g, (sec) => {
+    if (kind === "type") hands.forEach((h, i) => { h.position.y = 0.03 * Math.max(0, Math.sin(sec * 26 + i * Math.PI)); });
+  }, []);
+}
+
+/** Bluescape S2: จรวด + ไฟท้ายพิกเซล */
+export function rocketDeco(): Deco {
+  const g = blueRocket();
+  const mats = ["#e8590c", "#ffa41b", "#fff3b0"].map((c) => flat(c, 0.95));
+  const flames = [0.24, 0.17, 0.09].map((w, i) => {
+    const m = new THREE.Mesh(cubeGeo, mats[i]);
+    m.renderOrder = 3 + i;
+    g.add(m);
+    return { m, w, l: 0.62 - i * 0.14 };
+  });
+  const bits = Array.from({ length: 8 }, (_, i) => {
+    const m = new THREE.Mesh(cubeGeo, mats[i % 3]);
+    g.add(m);
+    return { m, ph: i / 8, a: i * 2.4 };
+  });
+  return deco(g, (sec) => {
+    flames.forEach((f, i) => {
+      const l = f.l * (0.8 + 0.25 * Math.sin(sec * 45 + i * 2));
+      f.m.scale.set(f.w, l, f.w);
+      f.m.position.y = 0.13 - l / 2;
+    });
+    for (const b of bits) {
+      const u = (sec * 2.5 + b.ph) % 1;
+      b.m.position.set(Math.cos(b.a) * 0.2 * u, 0.05 - u * 0.8, Math.sin(b.a) * 0.2 * u);
+      b.m.scale.setScalar(0.1 * (1 - u));
+    }
+  }, mats);
 }
 
 /** บัฟ S1 ฮิอิโระ: กางเกงใน 2 ตัวลอยวนข้างตัว */

@@ -196,7 +196,7 @@ async function demo(): Promise<void> {
   // ?demo&new → 4 ตัวใหม่: A = Elisia + Ariana · B = Harm chainsaw + Harm ยืดหด
   const transport = params.has("new")
     ? new LocalTransport({ A: ["elisha", "ariana"], B: ["harmChainsaw", "harmStretch"] })
-    : new LocalTransport({ A: ["hiiro", "pangko"], B: ["mesu", params.has("yellow") ? "yellowscape" : "titanKay"] });
+    : new LocalTransport({ A: ["hiiro", "pangko"], B: ["mesu", params.has("blue") ? "bluescape" : params.has("yellow") ? "yellowscape" : "titanKay"] }); // &blue = Bluescape
   for (let i = 0; i < 4; i++) {
     const s = transport.getState();
     const u = s.units.find((x) => x.team === s.activeTeam && x.awaitingDeploy && !s.acted.includes(x.uid));
@@ -218,7 +218,7 @@ async function demo(): Promise<void> {
 
 // /?demo&fx → ทดลองเอฟเฟกต์สกิล: ปังโกะยืนกลางแผนที่ มีศัตรูอยู่ใกล้ ๆ · ปุ่ม "รีเซ็ต" = เติมมานา ล้าง cd ให้กดสกิลซ้ำได้เรื่อย ๆ
 function setupFxDemo(transport: LocalTransport): void {
-  const place: Record<string, { x: number; y: number }> = { pangko: { x: 7, y: 10 }, hiiro: { x: 6, y: 12 }, mesu: { x: 7, y: 8 }, titanKay: { x: 9, y: 9 }, yellowscape: { x: 9, y: 9 },
+  const place: Record<string, { x: number; y: number }> = { pangko: { x: 7, y: 10 }, hiiro: { x: 6, y: 12 }, mesu: { x: 7, y: 8 }, titanKay: { x: 9, y: 9 }, yellowscape: { x: 9, y: 9 }, bluescape: { x: 9, y: 9 },
     elisha: { x: 7, y: 11 }, ariana: { x: 8, y: 11 }, harmChainsaw: { x: 7, y: 8 }, harmStretch: { x: 9, y: 8 } };
   const reset = () => {
     const s = transport.getState();
