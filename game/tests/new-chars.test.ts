@@ -59,7 +59,6 @@ test("Elisia ult: snowflakes ไม่ใช้มานา ใช้แทน�
   e.hp = 40; e.maxHp = 40;
   s = run(s, { type: "skill", uid: "A-elisha-0", skillId: "elisha.ult" });
   const mana = unit(s, "A-elisha-0").mana;
-  assert.equal(tryRun(s, { type: "attack", uid: "A-elisha-0", targetUid: "B-hiiro-0" }).ok, false, "ตีปกติไม่ได้");
   s = run(s, { type: "skill", uid: "A-elisha-0", skillId: "elisha.s1", target: { x: 7, y: 10 } });
   assert.equal(unit(s, "A-elisha-0").mana, mana, "snowflakes ฟรี");
   assert.deepEqual(unit(s, "A-elisha-0").actionsUsed, ["skill", "attack"], "ใช้ act ตีแทน");

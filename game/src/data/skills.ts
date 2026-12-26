@@ -732,14 +732,14 @@ function frostHit(ctx: SkillCtx, e: Unit): void {
 }
 
 /** พื้นที่ที่ snowflakes จะโดนถ้าวางที่ t (รวมกับเกล็ดเดิมแล้วขยาย) */
-function snowArea(ctx: SkillCtx, t: Pos): Pos[] {
+export function snowArea(ctx: SkillCtx, t: Pos): Pos[] {
   const z = mySnow(ctx, t);
   if (!z) return rect(ctx, t, 1, 1);
   const [rx, ry] = SNOW_SIZE[Math.min(MAX_SNOW, (z.layers ?? 1) + 1) - 1];
   return rect(ctx, z.center, rx, ry);
 }
 
-function snowCast(ctx: SkillCtx, target: Pos): void {
+export function snowCast(ctx: SkillCtx, target: Pos): void {
   let z = mySnow(ctx, target);
   if (z) {
     z.layers = Math.min(MAX_SNOW, (z.layers ?? 1) + 1);
@@ -824,7 +824,7 @@ export const elisha: Kit = {
     {
       id: "elisha.ult", name: "ราชินีเหมันต์แห่งวันสิ้นโลก", mana: 4, cooldown: 0,
       short: "สภาวะราชินี: โล่ 10 · ลดดาเมจ 20% · snowflakes ฟรี",
-      desc: "เข้าสภาวะราชินีเหมันต์: ได้โล่ 10 ทุกเทิร์น, รับดาเมจลด 20%, ตีปกติกลายเป็น snowflakes และ snowflakes ไม่ใช้มานา · 2 เทิร์นแรกปลอดภัย ตั้งแต่เทิร์นที่ 3 โดน true damage 7 ทุกเทิร์น (เทิร์น 3 โดนย้อนหลังรวม 21) · cd 5 นับหลังยกเลิก",
+      desc: "เข้าสภาวะราชินีเหมันต์: ได้โล่ 10 ทุกเทิร์น, รับดาเมจลด 20%, ตีปกติกลายเป็น snowflakes ลงที่เป้า และ snowflakes ไม่ใช้มานา · 2 เทิร์นแรกปลอดภัย ตั้งแต่เทิร์นที่ 3 โดน true damage 7 ทุกเทิร์น (เทิร์น 3 โดนย้อนหลังรวม 21) · cd 5 นับหลังยกเลิก",
       canUse: (ctx) => (hasStatus(ctx.unit, "iceQueen") ? "อยู่ในสภาวะราชินีแล้ว" : null),
       cast(ctx) {
         addStatus(ctx, ctx.unit, "iceQueen", 99);
@@ -1083,16 +1083,16 @@ export const harmChainsaw: Kit = {
         .filter((u) => u.pos && u.team !== ctx.unit.team && u.team !== "N" && u.defId !== "titanKay"
           && distance(ctx.unit.pos!, u.pos) <= 1)
         .map((u) => u.pos!),
-      short: "stun ศัตรูติดตัว + ตัวเอง · เจาะเกราะ 1",
-      desc: "stun ศัตรูติดตัว 1 ตัวพร้อมตัวเอง 1 เทิร์น (⚠️ เดา) ดาเมจ 2 (+75% atk) เจาะเกราะ 1 · ใช้กับ Titan Kay ไม่ได้ · cd 5",
+      short: "ล็อคศัตรูติดตัว + ตัวเอง 3 เทิร์น",
+      desc: "stun ศัตรูติดตัว 1 ตัวพร้อมตัวเอง 3 เทิร์น (ขัดไม่ได้) · ดาเมจ 2 (+75% atk) เจาะเกราะ 1 · ใช้กับ Titan Kay ไม่ได้ · cd 5",
       // ไฟล์ตัวละคร 2569-12-27: เพื่อนเอาเงื่อนไข "ต้องใช้ รักกัน ก่อน" ออกแล้ว
-      // ⚠️ "เป็นเวลา 3 เทิร์น" ยังไม่ชัดว่าหมายถึงเจาะเกราะ, stun หรือดาเมจทุกเทิร์น → คง stun 1 เทิร์นไว้ก่อน
+      // patch v0.4: "ต้องล็อค 3" = stun 3 เทิร์นทั้งคู่
       cast(ctx, target) {
         const e = unitOn(ctx, target!)!;
         const st = stats(ctx.unit);
         dealDamage(ctx, ctx.unit, e, 2 + st.atk * 0.75, { pen: st.pen + 1 });
-        if (e.pos) addStatus(ctx, e, "stun", 1);
-        addStatus(ctx, ctx.unit, "stun", 1);
+        if (e.pos) addStatus(ctx, e, "stun", 3);
+        addStatus(ctx, ctx.unit, "stun", 3);
       },
     },
   ],

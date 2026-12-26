@@ -30,9 +30,11 @@ export const RULES = {
   /** เวลาต่อตา (ผู้ใช้กำหนด 60 วิ) หมดแล้วจบตาให้อัตโนมัติ */
   turnSeconds: 60,
   startGold: 20,
-  killGold: 150,
-  /** patch v0.3: ช่วยฆ่าได้ 60 · ตีไว้ไม่ถึง 50% max hp นับ assist 3 รอบ, ถึง 50% นับ 6 รอบ */
-  assistGold: 60,
+  killGold: 120, // patch v0.4 (เดิม 150)
+  /** patch v0.3: ช่วยฆ่าได้ 60 (v0.4: 50) · ตีไว้ไม่ถึง 50% max hp นับ assist 3 รอบ, ถึง 50% นับ 6 รอบ */
+  assistGold: 50,
+  /** patch v0.4: ศัตรูตายหมดและเรายืนอยู่ครึ่งแผนที่ของศัตรู → ดูดเลือดได้น้อยลง 40% */
+  lifestealWipeCut: 0.4,
   assistTurns: 3,
   assistTurnsBig: 6,
   assistBigPct: 0.5,

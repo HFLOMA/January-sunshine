@@ -298,3 +298,9 @@ body.ui-pixel #hud-top #log { font-size: 13px; line-height: 1.5; }
 #game #team.folded, #game #enemy.folded { width: auto; max-height: none; }
 #game #team.folded > :not(h4), #game #enemy.folded > :not(h4) { display: none; }
 #game #team.folded h4, #game #enemy.folded h4 { margin: 0; }
+
+/* โล่ (patch v0.4) */
+.hp-bar { position: relative; }
+.hp-bar .shield-bar { position: absolute; left: 0; bottom: 0; height: 45%; background: #4cc9f0; }
+.shield-num { color: #1b8fb8; white-space: nowrap; }
+body.ui-pixel .shield-num { color: #8be9ff; }

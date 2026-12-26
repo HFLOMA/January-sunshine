@@ -89,6 +89,8 @@ export function addStatus(
     log(ctx, `  ${nameOf(u)} unstoppable: ไม่ติด ${kind}`);
     return;
   }
+  // stun ที่สั้นกว่าทับของเดิมที่ยาวกว่าไม่ได้ (chainsaw ult ล็อค 3 เทิร์น "ขัดหรือยกเลิกไม่ได้")
+  if (kind === "stun" && (getStatus(u, "stun")?.turns ?? 0) > turns) return;
   const status: Status = {
     kind, turns, value: opts.value, source: opts.source,
     fresh: opts.fresh ?? u.uid === ctx.state.activeUid,
@@ -100,6 +102,11 @@ export function addStatus(
     u.statuses = u.statuses.filter((s) => s.kind !== kind);
   }
   u.statuses.push(status);
+}
+
+/** โล่ที่เหลืออยู่ (0 = ไม่มี) */
+export function shieldOf(u: Unit): number {
+  return getStatus(u, "shield")?.value ?? 0;
 }
 
 export function removeStatus(u: Unit, kind: StatusKind): void {
@@ -218,7 +225,7 @@ export function dealDamage(ctx: Ctx, src: Unit, target: Unit, raw: number, opts:
   if (dmg > 0) markAssist(ctx, src, target, dmg);
 
   const attacker = src;
-  if (opts.lifesteal && dmg > 0) heal(ctx, attacker, dmg * opts.lifesteal);
+  if (opts.lifesteal && dmg > 0) heal(ctx, attacker, dmg * opts.lifesteal * lifestealMult(ctx.state, attacker));
   if (dmg > 0 && target.hp > 0 && hasUnique(attacker, "antiHeal35")) addStatus(ctx, target, "antiHeal", 1);
   // ปีกแม่มด 7 ราตรี: เลือดต่ำกว่า 30% ได้โล่ 4 (ทุก 5 เทิร์น)
   if (target.hp > 0 && target.hp < target.maxHp * 0.3 && hasUnique(target, "witchShield") && !(target.cooldowns["item.witch"] > 0)) {
@@ -228,6 +235,15 @@ export function dealDamage(ctx: Ctx, src: Unit, target: Unit, raw: number, opts:
   }
   if (target.hp <= 0) kill(ctx, attacker, target);
   return dmg;
+}
+
+/** patch v0.4: ศัตรูไม่เหลือบนกระดานเลย + ยืนอยู่ครึ่งแผนที่ฝั่งศัตรู → ดูดเลือดเหลือ 60% */
+export function lifestealMult(s: GameState, u: Unit): number {
+  if (!u.pos || u.team === "N") return 1;
+  const mid = (s.height - 1) / 2; // A อยู่ล่าง (y มาก) B อยู่บน
+  const inEnemyHalf = u.team === "A" ? u.pos.y < mid : u.pos.y > mid;
+  const foeAlive = s.units.some((x) => x.pos && x.team !== "N" && x.team !== u.team);
+  return inEnemyHalf && !foeAlive ? 1 - RULES.lifestealWipeCut : 1;
 }
 
 /** จดว่าใครตีผู้เล่นฝั่งตรงข้ามไว้เท่าไร: ตีรวมถึง 50% max hp นับ assist 6 รอบ ไม่ถึงนับ 3 รอบ (นับจากครั้งล่าสุดที่ตี) */

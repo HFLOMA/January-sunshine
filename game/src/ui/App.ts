@@ -12,7 +12,7 @@ import {
   skillBlocked, skillTargets, towerAt, unitAt,
 } from "../core/game";
 import { ITEMS, MAX_ITEM_SLOTS } from "../data/items";
-import { hasStatus, stats } from "../core/effects";
+import { hasStatus, shieldOf, stats } from "../core/effects";
 import { RULES, samePos } from "../core/rules";
 import { LANE_NAMES } from "../data/map";
 import { CHARACTERS } from "../data/characters";
@@ -558,7 +558,6 @@ export class App {
   /** ปุ่มตีธรรมดา: ทำไมกดไม่ได้ (undefined = กดได้) */
   private attackBlocked(sel: Unit): string | undefined {
     const s = this.state();
-    if (hasStatus(sel, "iceQueen")) return "ราชินี: ใช้ snowflakes แทน";
     if (!canDoAction(s, sel, "attack")) return "ตีไปแล้วตานี้";
     if (!attackableTargets(s, sel).length && !attackableTower(s, sel)) return "ไม่มีศัตรูในระยะ";
     return undefined;
@@ -911,7 +910,7 @@ export class App {
       const team = u.team === "N" ? "มอนสเตอร์" : mine ? "ทีมเรา" : "ศัตรู";
       el.innerHTML = `
         <div class="hc-head">${def.art ? `<img src="${def.art}" alt="">` : ""}<div><b>${def.name}</b><small class="hc-team hc-${mine ? "me" : u.team === "N" ? "n" : "foe"}">${team}</small></div></div>
-        <div class="hc-hp"><i style="width:${pct}%"></i></div><small>HP ${u.hp}/${u.maxHp}${def.monster ? ` · ${ico("gold")} ${def.monster.gold}` : ""}</small>
+        <div class="hc-hp"><i style="width:${pct}%"></i></div><small>HP ${u.hp}/${u.maxHp}${shieldOf(u) ? ` · <b class="shield-num">${ico("shield")} โล่ ${shieldOf(u)}</b>` : ""}${def.monster ? ` · ${ico("gold")} ${def.monster.gold}` : ""}</small>
         <div class="stats"><span>ATK ${st.atk}</span><span>DEF ${st.def}</span><span>SPD ${st.spd}</span><span>ระยะ ${st.range}</span>${def.monster ? "" : `<span>มานา ${mine ? u.mana : "?"}</span>`}</div>
         ${this.stackChips(u) ? `<div class="hc-status">${this.stackChips(u)}</div>` : ""}
         ${u.statuses.length ? `<div class="hc-status">${this.statusChips(u)}</div>` : `<small class="muted">ไม่มีบัฟ/ดีบัฟ</small>`}
@@ -949,13 +948,13 @@ export class App {
     const s = this.state();
     const mark = s.activeUid === u.uid ? ico("play") + " " : s.acted.includes(u.uid) ? ico("check") + " " : "";
     const mate = this.transport.hasTeammate() && u.team === this.viewer() && !this.transport.controls(u.uid) ? `<small class="muted">(เพื่อน)</small> ` : "";
-    const status = mark + mate + (u.pos ? `${u.hp}/${u.maxHp}` : u.awaitingDeploy ? `${ico("pin")} รอเลือกช่องเกิด` : `ตาย · เกิดใน ${u.respawnIn}`);
+    const status = mark + mate + (u.pos ? `${u.hp}/${u.maxHp}${shieldOf(u) ? ` <b class="shield-num">${ico("shield")}+${shieldOf(u)}</b>` : ""}` : u.awaitingDeploy ? `${ico("pin")} รอเลือกช่องเกิด` : `ตาย · เกิดใน ${u.respawnIn}`);
     return `
       <div class="hp-row ${active ? "active" : ""} ${u.pos ? "" : "dead"} ${s.acted.includes(u.uid) ? "done" : ""}" data-uid="${u.uid}" title="${s.acted.includes(u.uid) ? "เล่นไปแล้วในรอบนี้" : ""}">
         <div class="avatar" style="background:${def.color}">${def.art ? `<img src="${def.art}" alt="">` : def.name.slice(0, 2)}</div>
         <div class="hp-info">
           <div class="hp-name">${def.name} <small>${status}</small>${u.team === this.viewer() ? ` <small class="hp-gold">${ico("gold")} ${u.gold}</small>` : ""}</div>
-          <div class="hp-bar"><div style="width:${pct}%"></div></div>
+          <div class="hp-bar"><div style="width:${pct}%"></div>${shieldOf(u) ? `<i class="shield-bar" style="width:${Math.min(100, (shieldOf(u) / u.maxHp) * 100)}%"></i>` : ""}</div>
         </div>
       </div>`;
   }

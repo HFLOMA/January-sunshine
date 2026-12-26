@@ -11,7 +11,7 @@ test("เงินแยกรายตัว: ฆ่าศัตรูแล้
   const h = place(s, "B-hiiro-0", { x: 7, y: 9 });
   h.hp = 0.1;
   s = run(s, { type: "attack", uid: "A-titanKay-0", targetUid: "B-hiiro-0" });
-  assert.equal(unit(s, "A-titanKay-0").gold, 20 + 150);
+  assert.equal(unit(s, "A-titanKay-0").gold, 20 + 120);
   assert.equal(unit(s, "A-mesu-1").gold, 20);
 });
 
@@ -114,7 +114,7 @@ test("assist: ตีศัตรูแล้วจดไว้ 3 รอบ (ไ�
   assert.equal(unit(s2, "B-hiiro-0").assists![0].until, s2.turn + 6);
 });
 
-test("assist: คนช่วยฆ่าได้ 60 · หมดเวลาแล้วไม่ได้ · คนฆ่าได้ 150 ตามเดิม", () => {
+test("assist: คนช่วยฆ่าได้ 50 · หมดเวลาแล้วไม่ได้ · คนฆ่าได้ 120 (v0.4)", () => {
   let s = game(["titanKay", "mesu", "bluescape"], ["hiiro"]);
   place(s, "A-titanKay-0", { x: 7, y: 10 });
   place(s, "A-mesu-1", { x: 2, y: 16 });
@@ -126,8 +126,8 @@ test("assist: คนช่วยฆ่าได้ 60 · หมดเวลา�
     { uid: "A-bluescape-2", dmg: 5, until: s.turn - 1 },
   ];
   s = run(s, { type: "attack", uid: "A-titanKay-0", targetUid: "B-hiiro-0" });
-  assert.equal(unit(s, "A-titanKay-0").gold, 20 + 150);
-  assert.equal(unit(s, "A-mesu-1").gold, 20 + 60);
+  assert.equal(unit(s, "A-titanKay-0").gold, 20 + 120);
+  assert.equal(unit(s, "A-mesu-1").gold, 20 + 50);
   assert.equal(unit(s, "A-bluescape-2").gold, 20);
   assert.deepEqual(unit(s, "B-hiiro-0").assists, []);
 });

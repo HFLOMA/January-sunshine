@@ -2,7 +2,7 @@
 // ไฟล์นี้จะย้ายไปรันบนเซิร์ฟเวอร์ได้ทั้งไฟล์ตอนทำออนไลน์
 import { CHARACTERS } from "../data/characters";
 import {
-  FLOWER_TURNS, KITS, MAX_WAR, cdKeyOf, cooldownFor, dollTick, findSkill, flowerTick, plantSeed, skillMana, statusExpired, stormTick,
+  FLOWER_TURNS, KITS, MAX_WAR, cdKeyOf, cooldownFor, dollTick, findSkill, flowerTick, plantSeed, skillMana, snowArea, snowCast, statusExpired, stormTick,
   type SkillCtx, type SkillDef,
 } from "../data/skills";
 import {
@@ -68,7 +68,6 @@ export function createGame(teams: Teams, seed = Date.now()): GameState {
   };
 }
 
-export const QUEEN_NO_ATTACK = "ราชินีเหมันต์: ตีปกติเปลี่ยนเป็น snowflakes";
 
 // ---------- ตัวช่วยถามสถานะ (UI ใช้ไฮไลต์ช่อง) ----------
 
@@ -318,9 +317,18 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       const target = state.units.find((u) => u.uid === cmd.targetUid);
       if (!unit || !target) return { ok: false, reason: "ไม่พบตัวละคร" };
       if (!canDoAction(state, unit, "attack")) return { ok: false, reason: "โจมตีไม่ได้ในตอนนี้" };
-      if (hasStatus(unit, "iceQueen")) return { ok: false, reason: QUEEN_NO_ATTACK };
       if (!attackableTargets(state, unit).includes(target)) return { ok: false, reason: "เป้าอยู่นอกระยะ" };
       state.activeUid = unit.uid;
+      if (hasStatus(unit, "iceQueen")) {
+        // patch v0.4: ตีปกติของราชินีเหมันต์ = snowflakes ลงที่เป้า (ใช้ act ตี ไม่ใช้มานา)
+        const sctx = skillCtx(ctx, unit);
+        const at = { ...target.pos! };
+        unit.actionsUsed.push("attack");
+        ctx.events.push({ type: "skillCast", uid: unit.uid, skillId: "elisha.s1", tiles: snowArea(sctx, at), from: { ...unit.pos! }, target: at });
+        log(ctx, `${nameOf(unit)} ตีปกติเป็น snowflakes ใส่ ${nameOf(target)}`);
+        snowCast(sctx, at);
+        break;
+      }
       basicAttack(ctx, unit, target);
       break;
     }
@@ -329,7 +337,6 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       const unit = state.units.find((u) => u.uid === cmd.uid);
       if (!unit) return { ok: false, reason: "ไม่พบตัวละคร" };
       if (!canDoAction(state, unit, "attack")) return { ok: false, reason: "โจมตีไม่ได้ในตอนนี้" };
-      if (hasStatus(unit, "iceQueen")) return { ok: false, reason: QUEEN_NO_ATTACK };
       const tower = attackableTower(state, unit);
       if (!tower || tower.team !== cmd.tower) return { ok: false, reason: "ป้อมอยู่นอกระยะ" };
       state.activeUid = unit.uid;
@@ -587,6 +594,11 @@ function startRound(ctx: Ctx): void {
     }
 
     if (!u.pos && u.respawnIn > 0) {
+      // patch v0.4: ตายอยู่คูลดาวน์ก็นับถอยหลัง (รอบที่ได้เกิด นับตอนจบตาตามปกติ)
+      if (u.respawnIn > 1) for (const k of Object.keys(u.cooldowns)) {
+        if (k.endsWith("#fresh")) delete u.cooldowns[k];
+        else u.cooldowns[k] = Math.max(0, u.cooldowns[k] - 1);
+      }
       u.respawnIn -= 1;
       if (u.respawnIn === 0) {
         // กฎข้อ 7: ตอนเกิดเลือกช่องหน้าป้อมได้ทุกช่อง → รอผู้เล่นเลือก

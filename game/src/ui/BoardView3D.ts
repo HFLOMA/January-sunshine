@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { CHARACTERS } from "../data/characters";
 import { spawnTiles } from "../core/game";
-import { hasStatus } from "../core/effects";
+import { hasStatus, shieldOf } from "../core/effects";
 import { buildModel } from "./voxelModels";
 import { BOARD_STATUS, drawIcon, fillIconText, hasIcon } from "./icons";
 import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable, laneOf } from "../data/map";
@@ -1166,7 +1166,7 @@ export class BoardView3D {
       const selected = hl.selected?.uid === u.uid;
       const targeted = hl.targets.some((t) => t.uid === u.uid);
       const icons = BOARD_STATUS.filter(([k]) => hasStatus(u, k as never)).map(([k]) => k).join(",");
-      const key = `${u.defId}|${u.team}|${u.hp}|${u.maxHp}|${icons}|${selected}|${targeted}`;
+      const key = `${u.defId}|${u.team}|${u.hp}|${u.maxHp}|${shieldOf(u)}|${icons}|${selected}|${targeted}`;
       let obj = this.units.get(u.uid);
       const target = this.world(u.pos, TOP);
       if (u.defId === "zuse") target.x += 0.5; // zuse กว้าง 2 ช่อง: ยืนกึ่งกลางสองช่อง
@@ -1358,6 +1358,20 @@ export class BoardView3D {
       ctx.fillRect(bx, by, bw, 14);
       ctx.fillStyle = u.hp / u.maxHp > 0.3 ? "#2ecc71" : "#ff9f1c";
       ctx.fillRect(bx, by, bw * Math.max(0, u.hp / u.maxHp), 14);
+      // โล่: แถบฟ้าทับด้านล่าง + ตัวเลข (patch v0.4)
+      const sh = shieldOf(u);
+      if (sh) {
+        ctx.fillStyle = "#4cc9f0";
+        ctx.fillRect(bx, by + 8, bw * Math.min(1, sh / u.maxHp), 6);
+        ctx.font = "bold 46px sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = 10;
+        ctx.strokeStyle = "#0b2545";
+        ctx.strokeText(`+${sh}`, bx + bw + 18, by - 24);
+        ctx.fillStyle = "#8be9ff";
+        ctx.fillText(`+${sh}`, bx + bw + 18, by - 24);
+      }
       icons.split(",").filter(Boolean).forEach((k, i) => {
         drawIcon(ctx, k, 18 + i * 34, 18, 32, BOARD_STATUS.find(([n]) => n === k)![1], "#fff");
       });
