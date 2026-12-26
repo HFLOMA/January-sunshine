@@ -998,13 +998,14 @@ export class BoardView3D {
       }
       if (z.kind === "shadow") continue;
       // ดอกไม้ = ชมพูบัว (ตามม็อกอัป) · เกล็ดหิมะ = ฟ้าน้ำแข็ง · ตุ๊กตา = ม่วงคำสาป
-      const color = z.kind === "storm" ? "#f08cbc" : z.kind === "snow" ? "#9fd8f5" : z.kind === "doll" ? "#a884d6" : "#ff8fc8";
+      const color = z.kind === "storm" ? "#f08cbc" : z.kind === "snow" ? "#9fd8f5" : z.kind === "doll" ? "#a884d6" : z.kind === "ring" ? "#ffc300" : "#ff8fc8";
       const rx = z.rx ?? z.radius;
       const ry = z.ry ?? z.radius;
       for (let dy = -ry; dy <= ry; dy++)
         for (let dx = -rx; dx <= rx; dx++) {
+          if (z.kind === "ring" && Math.max(Math.abs(dx), Math.abs(dy)) !== z.radius) continue; // เฉพาะขอบ
           const p = { x: z.center.x + dx, y: z.center.y + dy };
-          if (p.x >= 0 && p.y >= 0 && p.x < state.width && p.y < state.height) this.mark(p, color, 0.32);
+          if (p.x >= 0 && p.y >= 0 && p.x < state.width && p.y < state.height) this.mark(p, color, z.kind === "ring" ? 0.55 : 0.32);
         }
     }
 

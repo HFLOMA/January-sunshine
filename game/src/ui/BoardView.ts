@@ -239,6 +239,7 @@ export class BoardView {
       const color = z.kind === "storm" ? "rgba(155,93,229,0.28)" : "rgba(106,153,78,0.30)";
       for (let dy = -z.radius; dy <= z.radius; dy++)
         for (let dx = -z.radius; dx <= z.radius; dx++) {
+          if (z.kind === "ring" && Math.max(Math.abs(dx), Math.abs(dy)) !== z.radius) continue;
           const p = { x: z.center.x + dx, y: z.center.y + dy };
           if (p.x < 0 || p.y < 0 || p.x >= state.width || p.y >= state.height) continue;
           this.tileMark(p, color, 0);

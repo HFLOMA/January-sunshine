@@ -120,7 +120,7 @@ export interface Tower {
 /** พื้นที่บนกระดานที่อยู่หลายเทิร์น: พายุของฮิอิโระ, เมล็ด/ดอกไม้ของ God:Generator */
 export interface Zone {
   id: number;
-  kind: "storm" | "seed" | "flower" | "snow" | "doll" | "shadow";
+  kind: "storm" | "seed" | "flower" | "snow" | "doll" | "shadow" | "ring";
   team: TeamId;
   ownerUid: string;
   center: Pos;
@@ -136,6 +136,10 @@ export interface Zone {
   ry?: number;
   /** เกล็ดหิมะ: ซ้อนกี่ชั้นแล้ว */
   layers?: number;
+  /** ขอบวงของปังโกะ: ดาเมจ (คิดตอนร่าย) · เริ่มทำงานหรือยัง · uid ที่โดนไปแล้ว (โดนได้ตัวละครั้ง) */
+  dmg?: number;
+  armed?: boolean;
+  hit?: string[];
 }
 
 export interface GameState {

@@ -108,6 +108,9 @@ function square(ctx: SkillCtx, c: Pos, r: number): Pos[] {
   return out;
 }
 
+/** เฉพาะช่องขอบนอกสุดของสี่เหลี่ยม */
+const ringTiles = (ctx: SkillCtx, c: Pos, r: number): Pos[] => square(ctx, c, r).filter((p) => cheb(p, c) === r);
+
 /** ลำแสงไปทางช่อง dir (ช่องติดตัว) กว้าง 2 ช่อง (แนวตัวเอง + ข้าง ๆ) ยาว len ช่อง */
 function beam(ctx: SkillCtx, dir: Pos, len: number): Pos[] {
   const me = ctx.unit.pos!;
@@ -333,17 +336,13 @@ export const pangko: Kit = {
     },
     {
       id: "pangko.ult", name: "complete aromatic", mana: 0, cooldown: 5, // v0.3: cd 6 → 5
-      area: (ctx) => square(ctx, ctx.unit.pos!, 3),
-      short: "stun + ดาเมจ 4 รอบตัว 7×7",
-      desc: "ศัตรูในวง 7×7 โดน stun 1 เทิร์น + ดาเมจ 4 (+50% atk) · 3 เทิร์น: atk/spd 50% เป็นเกราะ ตีปกติผลักศัตรู",
+      area: (ctx) => ringTiles(ctx, ctx.unit.pos!, 3),
+      short: "ขอบวง 7×7: แตะแล้ว stun + ดาเมจ 4",
+      desc: "สร้างขอบวง 7×7 อยู่กับที่ 3 เทิร์น เริ่มทำงานหลังจบตาปังโกะ · ศัตรูที่แตะหรือข้ามขอบโดน stun 2 เทิร์น + ดาเมจ 4 (+50% atk) ตัวละครั้ง · 3 เทิร์น: atk/spd 50% เป็นเกราะ ตีปกติผลักศัตรู",
       cast(ctx) {
-        // ⚠️ บอร์ดบอกว่าทำงานเมื่อ "ชนขอบวง" · beta ทำดาเมจทันทีตอนร่ายไปก่อน
+        // ไฟล์ตัวละคร + ผู้ใช้ยืนยัน 2569-12-27: โดนเฉพาะตัวที่แตะขอบ · วงอยู่กับที่ · ตัวเดิมไม่โดนซ้ำ (ดู ringCheck ใน game.ts)
         removeStatus(ctx.unit, "pangkoDominant");
-        const raw = 4 + stats(ctx.unit).atk * 0.5;
-        for (const e of enemiesIn(ctx, ctx.unit.pos!, 3)) {
-          dealDamage(ctx, ctx.unit, e, raw);
-          if (e.pos) addStatus(ctx, e, "stun", 1);
-        }
+        addZone(ctx, { kind: "ring", center: { ...ctx.unit.pos! }, radius: 3, turnsLeft: 3, dmg: 4 + stats(ctx.unit).atk * 0.5, hit: [] });
         addStatus(ctx, ctx.unit, "pangkoAromatic", 3);
       },
     },

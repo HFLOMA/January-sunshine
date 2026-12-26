@@ -6,7 +6,7 @@ import {
   type SkillCtx, type SkillDef,
 } from "../data/skills";
 import {
-  cheb, dealDamage, declareWinner, footprint, getStatus, hasStatus, hasUnique, heal, log, nameOf, occupies, random,
+  addStatus, cheb, dealDamage, declareWinner, footprint, getStatus, hasStatus, hasUnique, heal, log, nameOf, occupies, random,
   removeStatus, stats, type Ctx,
 } from "./effects";
 import { RULES, calcDamage, distance, samePos } from "./rules";
@@ -288,6 +288,7 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
   const ctx: Ctx = { state, events: [] };
 
   if (state.winner) return { ok: false, reason: "เกมจบแล้ว" };
+  let walkedNow: Pos[] = []; // ทางที่เดินในคำสั่งนี้
 
   switch (cmd.type) {
     case "move": {
@@ -299,7 +300,9 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
       }
       const from = unit.pos;
       state.activeUid = unit.uid;
-      unit.walked.push(...walkPath(state, unit, cmd.to));
+      const path = walkPath(state, unit, cmd.to);
+      walkedNow = path;
+      unit.walked.push(...path);
       unit.pos = cmd.to;
       unit.actionsUsed.push("move");
       ctx.events.push({ type: "moved", uid: unit.uid, from, to: cmd.to });
@@ -458,7 +461,33 @@ export function applyCommand(prev: GameState, cmd: Command): CommandResult {
     }
   }
 
+  ringCheck(ctx, walkedNow);
   return { ok: true, state, events: ctx.events };
+}
+
+/** ขอบวงของปังโกะ (ult): ศัตรูที่ยืนบนขอบ เดินผ่าน หรือถูกพุ่ง/ผลักข้ามขอบ โดนดาเมจ + stun 2 เทิร์น ตัวละครั้งต่อวง */
+function ringCheck(ctx: Ctx, walked: Pos[]): void {
+  const { state } = ctx;
+  for (const z of state.zones) {
+    if (z.kind !== "ring" || !z.armed) continue;
+    const owner = state.units.find((u) => u.uid === z.ownerUid);
+    if (!owner) continue;
+    const onEdge = (p: Pos) => cheb(p, z.center) === z.radius;
+    const inside = (p: Pos) => cheb(p, z.center) < z.radius;
+    const moves = ctx.events.flatMap((e) => (e.type === "moved" ? [e] : []));
+    for (const u of state.units) {
+      if (!u.pos || u.team === z.team || z.hit!.includes(u.uid)) continue;
+      const mine = moves.filter((m) => m.uid === u.uid);
+      const touched = footprint(u).some(onEdge)
+        || mine.some((m) => onEdge(m.to) || inside(m.from) !== inside(m.to))
+        || (mine.length > 0 && u.uid === state.activeUid && walked.some(onEdge));
+      if (!touched) continue;
+      z.hit!.push(u.uid);
+      log(ctx, `{i:pangkoAromatic} ${nameOf(u)} แตะขอบวงของ ${nameOf(owner)}`);
+      dealDamage(ctx, owner, u, z.dmg ?? 0);
+      if (u.pos) addStatus(ctx, u, "stun", 2, { fresh: false });
+    }
+  }
 }
 
 /** ตัวคูณดาเมจที่ป้อมฝั่ง team รับ เมื่อโดนตีจากช่อง from (patch v0.2) */
@@ -488,6 +517,7 @@ function endActivation(ctx: Ctx, unit: Unit): void {
   for (const u of [unit]) {
     KITS[u.defId]?.passive.onTeamTurnEnd?.(skillCtx(ctx, u));
     u.walked = [];
+    for (const z of state.zones) if (z.kind === "ring" && z.ownerUid === u.uid) z.armed = true; // "ทำงานหลังจบ turn"
     u.stacks.seeds = 0;
     // คูลดาวน์: เริ่มนับจากเทิร์นหน้า (เทิร์นที่ใช้สกิลไม่นับ)
     for (const k of Object.keys(u.cooldowns)) {
@@ -602,7 +632,7 @@ function startRound(ctx: Ctx): void {
       dollTick(sctx, z);
       z.turnsLeft -= 1;
     } else {
-      z.turnsLeft -= 1; // เกล็ดหิมะ / เงา
+      z.turnsLeft -= 1; // เกล็ดหิมะ / เงา / ขอบวงปังโกะ
     }
   }
   state.zones = state.zones.filter((z) => z.turnsLeft > 0);

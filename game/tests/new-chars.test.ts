@@ -287,3 +287,46 @@ test("27/12 Harm ยืดหด ลึงค์ไร้ล้ม: ฮีล 1 
   s = skipRound(s);
   assert.equal(unit(s, "A-hiiro-1").hp, 12.6, "รอบถัดไปไม่ฮีลซ้ำ");
 });
+
+// ปังโกะ ult ขอบวง 7×7 (วงกลางที่ 7,10 → ขอบ x 4/10, y 7/13)
+const castRing = (hiiro: { x: number; y: number }) => {
+  let s = game(["pangko"], ["hiiro"]);
+  place(s, "A-pangko-0", { x: 7, y: 10 });
+  place(s, "B-hiiro-0", hiiro);
+  s.units = s.units.filter((u) => u.team !== "N");
+  return run(s, { type: "skill", uid: "A-pangko-0", skillId: "pangko.ult" });
+};
+const stunOf = (s: ReturnType<typeof game>) => unit(s, "B-hiiro-0").statuses.find((x) => x.kind === "stun");
+
+test("27/12 ปังโกะ ult: อยู่ในวงแต่ไม่แตะขอบ = ไม่โดน", () => {
+  let s = castRing({ x: 7, y: 8 });
+  s = run(s, { type: "endTurn" });
+  assert.equal(unit(s, "B-hiiro-0").hp, 20);
+  assert.ok(!stunOf(s));
+});
+
+test("27/12 ปังโกะ ult: ยืนบนขอบ โดนหลังจบตาปังโกะ stun 2 เทิร์น · ไม่โดนซ้ำ · วงหาย 3 รอบ", () => {
+  let s = castRing({ x: 7, y: 7 });
+  assert.equal(unit(s, "B-hiiro-0").hp, 20, "ยังไม่ทำงานก่อนจบตา");
+  s = run(s, { type: "endTurn" });
+  assert.equal(unit(s, "B-hiiro-0").hp, 15); // 4 + 50% ของ atk 2
+  assert.equal(stunOf(s)?.turns, 2);
+  s = skipRound(s);
+  assert.ok(stunOf(s));
+  s = skipRound(s);
+  assert.ok(!stunOf(s), "ครบ 2 เทิร์น");
+  assert.equal(unit(s, "B-hiiro-0").hp, 15, "ยืนบนขอบต่อก็ไม่โดนซ้ำ");
+  s = skipRound(s);
+  assert.equal(s.zones.length, 0);
+});
+
+test("27/12 ปังโกะ ult: เดินข้ามขอบโดน · ปังโกะเดินแล้ววงไม่ตาม", () => {
+  let s = castRing({ x: 7, y: 6 });
+  s = run(s, { type: "move", uid: "A-pangko-0", to: { x: 7, y: 11 } });
+  s = run(s, { type: "endTurn" });
+  assert.deepEqual(s.zones.find((z) => z.kind === "ring")!.center, { x: 7, y: 10 });
+  assert.equal(unit(s, "B-hiiro-0").hp, 20);
+  s = run(s, { type: "move", uid: "B-hiiro-0", to: { x: 7, y: 8 } });
+  assert.equal(unit(s, "B-hiiro-0").hp, 15);
+  assert.ok(stunOf(s));
+});
