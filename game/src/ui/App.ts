@@ -849,7 +849,7 @@ export class App {
     $("turn").innerHTML = s.winner
       ? `<b>${ico("win")} ฝั่ง ${s.winner} ชนะ</b>`
       : `<b>รอบที่ ${s.turn}</b> · <span class="team-tag team-${s.activeTeam}">ตาฝั่ง ${s.activeTeam}</span>
-         ${this.actingUnit() ? `<small>${ico("play")} ${this.nameOf(this.actingUnit()!)}</small>` : ""}
+         ${this.actingUnit() ? `<small class="t-acting">${ico("play")} ${this.nameOf(this.actingUnit()!)}</small>` : ""}
          <small>ฆ่า ${s.kills[viewer]}/${RULES.killsToWin}${this.walletOf(viewer)}</small>
          <span id="turn-timer" class="turn-timer"></span>`;
     $("turn").innerHTML += this.notice;
@@ -928,7 +928,7 @@ export class App {
     const aimSkill = sel && this.aimingSkill ? findSkill(sel.defId, this.aimingSkill) : undefined;
     $("confirm").innerHTML = aimSkill
       ? `
-      <span>${ico("skill")} <b>${aimSkill.name}</b>${aimSkill.targets ? (this.aimTarget ? " · กดช่องเดิมซ้ำ หรือปุ่มใช้สกิล" : " · เลือกช่องสีม่วง") : ""}</span>
+      <span>${ico("skill")} <b>${aimSkill.name}</b><span class="c-hint">${aimSkill.targets ? (this.aimTarget ? " · กดช่องเดิมซ้ำ หรือปุ่มใช้สกิล" : " · เลือกช่องสีม่วง") : ""}</span>${aimSkill.short ? `<span class="c-short">${aimSkill.short}</span>` : ""}</span>
       <button id="skill-ok" class="primary" ${aimSkill.targets && !this.aimTarget ? "disabled" : ""}>${ico("check")} ใช้สกิล</button>
       <button id="skill-cancel">${ico("close")} ยกเลิก</button>`
       : "";
@@ -1228,7 +1228,7 @@ export class App {
   /** เงินของตัวที่กำลังเล่น/เลือกอยู่ (v0.3: เงินแยกรายตัว) */
   private walletOf(viewer: TeamId): string {
     const u = [this.actingUnit(), this.selected()].find((x) => x && x.team === viewer);
-    return u ? ` · ${ico("gold")} ${this.nameOf(u)} ${u.gold}` : "";
+    return u ? `<span class="t-wallet"> · ${ico("gold")} ${this.nameOf(u)} ${u.gold}</span>` : "";
   }
 
   private hpRow(u: Unit, active: boolean): string {
@@ -1252,7 +1252,7 @@ export class App {
       <div class="hp-row ${active ? "active" : ""} ${u.pos ? "" : "dead"} ${s.acted.includes(u.uid) ? "done" : ""}" data-uid="${u.uid}" title="${s.acted.includes(u.uid) ? "เล่นไปแล้วในรอบนี้" : ""}">
         <div class="avatar" style="background:${def.color}">${def.art ? `<img src="${def.art}" alt="">` : def.name.slice(0, 2)}</div>
         <div class="hp-info">
-          <div class="hp-name">${def.name} <small>${status}</small>${u.team === this.viewer() ? ` <small class="hp-gold">${ico("gold")} ${u.gold}</small>` : ""}</div>
+          <div class="hp-name"><span class="hp-who">${def.name}</span> <small>${status}</small>${u.team === this.viewer() ? ` <small class="hp-gold">${ico("gold")} ${u.gold}</small>` : ""}</div>
           <div class="hp-bar"><div style="width:${pct}%"></div>${shieldOf(u) ? `<i class="shield-bar" style="width:${Math.min(100, (shieldOf(u) / u.maxHp) * 100)}%"></i>` : ""}</div>
         </div>
       </div>`;

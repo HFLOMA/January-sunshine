@@ -1,5 +1,6 @@
 import "./style.css";
 import "./ui-pixel.css";
+import "./ui-phone.css";
 // ฟอนต์ไทย Mitr (ทรงมน เข้ากับเกมการ์ตูน) ฝังมากับเกม · โหลดเฉพาะตัวอักษรที่ใช้ (ไทย/อังกฤษ)
 import "@fontsource/mitr/400.css";
 import "@fontsource/mitr/500.css";
