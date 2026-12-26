@@ -282,193 +282,222 @@ function basicAttack(ctx: Ctx, unit: Unit, target: Unit, free = false): void {
 
 // ---------- ทำ Command ----------
 
+type Cmd<T extends Command["type"]> = Extract<Command, { type: T }>;
+/** เหตุผลที่ทำไม่ได้ · ไม่คืนอะไร = ทำสำเร็จ */
+type Refusal = string | void;
+
+/** เดิน */
+function doMove(ctx: Ctx, cmd: Cmd<"move">, walked: Pos[]): Refusal {
+  const { state } = ctx;
+  const unit = state.units.find((u) => u.uid === cmd.uid);
+  if (!unit || !unit.pos) return "ไม่พบตัวละคร";
+  if (!canDoAction(state, unit, "move")) return "เดินไม่ได้ในตอนนี้";
+  if (!reachableTiles(state, unit).some((p) => samePos(p, cmd.to))) {
+    return "ช่องนี้ไกลเกินไปหรือมีตัวอื่นอยู่";
+  }
+  const from = unit.pos;
+  state.activeUid = unit.uid;
+  const path = walkPath(state, unit, cmd.to);
+  walked.push(...path);
+  unit.walked.push(...path);
+  unit.pos = cmd.to;
+  unit.actionsUsed.push("move");
+  ctx.events.push({ type: "moved", uid: unit.uid, from, to: cmd.to });
+  log(ctx, `${nameOf(unit)} เดินไป (${cmd.to.x},${cmd.to.y})`);
+  KITS[unit.defId]?.passive.onSelfMoved?.(skillCtx(ctx, unit), from);
+  for (const other of state.units)
+    if (other !== unit) KITS[other.defId]?.passive.onAnyMoved?.(skillCtx(ctx, other), unit);
+}
+
+/** ตีปกติใส่ตัวละคร/มอน */
+function doAttack(ctx: Ctx, cmd: Cmd<"attack">): Refusal {
+  const { state } = ctx;
+  const unit = state.units.find((u) => u.uid === cmd.uid);
+  const target = state.units.find((u) => u.uid === cmd.targetUid);
+  if (!unit || !target) return "ไม่พบตัวละคร";
+  if (!canDoAction(state, unit, "attack")) return "โจมตีไม่ได้ในตอนนี้";
+  if (!attackableTargets(state, unit).includes(target)) return "เป้าอยู่นอกระยะ";
+  state.activeUid = unit.uid;
+  if (hasStatus(unit, "iceQueen")) {
+    // patch v0.4: ตีปกติของราชินีเหมันต์ = snowflakes ลงที่เป้า (ใช้ act ตี ไม่ใช้มานา)
+    const sctx = skillCtx(ctx, unit);
+    const at = { ...target.pos! };
+    unit.actionsUsed.push("attack");
+    ctx.events.push({ type: "skillCast", uid: unit.uid, skillId: "elisha.s1", tiles: snowArea(sctx, at), from: { ...unit.pos! }, target: at });
+    log(ctx, `${nameOf(unit)} ตีปกติเป็น snowflakes ใส่ ${nameOf(target)}`);
+    snowCast(sctx, at);
+    return;
+  }
+  basicAttack(ctx, unit, target);
+}
+
+/** ตีป้อม */
+function doAttackTower(ctx: Ctx, cmd: Cmd<"attackTower">): Refusal {
+  const { state } = ctx;
+  const unit = state.units.find((u) => u.uid === cmd.uid);
+  if (!unit) return "ไม่พบตัวละคร";
+  if (!canDoAction(state, unit, "attack")) return "โจมตีไม่ได้ในตอนนี้";
+  const tower = attackableTower(state, unit);
+  if (!tower || tower.team !== cmd.tower) return "ป้อมอยู่นอกระยะ";
+  state.activeUid = unit.uid;
+  const { mult, why } = towerDamageMult(state, tower.team, unit.pos!);
+  const dmg = Math.round(calcDamage(stats(unit).atk, 0) * mult * 10) / 10; // ⚠️ ป้อมมี def ไหม ยังไม่รู้
+  tower.hp = Math.max(0, Math.round((tower.hp - dmg) * 10) / 10);
+  unit.actionsUsed.push("attack");
+  ctx.events.push({ type: "attacked", uid: unit.uid, from: { ...unit.pos! }, to: { ...tower.pos }, hits: 1, towerTeam: tower.team });
+  ctx.events.push({ type: "towerDamaged", team: tower.team, amount: dmg, by: unit.uid });
+  log(ctx, `${nameOf(unit)} ตีป้อมฝั่ง ${tower.team} −${dmg} (เหลือ ${tower.hp})${why.length ? ` · ${why.join(", ")}` : ""}`);
+  if (tower.hp <= 0) declareWinner(ctx, unit.team as TeamId, "ตีป้อมแตก");
+}
+
+/** ใช้สกิล */
+function doSkill(ctx: Ctx, cmd: Cmd<"skill">): Refusal {
+  const { state } = ctx;
+  const unit = state.units.find((u) => u.uid === cmd.uid);
+  const skill = unit && findSkill(unit.defId, cmd.skillId);
+  if (!unit || !skill) return "ไม่พบสกิล";
+  const blocked = skillBlocked(state, unit, skill);
+  if (blocked) return blocked;
+  if (skill.targets) {
+    if (!cmd.target || !skillTargets(state, unit, skill).some((p) => samePos(p, cmd.target!)))
+      return "เลือกเป้าไม่ถูกต้อง";
+  }
+  const counter = isCounterUse(state, unit, skill);
+  if (!counter) state.activeUid = unit.uid;
+  const sctx = skillCtx(ctx, unit);
+  unit.mana -= skillMana(unit, skill);
+  const cdKey = cdKeyOf(skill);
+  const cd = cooldownFor(state, unit, skill);
+  unit.cooldowns[cdKey] = cd;
+  if (cd > 0) unit.cooldowns[`${cdKey}#fresh`] = 1; // เทิร์นนี้ยังไม่นับ
+  if (skill.actions !== 0 && !counter) unit.actionsUsed.push(skill.actionFor?.(sctx) ?? "skill");
+  if (skill.actions === 2 && !counter) unit.actionsUsed.push("move");
+  const tiles = skillArea(state, unit, skill, cmd.target);
+  ctx.events.push({ type: "skillCast", uid: unit.uid, skillId: skill.id, tiles, from: unit.pos ? { ...unit.pos } : undefined, target: cmd.target });
+  log(ctx, `{i:skill} ${nameOf(unit)} ใช้ ${skill.name}`);
+  skill.cast(sctx, cmd.target);
+  KITS[unit.defId]?.passive.afterSkill?.(sctx);
+}
+
+/** ลงกระดาน/เกิดใหม่ที่ช่องหน้าป้อม */
+function doDeploy(ctx: Ctx, cmd: Cmd<"deploy">): Refusal {
+  const { state } = ctx;
+  const unit = state.units.find((u) => u.uid === cmd.uid);
+  if (!unit || !unit.awaitingDeploy) return "ตัวนี้ไม่ต้องเลือกช่องเกิด";
+  if (!isPending(state, unit)) return "ยังไม่ถึงตาของตัวนี้";
+  if (!freeSpawnTiles(state, unit.team as TeamId).some((p) => samePos(p, cmd.at))) return "ต้องเลือกช่องว่างหน้าป้อม";
+  state.activeUid = unit.uid;
+  unit.pos = cmd.at;
+  unit.awaitingDeploy = false;
+  unit.hp = unit.maxHp;
+  ctx.events.push({ type: "respawned", uid: unit.uid, at: cmd.at });
+  log(ctx, `${nameOf(unit)} ลงกระดานที่ (${cmd.at.x},${cmd.at.y})`);
+}
+
+/** ซื้อไอเทม */
+function doBuy(ctx: Ctx, cmd: Cmd<"buy">): Refusal {
+  const { state } = ctx;
+  const unit = state.units.find((u) => u.uid === cmd.uid);
+  const item = ITEMS[cmd.itemId];
+  if (!unit || !item) return "ไม่พบไอเทม";
+  const why = shopBlocked(state, unit);
+  if (why) return why;
+  const plan = buyPlan(unit, cmd.itemId);
+  if (plan.slotsAfter > MAX_ITEM_SLOTS) return `ช่องไอเทมเต็ม (${MAX_ITEM_SLOTS} ช่อง)`;
+  if (unit.gold < plan.cost) return `เงินไม่พอ (ต้องใช้ ${plan.cost})`;
+  unit.gold -= plan.cost;
+  const hpBefore = itemMaxHp(unit);
+  unit.items = [...plan.keep, cmd.itemId];
+  applyMaxHp(unit, hpBefore);
+  log(ctx, `{i:shop} ${nameOf(unit)} ซื้อ ${item.name} −${plan.cost} เหรียญ${plan.used.length ? ` (ใช้ ${plan.used.map((id) => ITEMS[id].name).join(", ")} ประกอบ)` : ""}`);
+}
+
+/** ขายไอเทม (คืนครึ่งราคา) */
+function doSell(ctx: Ctx, cmd: Cmd<"sell">): Refusal {
+  const { state } = ctx;
+  const unit = state.units.find((u) => u.uid === cmd.uid);
+  const id = unit?.items[cmd.index];
+  if (!unit || !id) return "ไม่พบไอเทม";
+  const why = shopBlocked(state, unit);
+  if (why) return why;
+  const refund = Math.floor(ITEMS[id].price * 0.5);
+  const hpBefore = itemMaxHp(unit);
+  unit.items = unit.items.filter((_, i) => i !== cmd.index);
+  applyMaxHp(unit, hpBefore);
+  unit.gold += refund;
+  log(ctx, `{i:sell} ${nameOf(unit)} ขาย ${ITEMS[id].name} +${refund} เหรียญ`);
+}
+
+/** God:Generator วางเมล็ด */
+function doPlantSeed(ctx: Ctx, cmd: Cmd<"plantSeed">): Refusal {
+  const { state } = ctx;
+  const unit = state.units.find((u) => u.uid === cmd.uid);
+  if (!unit || unit.defId !== "godGenerator") return "วางเมล็ดได้เฉพาะ God:Generator";
+  if (!canAct(state, unit)) return "ยังไม่ถึงตาของตัวนี้";
+  if (!plantTiles(state, unit).some((p) => samePos(p, cmd.at))) return "วางได้เฉพาะช่องที่เดินผ่านในตานี้";
+  state.activeUid = unit.uid;
+  plantSeed(skillCtx(ctx, unit), cmd.at);
+  unit.stacks.seeds = (unit.stacks.seeds ?? 1) - 1;
+  log(ctx, `{i:seed} ${nameOf(unit)} วางเมล็ดที่ (${cmd.at.x},${cmd.at.y})`);
+}
+
+/** ใช้พลัง zuse กันป้อม 1 เลน */
+function doZuseShield(ctx: Ctx, cmd: Cmd<"zuseShield">): Refusal {
+  const { state } = ctx;
+  const team = state.activeTeam;
+  const until = state.zuseCharge[team];
+  if (until === null || state.turn > until) return "ไม่มีพลัง zuse";
+  if (![0, 1, 2].includes(cmd.lane)) return "เลือกเลนไม่ถูกต้อง";
+  state.zuseCharge[team] = null;
+  // กัน "4 เทิร์น" = รอบนี้ + อีก 3 รอบ
+  state.laneShield[team][cmd.lane] = state.turn + RULES.zuseShieldTurns - 1;
+  log(ctx, `{i:zuse} ฝั่ง ${team} ใช้พลัง zuse: ป้อม${LANE_NAMES[cmd.lane]}ไม่รับดาเมจถึงรอบ ${state.laneShield[team][cmd.lane]}`);
+}
+
+/** จบตาของตัวนี้ */
+function doEndTurn(ctx: Ctx, cmd: Cmd<"endTurn">): Refusal {
+  const { state } = ctx;
+  // ตัวที่จบตา = ตัวที่กำลังเล่น หรือตัวที่เลือกไว้ (ยังไม่ได้ทำอะไร = ข้ามตา)
+  const pending = pendingOf(state, state.activeTeam);
+  // ตัวที่ล็อกไว้ไม่อยู่ในรายชื่อที่เล่นได้แล้ว → ปลดล็อกและนับว่าเล่นแล้ว กันตาค้างวนไม่จบรอบ
+  if (state.activeUid && !pending.some((u) => u.uid === state.activeUid)) {
+    state.acted.push(state.activeUid);
+    state.activeUid = null;
+  }
+  const unit = state.units.find((u) => u.uid === (state.activeUid ?? cmd.uid)) ?? pending[0];
+  if (unit && pending.includes(unit)) {
+    if (unit.awaitingDeploy && freeSpawnTiles(state, state.activeTeam).length)
+      return `ยังไม่ได้เลือกช่องเกิดให้ ${nameOf(unit)}`;
+    endActivation(ctx, unit);
+  }
+  nextActivation(ctx);
+}
+
+/** walked = เก็บทางที่เดินในคำสั่งนี้ */
+function runCommand(ctx: Ctx, cmd: Command, walked: Pos[]): Refusal {
+  switch (cmd.type) {
+    case "move": return doMove(ctx, cmd, walked);
+    case "attack": return doAttack(ctx, cmd);
+    case "attackTower": return doAttackTower(ctx, cmd);
+    case "skill": return doSkill(ctx, cmd);
+    case "deploy": return doDeploy(ctx, cmd);
+    case "buy": return doBuy(ctx, cmd);
+    case "sell": return doSell(ctx, cmd);
+    case "plantSeed": return doPlantSeed(ctx, cmd);
+    case "zuseShield": return doZuseShield(ctx, cmd);
+    case "endTurn": return doEndTurn(ctx, cmd);
+  }
+}
+
+/** จุดเข้าเดียวของกติกา: ทำคำสั่ง 1 อันบนสำเนาของ state */
 export function applyCommand(prev: GameState, cmd: Command): CommandResult {
+  if (prev.winner) return { ok: false, reason: "เกมจบแล้ว" };
   const state = structuredClone(prev);
   const ctx: Ctx = { state, events: [] };
-
-  if (state.winner) return { ok: false, reason: "เกมจบแล้ว" };
-  let walkedNow: Pos[] = []; // ทางที่เดินในคำสั่งนี้
-
-  switch (cmd.type) {
-    case "move": {
-      const unit = state.units.find((u) => u.uid === cmd.uid);
-      if (!unit || !unit.pos) return { ok: false, reason: "ไม่พบตัวละคร" };
-      if (!canDoAction(state, unit, "move")) return { ok: false, reason: "เดินไม่ได้ในตอนนี้" };
-      if (!reachableTiles(state, unit).some((p) => samePos(p, cmd.to))) {
-        return { ok: false, reason: "ช่องนี้ไกลเกินไปหรือมีตัวอื่นอยู่" };
-      }
-      const from = unit.pos;
-      state.activeUid = unit.uid;
-      const path = walkPath(state, unit, cmd.to);
-      walkedNow = path;
-      unit.walked.push(...path);
-      unit.pos = cmd.to;
-      unit.actionsUsed.push("move");
-      ctx.events.push({ type: "moved", uid: unit.uid, from, to: cmd.to });
-      log(ctx, `${nameOf(unit)} เดินไป (${cmd.to.x},${cmd.to.y})`);
-      KITS[unit.defId]?.passive.onSelfMoved?.(skillCtx(ctx, unit), from);
-      for (const other of state.units)
-        if (other !== unit) KITS[other.defId]?.passive.onAnyMoved?.(skillCtx(ctx, other), unit);
-      break;
-    }
-
-    case "attack": {
-      const unit = state.units.find((u) => u.uid === cmd.uid);
-      const target = state.units.find((u) => u.uid === cmd.targetUid);
-      if (!unit || !target) return { ok: false, reason: "ไม่พบตัวละคร" };
-      if (!canDoAction(state, unit, "attack")) return { ok: false, reason: "โจมตีไม่ได้ในตอนนี้" };
-      if (!attackableTargets(state, unit).includes(target)) return { ok: false, reason: "เป้าอยู่นอกระยะ" };
-      state.activeUid = unit.uid;
-      if (hasStatus(unit, "iceQueen")) {
-        // patch v0.4: ตีปกติของราชินีเหมันต์ = snowflakes ลงที่เป้า (ใช้ act ตี ไม่ใช้มานา)
-        const sctx = skillCtx(ctx, unit);
-        const at = { ...target.pos! };
-        unit.actionsUsed.push("attack");
-        ctx.events.push({ type: "skillCast", uid: unit.uid, skillId: "elisha.s1", tiles: snowArea(sctx, at), from: { ...unit.pos! }, target: at });
-        log(ctx, `${nameOf(unit)} ตีปกติเป็น snowflakes ใส่ ${nameOf(target)}`);
-        snowCast(sctx, at);
-        break;
-      }
-      basicAttack(ctx, unit, target);
-      break;
-    }
-
-    case "attackTower": {
-      const unit = state.units.find((u) => u.uid === cmd.uid);
-      if (!unit) return { ok: false, reason: "ไม่พบตัวละคร" };
-      if (!canDoAction(state, unit, "attack")) return { ok: false, reason: "โจมตีไม่ได้ในตอนนี้" };
-      const tower = attackableTower(state, unit);
-      if (!tower || tower.team !== cmd.tower) return { ok: false, reason: "ป้อมอยู่นอกระยะ" };
-      state.activeUid = unit.uid;
-      const { mult, why } = towerDamageMult(state, tower.team, unit.pos!);
-      const dmg = Math.round(calcDamage(stats(unit).atk, 0) * mult * 10) / 10; // ⚠️ ป้อมมี def ไหม ยังไม่รู้
-      tower.hp = Math.max(0, Math.round((tower.hp - dmg) * 10) / 10);
-      unit.actionsUsed.push("attack");
-      ctx.events.push({ type: "attacked", uid: unit.uid, from: { ...unit.pos! }, to: { ...tower.pos }, hits: 1, towerTeam: tower.team });
-      ctx.events.push({ type: "towerDamaged", team: tower.team, amount: dmg, by: unit.uid });
-      log(ctx, `${nameOf(unit)} ตีป้อมฝั่ง ${tower.team} −${dmg} (เหลือ ${tower.hp})${why.length ? ` · ${why.join(", ")}` : ""}`);
-      if (tower.hp <= 0) declareWinner(ctx, unit.team as TeamId, "ตีป้อมแตก");
-      break;
-    }
-
-    case "skill": {
-      const unit = state.units.find((u) => u.uid === cmd.uid);
-      const skill = unit && findSkill(unit.defId, cmd.skillId);
-      if (!unit || !skill) return { ok: false, reason: "ไม่พบสกิล" };
-      const blocked = skillBlocked(state, unit, skill);
-      if (blocked) return { ok: false, reason: blocked };
-      if (skill.targets) {
-        if (!cmd.target || !skillTargets(state, unit, skill).some((p) => samePos(p, cmd.target!)))
-          return { ok: false, reason: "เลือกเป้าไม่ถูกต้อง" };
-      }
-      const counter = isCounterUse(state, unit, skill);
-      if (!counter) state.activeUid = unit.uid;
-      const sctx = skillCtx(ctx, unit);
-      unit.mana -= skillMana(unit, skill);
-      const cdKey = cdKeyOf(skill);
-      const cd = cooldownFor(state, unit, skill);
-      unit.cooldowns[cdKey] = cd;
-      if (cd > 0) unit.cooldowns[`${cdKey}#fresh`] = 1; // เทิร์นนี้ยังไม่นับ
-      if (skill.actions !== 0 && !counter) unit.actionsUsed.push(skill.actionFor?.(sctx) ?? "skill");
-      if (skill.actions === 2 && !counter) unit.actionsUsed.push("move");
-      const tiles = skillArea(state, unit, skill, cmd.target);
-      ctx.events.push({ type: "skillCast", uid: unit.uid, skillId: skill.id, tiles, from: unit.pos ? { ...unit.pos } : undefined, target: cmd.target });
-      log(ctx, `{i:skill} ${nameOf(unit)} ใช้ ${skill.name}`);
-      skill.cast(sctx, cmd.target);
-      KITS[unit.defId]?.passive.afterSkill?.(sctx);
-      break;
-    }
-
-    case "deploy": {
-      const unit = state.units.find((u) => u.uid === cmd.uid);
-      if (!unit || !unit.awaitingDeploy) return { ok: false, reason: "ตัวนี้ไม่ต้องเลือกช่องเกิด" };
-      if (!isPending(state, unit)) return { ok: false, reason: "ยังไม่ถึงตาของตัวนี้" };
-      if (!freeSpawnTiles(state, unit.team as TeamId).some((p) => samePos(p, cmd.at))) return { ok: false, reason: "ต้องเลือกช่องว่างหน้าป้อม" };
-      state.activeUid = unit.uid;
-      unit.pos = cmd.at;
-      unit.awaitingDeploy = false;
-      unit.hp = unit.maxHp;
-      ctx.events.push({ type: "respawned", uid: unit.uid, at: cmd.at });
-      log(ctx, `${nameOf(unit)} ลงกระดานที่ (${cmd.at.x},${cmd.at.y})`);
-      break;
-    }
-
-    case "buy": {
-      const unit = state.units.find((u) => u.uid === cmd.uid);
-      const item = ITEMS[cmd.itemId];
-      if (!unit || !item) return { ok: false, reason: "ไม่พบไอเทม" };
-      const why = shopBlocked(state, unit);
-      if (why) return { ok: false, reason: why };
-      const plan = buyPlan(unit, cmd.itemId);
-      if (plan.slotsAfter > MAX_ITEM_SLOTS) return { ok: false, reason: `ช่องไอเทมเต็ม (${MAX_ITEM_SLOTS} ช่อง)` };
-      if (unit.gold < plan.cost) return { ok: false, reason: `เงินไม่พอ (ต้องใช้ ${plan.cost})` };
-      unit.gold -= plan.cost;
-      const hpBefore = itemMaxHp(unit);
-      unit.items = [...plan.keep, cmd.itemId];
-      applyMaxHp(unit, hpBefore);
-      log(ctx, `{i:shop} ${nameOf(unit)} ซื้อ ${item.name} −${plan.cost} เหรียญ${plan.used.length ? ` (ใช้ ${plan.used.map((id) => ITEMS[id].name).join(", ")} ประกอบ)` : ""}`);
-      break;
-    }
-
-    case "sell": {
-      const unit = state.units.find((u) => u.uid === cmd.uid);
-      const id = unit?.items[cmd.index];
-      if (!unit || !id) return { ok: false, reason: "ไม่พบไอเทม" };
-      const why = shopBlocked(state, unit);
-      if (why) return { ok: false, reason: why };
-      const refund = Math.floor(ITEMS[id].price * 0.5);
-      const hpBefore = itemMaxHp(unit);
-      unit.items = unit.items.filter((_, i) => i !== cmd.index);
-      applyMaxHp(unit, hpBefore);
-      unit.gold += refund;
-      log(ctx, `{i:sell} ${nameOf(unit)} ขาย ${ITEMS[id].name} +${refund} เหรียญ`);
-      break;
-    }
-
-    case "plantSeed": {
-      const unit = state.units.find((u) => u.uid === cmd.uid);
-      if (!unit || unit.defId !== "godGenerator") return { ok: false, reason: "วางเมล็ดได้เฉพาะ God:Generator" };
-      if (!canAct(state, unit)) return { ok: false, reason: "ยังไม่ถึงตาของตัวนี้" };
-      if (!plantTiles(state, unit).some((p) => samePos(p, cmd.at))) return { ok: false, reason: "วางได้เฉพาะช่องที่เดินผ่านในตานี้" };
-      state.activeUid = unit.uid;
-      plantSeed(skillCtx(ctx, unit), cmd.at);
-      unit.stacks.seeds = (unit.stacks.seeds ?? 1) - 1;
-      log(ctx, `{i:seed} ${nameOf(unit)} วางเมล็ดที่ (${cmd.at.x},${cmd.at.y})`);
-      break;
-    }
-
-    case "zuseShield": {
-      const team = state.activeTeam;
-      const until = state.zuseCharge[team];
-      if (until === null || state.turn > until) return { ok: false, reason: "ไม่มีพลัง zuse" };
-      if (![0, 1, 2].includes(cmd.lane)) return { ok: false, reason: "เลือกเลนไม่ถูกต้อง" };
-      state.zuseCharge[team] = null;
-      // กัน "4 เทิร์น" = รอบนี้ + อีก 3 รอบ
-      state.laneShield[team][cmd.lane] = state.turn + RULES.zuseShieldTurns - 1;
-      log(ctx, `{i:zuse} ฝั่ง ${team} ใช้พลัง zuse: ป้อม${LANE_NAMES[cmd.lane]}ไม่รับดาเมจถึงรอบ ${state.laneShield[team][cmd.lane]}`);
-      break;
-    }
-
-    case "endTurn": {
-      // ตัวที่จบตา = ตัวที่กำลังเล่น หรือตัวที่เลือกไว้ (ยังไม่ได้ทำอะไร = ข้ามตา)
-      const pending = pendingOf(state, state.activeTeam);
-      // ตัวที่ล็อกไว้ไม่อยู่ในรายชื่อที่เล่นได้แล้ว → ปลดล็อกและนับว่าเล่นแล้ว กันตาค้างวนไม่จบรอบ
-      if (state.activeUid && !pending.some((u) => u.uid === state.activeUid)) {
-        state.acted.push(state.activeUid);
-        state.activeUid = null;
-      }
-      const unit = state.units.find((u) => u.uid === (state.activeUid ?? cmd.uid)) ?? pending[0];
-      if (unit && pending.includes(unit)) {
-        if (unit.awaitingDeploy && freeSpawnTiles(state, state.activeTeam).length)
-          return { ok: false, reason: `ยังไม่ได้เลือกช่องเกิดให้ ${nameOf(unit)}` };
-        endActivation(ctx, unit);
-      }
-      nextActivation(ctx);
-      break;
-    }
-  }
-
-  ringCheck(ctx, walkedNow);
+  const walked: Pos[] = [];
+  const reason = runCommand(ctx, cmd, walked);
+  if (reason) return { ok: false, reason };
+  ringCheck(ctx, walked);
   return { ok: true, state, events: ctx.events };
 }
 
@@ -518,29 +547,27 @@ export function towerDamageMult(state: GameState, team: TeamId, from: Pos): { mu
 }
 
 /** จบตาของตัวนี้: passive ตอนจบตา + นับถอยหลังคูลดาวน์/สถานะของตัวนี้ */
-function endActivation(ctx: Ctx, unit: Unit): void {
-  const state = ctx.state;
-  state.acted.push(unit.uid);
+function endActivation(ctx: Ctx, u: Unit): void {
+  const { state } = ctx;
+  state.acted.push(u.uid);
   state.activeUid = null;
-  for (const u of [unit]) {
-    KITS[u.defId]?.passive.onTeamTurnEnd?.(skillCtx(ctx, u));
-    u.walked = [];
-    for (const z of state.zones) if (z.kind === "ring" && z.ownerUid === u.uid) z.armed = true; // "ทำงานหลังจบ turn"
-    u.stacks.seeds = 0;
-    // คูลดาวน์: เริ่มนับจากเทิร์นหน้า (เทิร์นที่ใช้สกิลไม่นับ)
-    for (const k of Object.keys(u.cooldowns)) {
-      if (k.endsWith("#fresh")) continue;
-      if (u.cooldowns[`${k}#fresh`]) delete u.cooldowns[`${k}#fresh`];
-      else u.cooldowns[k] = Math.max(0, u.cooldowns[k] - 1);
-    }
-    for (const s of u.statuses) {
-      if (s.fresh) s.fresh = false;
-      else s.turns -= 1;
-    }
-    const expired = u.statuses.filter((s) => s.turns <= 0);
-    u.statuses = u.statuses.filter((s) => s.turns > 0);
-    for (const st of expired) statusExpired(ctx, u, st);
+  KITS[u.defId]?.passive.onTeamTurnEnd?.(skillCtx(ctx, u));
+  u.walked = [];
+  for (const z of state.zones) if (z.kind === "ring" && z.ownerUid === u.uid) z.armed = true; // "ทำงานหลังจบ turn"
+  u.stacks.seeds = 0;
+  // คูลดาวน์: เริ่มนับจากเทิร์นหน้า (เทิร์นที่ใช้สกิลไม่นับ)
+  for (const k of Object.keys(u.cooldowns)) {
+    if (k.endsWith("#fresh")) continue;
+    if (u.cooldowns[`${k}#fresh`]) delete u.cooldowns[`${k}#fresh`];
+    else u.cooldowns[k] = Math.max(0, u.cooldowns[k] - 1);
   }
+  for (const s of u.statuses) {
+    if (s.fresh) s.fresh = false;
+    else s.turns -= 1;
+  }
+  const expired = u.statuses.filter((s) => s.turns <= 0);
+  u.statuses = u.statuses.filter((s) => s.turns > 0);
+  for (const st of expired) statusExpired(ctx, u, st);
 }
 
 /** ส่งตาต่อ: สลับฝั่ง A ↔ B ทีละตัว · ฝั่งไหนหมดตัวแล้ว อีกฝั่งเล่นต่อ · ทุกตัวเล่นครบ = ขึ้นรอบใหม่ */
@@ -552,13 +579,9 @@ function nextActivation(ctx: Ctx): void {
   if (!state.winner) log(ctx, `→ ตาของฝั่ง ${state.activeTeam}`);
 }
 
-/** เริ่มรอบใหม่: ทุกตัวรีเซ็ต action, ฟื้นมานา, เกิดใหม่, พื้นที่สกิลทำงาน, เงินรายรอบ */
-function startRound(ctx: Ctx): void {
-  const state = ctx.state;
-  state.turn += 1;
-  state.acted = [];
-  state.activeUid = null;
-  log(ctx, `═══ รอบที่ ${state.turn} ═══`);
+/** พลัง zuse ที่ไม่ได้ใช้ภายในเวลา = หาย */
+function expireZusePower(ctx: Ctx): void {
+  const { state } = ctx;
   for (const t of ["A", "B"] as TeamId[]) {
     const until = state.zuseCharge[t];
     if (until !== null && state.turn > until) {
@@ -566,64 +589,75 @@ function startRound(ctx: Ctx): void {
       log(ctx, `{i:zuse} พลัง zuse ของฝั่ง ${t} หมดเวลา`);
     }
   }
+}
 
+/** เงินรายรอบ */
+function payIncome(ctx: Ctx): void {
+  const { state } = ctx;
   // ทุก 4 รอบ ทุกตัวละครได้ 30 เหรียญ (patch v0.2) · v0.3: เงินเข้ากระเป๋าแต่ละตัว
   // "ผ่านไป 4 เทิร์น" = ตอนขึ้นรอบที่ 5, 9, 13, ...
   if ((state.turn - 1) % RULES.incomeEvery === 0) {
     for (const u of state.units) if (u.team !== "N") u.gold += RULES.incomePerUnit;
     log(ctx, `{i:gold} ทุกตัว +${RULES.incomePerUnit} เหรียญ`);
   }
+}
 
-  for (const u of state.units.filter((x) => x.team !== "N")) {
-    const team = u.team as TeamId;
-    u.actionsUsed = [];
-    u.mana = Math.min(RULES.maxMana, u.mana + RULES.manaPerTurn);
+/** ต้นรอบของตัวละคร 1 ตัว: คืน action ฟื้นมานา/เลือด ผลของไอเทม */
+function refreshUnit(ctx: Ctx, u: Unit): void {
+  const { state } = ctx;
+  u.actionsUsed = [];
+  u.mana = Math.min(RULES.maxMana, u.mana + RULES.manaPerTurn);
 
-    if (u.pos && hasStatus(u, "regenLost")) heal(ctx, u, (u.maxHp - u.hp) * 0.1);
-    // Harm ยืดหด: ระยะตีปกติสุ่ม 2–4 ทุกรอบ
-    if (u.defId === "harmStretch") {
-      u.range = 2 + Math.floor(random(state) * 3);
-      if (u.pos) log(ctx, `${nameOf(u)} ระยะตีรอบนี้ ${u.range}`);
-    }
-    if (u.pos && stats(u).regen > 0) heal(ctx, u, stats(u).regen);
-    if (u.pos && hasUnique(u, "sunBurn")) {
-      for (const e of state.units.filter((x) => x.pos && x.team !== u.team && cheb(x.pos, u.pos!) <= 1)) {
-        log(ctx, `{i:sun} ผ้าคลุมสุริยันของ ${nameOf(u)}`);
-        dealDamage(ctx, u, e, u.maxHp * 0.05);
-      }
-    }
-
-    if (!u.pos && u.respawnIn > 0) {
-      // patch v0.4: ตายอยู่คูลดาวน์ก็นับถอยหลัง (รอบที่ได้เกิด นับตอนจบตาตามปกติ)
-      if (u.respawnIn > 1) for (const k of Object.keys(u.cooldowns)) {
-        if (k.endsWith("#fresh")) delete u.cooldowns[k];
-        else u.cooldowns[k] = Math.max(0, u.cooldowns[k] - 1);
-      }
-      u.respawnIn -= 1;
-      if (u.respawnIn === 0) {
-        // กฎข้อ 7: ตอนเกิดเลือกช่องหน้าป้อมได้ทุกช่อง → รอผู้เล่นเลือก
-        u.awaitingDeploy = true;
-        u.hp = u.maxHp;
-        log(ctx, `${nameOf(u)} (ฝั่ง ${team}) พร้อมเกิดใหม่ · เลือกช่องหน้าป้อม`);
-      }
+  if (u.pos && hasStatus(u, "regenLost")) heal(ctx, u, (u.maxHp - u.hp) * 0.1);
+  // Harm ยืดหด: ระยะตีปกติสุ่ม 2–4 ทุกรอบ
+  if (u.defId === "harmStretch") {
+    u.range = 2 + Math.floor(random(state) * 3);
+    if (u.pos) log(ctx, `${nameOf(u)} ระยะตีรอบนี้ ${u.range}`);
+  }
+  if (u.pos && stats(u).regen > 0) heal(ctx, u, stats(u).regen);
+  if (u.pos && hasUnique(u, "sunBurn")) {
+    for (const e of state.units.filter((x) => x.pos && x.team !== u.team && cheb(x.pos, u.pos!) <= 1)) {
+      log(ctx, `{i:sun} ผ้าคลุมสุริยันของ ${nameOf(u)}`);
+      dealDamage(ctx, u, e, u.maxHp * 0.05);
     }
   }
+  if (!u.pos && u.respawnIn > 0) countRespawn(ctx, u);
+}
 
-  // มอนสเตอร์ป่าเกิดใหม่
-  {
-    for (const m of state.units.filter((x) => x.team === "N" && !x.pos && x.respawnIn > 0)) {
-      m.respawnIn -= 1;
-      // ต้องว่างทุกช่องที่ตัวนี้จะกิน (zuse กว้าง 2 ช่อง) ไม่ว่างก็รอรอบหน้า
-      const need = m.home ? footprint({ ...m, pos: m.home }) : [];
-      if (m.respawnIn === 0 && m.home && need.every((p) => !unitAt(state, p))) {
-        m.pos = { ...m.home };
-        m.hp = m.maxHp;
-        log(ctx, m.defId === "zuse" ? `{i:zuse} zuse ปรากฏกลางแมพ! (เลือด ${m.maxHp}, def ${m.def})` : `{i:monster} ${nameOf(m)} เกิดใหม่`);
-      } else if (m.respawnIn === 0) m.respawnIn = 1;
-    }
+/** ตัวที่ตายอยู่: นับถอยหลังเกิดใหม่ */
+function countRespawn(ctx: Ctx, u: Unit): void {
+  // patch v0.4: ตายอยู่คูลดาวน์ก็นับถอยหลัง (รอบที่ได้เกิด นับตอนจบตาตามปกติ)
+  if (u.respawnIn > 1) for (const k of Object.keys(u.cooldowns)) {
+    if (k.endsWith("#fresh")) delete u.cooldowns[k];
+    else u.cooldowns[k] = Math.max(0, u.cooldowns[k] - 1);
   }
+  u.respawnIn -= 1;
+  if (u.respawnIn === 0) {
+    // กฎข้อ 7: ตอนเกิดเลือกช่องหน้าป้อมได้ทุกช่อง → รอผู้เล่นเลือก
+    u.awaitingDeploy = true;
+    u.hp = u.maxHp;
+    log(ctx, `${nameOf(u)} (ฝั่ง ${u.team}) พร้อมเกิดใหม่ · เลือกช่องหน้าป้อม`);
+  }
+}
 
-  // พื้นที่สกิลทำงาน (ทุกฝั่ง รอบละครั้ง)
+/** มอนสเตอร์ป่าเกิดใหม่ */
+function respawnMonsters(ctx: Ctx): void {
+  const { state } = ctx;
+  for (const m of state.units.filter((x) => x.team === "N" && !x.pos && x.respawnIn > 0)) {
+    m.respawnIn -= 1;
+    // ต้องว่างทุกช่องที่ตัวนี้จะกิน (zuse กว้าง 2 ช่อง) ไม่ว่างก็รอรอบหน้า
+    const need = m.home ? footprint({ ...m, pos: m.home }) : [];
+    if (m.respawnIn === 0 && m.home && need.every((p) => !unitAt(state, p))) {
+      m.pos = { ...m.home };
+      m.hp = m.maxHp;
+      log(ctx, m.defId === "zuse" ? `{i:zuse} zuse ปรากฏกลางแมพ! (เลือด ${m.maxHp}, def ${m.def})` : `{i:monster} ${nameOf(m)} เกิดใหม่`);
+    } else if (m.respawnIn === 0) m.respawnIn = 1;
+  }
+}
+
+/** พื้นที่สกิลทำงาน (ทุกฝั่ง รอบละครั้ง) */
+function tickZones(ctx: Ctx): void {
+  const { state } = ctx;
   for (const z of [...state.zones]) {
     const owner = state.units.find((u) => u.uid === z.ownerUid);
     if (!owner) continue;
@@ -649,6 +683,20 @@ function startRound(ctx: Ctx): void {
     }
   }
   state.zones = state.zones.filter((z) => z.turnsLeft > 0);
+}
+
+/** เริ่มรอบใหม่ */
+function startRound(ctx: Ctx): void {
+  const { state } = ctx;
+  state.turn += 1;
+  state.acted = [];
+  state.activeUid = null;
+  log(ctx, `═══ รอบที่ ${state.turn} ═══`);
+  expireZusePower(ctx);
+  payIncome(ctx);
+  for (const u of state.units) if (u.team !== "N") refreshUnit(ctx, u);
+  respawnMonsters(ctx);
+  tickZones(ctx);
 
   // ฝั่ง A เริ่มก่อน ถ้า A ไม่มีตัวเล่นได้ ให้ B
   state.activeTeam = pendingOf(state, "A").length ? "A" : "B";
