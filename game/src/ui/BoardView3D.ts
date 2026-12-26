@@ -12,7 +12,7 @@ import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable, laneOf } from "../da
 import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 import type { Highlights } from "./BoardView";
 import { Ambient, WIND, windMaterial, type AmbientSpots } from "./ambient";
-import { FxLayer, pantyOrbit, stormDeco, lotusDeco, PANGKO_JUMP, goldArmor, BLUE_ROCKET, blueHands, rocketDeco, goldAura, rootChains, stunStars, type Deco, MESU_DASH, snakeEye, hairSnakes, mugOrbit, healMotes, boozeSwirl,
+import { FxLayer, pantyOrbit, stormDeco, lotusDeco, PANGKO_JUMP, goldArmor, KAY_WHIP, darkFlames, footSparks, BLUE_ROCKET, blueHands, rocketDeco, goldAura, rootChains, stunStars, type Deco, MESU_DASH, snakeEye, hairSnakes, mugOrbit, healMotes, boozeSwirl,
   type HitStyle, lotusBudDeco, snowFieldDeco, goldRingDeco, dollDeco, shadowDeco, iceBlock, frostAura, charmHalo, buffAura, LING_COLORS } from "./skillFx";
 
 /** ความสูงผิวช่องที่เดินได้ */
@@ -154,6 +154,8 @@ interface UnitObj {
   jolt?: { dir: THREE.Vector3; t0: number; hits: number; amp: number; delay: number };
   /** เงยหน้ากระดกเบียร์ (เยลโลว์สเคป S1/S2): เวลาเริ่ม */
   chug?: number;
+  /** Titan Kay ฟาดแส้: เวลาเริ่ม (ซ่อนสายแส้ในมือระหว่างหมุน) */
+  whipT0?: number;
   /** ท่าใช้สกิลของ Bluescape: พิมพ์โน้ตบุ๊ก / หันจอยิง / ขี่จรวด */
   pose?: { kind: "type" | "blast" | "ride"; t0: number; dur: number; yaw?: number };
   /** ความสูงหัวของโมเดล (หน่วยของโมเดล ก่อนย่อขยาย) */
@@ -166,6 +168,8 @@ const DECOS: [status: string, make: (head: number) => Deco][] = [
   ["rooted", () => rootChains()],
   ["pangkoAromatic", () => goldAura()],
   ["pangkoArmor", () => goldArmor()], // เกราะทองตอน Ult ปังโกะ (ไม่ใช่สถานะจริง · ใส่คู่กับ pangkoAromatic)
+  ["unstoppable", () => footSparks()],
+  ["kayRage", () => darkFlames()],
   ["hiiroRapid", (h) => pantyOrbit(h)],
   ["mesuMark", (h) => snakeEye(h)],
   ["mesuFrenzy", (h) => hairSnakes(h)],
@@ -913,7 +917,7 @@ export class BoardView3D {
   }
 
   /** ตีปกติ: ตัวตีพุ่ง/ถอย · กระสุนหรือรอยฟัน · เป้าสะดุ้ง */
-  attackFx(e: { uid: string; from: Pos; to: Pos; hits: number; towerTeam?: string }, color: string, ranged: boolean, style: HitStyle = "bolt"): void {
+  attackFx(e: { uid: string; from: Pos; to: Pos; hits: number; towerTeam?: string }, color: string, ranged: boolean, style: HitStyle = "bolt", range = 1): void {
     const atk = this.units.get(e.uid);
     const dir = new THREE.Vector3(e.to.x - e.from.x, 0, e.to.y - e.from.y);
     const dist = dir.length();
@@ -921,6 +925,15 @@ export class BoardView3D {
     const now = performance.now();
     // ประชิด: พุ่งเข้าไปเกือบถึงเป้า (ระยะ 2 ก็พุ่งไกลขึ้น) · ยิง: ถอยนิดนึงเหมือนแรงสะท้อน
     if (atk) atk.jolt = { dir, t0: now, hits: e.hits, amp: ranged ? -0.1 : Math.max(0.32, dist - 0.7), delay: 0 };
+    if (style === "whip" || style === "firewhip") {
+      // ตีโดนหลายตัว = event หลายอันพร้อมกัน แต่แส้หมุนครั้งเดียว
+      if (atk) {
+        atk.jolt = undefined;
+        const fire = style === "firewhip";
+        if (!atk.whipT0 || now - atk.whipT0 > 100) this.fxl.kayWhip(e.from, Math.max(range + 0.15, e.towerTeam ? dist : 0), fire);
+        atk.whipT0 = now;
+      }
+    }
     const travel = this.fxl.basicHit(e.from, e.to, color, e.hits, !!e.towerTeam, ranged, style);
     if (!e.towerTeam) {
       const victim = [...this.units.values()].find((u) => u.sprite.userData.pos?.x === e.to.x && u.sprite.userData.pos?.y === e.to.y);
@@ -1252,7 +1265,7 @@ export class BoardView3D {
           const onHead = HEAD_DECOS.has(k) && obj.model;
           const nd = make(onHead ? obj.headY + 0.12 : 0.75);
           obj.decos.set(k, nd);
-          (onHead || k === "pangkoArmor" ? obj.model! : obj.group).add(nd);
+          (onHead || ((k === "pangkoArmor" || k === "kayRage") && obj.model) ? obj.model! : obj.group).add(nd);
         } else if (!on && d) {
           d.parent?.remove(d);
           d.userData.dispose();
@@ -1630,6 +1643,13 @@ export class BoardView3D {
       }
       // หันหน้าเข้ากล้อง (เอียง 3/4 นิดนึงให้เห็นความหนา)
       if (u.model) u.model.rotation.y = this.yawShown + 0.35;
+      if (u.whipT0 && u.model) {
+        const on = performance.now() - u.whipT0 < (KAY_WHIP + 0.2) * 1000;
+        const whip = u.model.getObjectByName("whip");
+        if (whip) whip.visible = !on;
+        if (!on) u.whipT0 = undefined;
+        moving = true;
+      }
       if (u.pose && u.model) {
         moving = true;
         const sec = (performance.now() - u.pose.t0) / 1000;

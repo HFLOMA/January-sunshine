@@ -26,7 +26,7 @@ import type { HitStyle } from "./skillFx";
 
 /** ท่าตีปกติของแต่ละตัว (ไม่มี = กระสุน/ฟันสีประจำตัว) */
 const HIT_STYLE: Record<string, HitStyle> = {
-  hiiro: "panty", pangko: "coin", titanKay: "heavy", yellowscape: "beer", godGenerator: "petal",
+  hiiro: "panty", pangko: "coin", titanKay: "whip", yellowscape: "beer", godGenerator: "petal",
   elisha: "ice", ariana: "curse", harmChainsaw: "saw", harmStretch: "stretch",
 };
 
@@ -384,8 +384,8 @@ export class App {
         // ระยะ 3+ = ยิง · ต่ำกว่า = พุ่งเข้าไปฟัน (Ariana ยิงลูกคำสาป · Harm ยืดหด ยืดแขนชก)
         const ranged = u ? CHARACTERS[u.defId].range >= 3 || u.defId === "ariana" : false;
         // ท่าตีปกติประจำตัว · เมซูติด Ult = หัวงูงับ
-        const style: HitStyle = u?.defId === "mesu" && u.statuses.some((x) => x.kind === "mesuFrenzy") ? "bite" : HIT_STYLE[u?.defId ?? ""] ?? "bolt";
-        this.boards().forEach((b) => { if ("attackFx" in b) b.attackFx(e, color, ranged, style); });
+        const style: HitStyle = u?.defId === "mesu" && u.statuses.some((x) => x.kind === "mesuFrenzy") ? "bite" : u?.defId === "titanKay" && u.statuses.some((x) => x.kind === "kayRage") ? "firewhip" : HIT_STYLE[u?.defId ?? ""] ?? "bolt";
+        this.boards().forEach((b) => { if ("attackFx" in b) b.attackFx(e, color, ranged, style, u ? stats(u).range : 1); });
       } else if (e.type === "damaged") {
         this.boards().forEach((b) => b.floatText(e.at, `-${e.amount}${e.crit ? "!" : ""}`, e.crit ? "#f77f00" : "#d62828", e.crit ? 20 : 16));
       } else if (e.type === "ringHit") {

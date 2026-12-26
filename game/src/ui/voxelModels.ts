@@ -408,6 +408,8 @@ function titanKay(): THREE.Group {
   box(g, -4.6, 1.0, 1.2, 1.0, 0.8, 2.6, "#2a1a10");        // ด้าม ยื่นออกจากกำปั้น
   box(g, -4.75, 0.9, 1.1, 1.3, 1.0, 0.4, "#b08d57");      // ปลอกทองชิดกำปั้น
   box(g, -4.75, 0.9, 3.6, 1.3, 1.0, 0.4, "#b08d57");      // ปลอกทองปลายด้าม
+  const whip = new THREE.Group();
+  whip.name = "whip"; // สายแส้: ซ่อนตอนฟาดหมุน (BoardView3D)
   const pts: [number, number, number][] = [];
   for (let i = 0; i <= 8; i++) {                           // ช่วงห้อย: ปลายด้าม → พื้น
     const t = i / 8;
@@ -420,8 +422,9 @@ function titanKay(): THREE.Group {
   pts.forEach(([x, y, z], i) => {
     const t = i / (pts.length - 1);
     const sz = 0.8 - t * 0.45;
-    box(g, x - sz / 2, y, z - sz / 2, sz, sz, sz, t > 0.96 ? "#e0c48a" : "#4a2c1a");
+    box(whip, x - sz / 2, y, z - sz / 2, sz, sz, sz, t > 0.96 ? "#e0c48a" : "#4a2c1a");
   });
+  g.add(whip);
   g.scale.setScalar(1.25); // ตัวใหญ่กว่าคนอื่น
   outer.add(g);
   return outer;
