@@ -138,7 +138,7 @@ test("v0.3: เกิดใหม่ ผู้เล่น 5 · ครีปป�
   assert.equal(RULES.monsterRespawnTurns, 4);
 });
 
-test("v0.3: Titan Kay ult def +2 · ปังโกะ S2 ลด def 50% ระยะ +1", () => {
+test("Titan Kay ult def +1 (ไฟล์ตัวละคร 27/12) · v0.3: ปังโกะ S2 ลด def 50% ระยะ +1", () => {
   let s = game(["titanKay", "pangko"], ["hiiro"]);
   const k = place(s, "A-titanKay-0", { x: 7, y: 16 });
   const p = place(s, "A-pangko-1", { x: 2, y: 16 });
@@ -146,7 +146,7 @@ test("v0.3: Titan Kay ult def +2 · ปังโกะ S2 ลด def 50% ระ�
   const kDef = stats(k).def;
   const pBase = stats(p);
   s = run(s, { type: "skill", uid: "A-titanKay-0", skillId: "titanKay.ult" });
-  assert.equal(stats(unit(s, "A-titanKay-0")).def, kDef + 2);
+  assert.equal(stats(unit(s, "A-titanKay-0")).def, kDef + 1);
   let s2 = game(["pangko"], ["hiiro"]);
   place(s2, "A-pangko-0", { x: 7, y: 12 });
   place(s2, "B-hiiro-0", { x: 7, y: 9 });

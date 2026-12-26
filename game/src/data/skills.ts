@@ -595,8 +595,8 @@ export const yellowscape: Kit = {
     afterBasicHit(ctx) {
       if (hasStatus(ctx.unit, "alcohol")) {
         const s = getStatus(ctx.unit, "shield");
-        addStatus(ctx, ctx.unit, "shield", RULES.shieldTurns, { value: (s?.value ?? 0) + 1 });
-        log(ctx, `  โล่ +1`);
+        addStatus(ctx, ctx.unit, "shield", RULES.shieldTurns, { value: (s?.value ?? 0) + 2 });
+        log(ctx, `  โล่ +2`);
       }
     },
   },
@@ -622,7 +622,7 @@ export const yellowscape: Kit = {
     {
       id: "yellowscape.ult", name: "alcoholism", mana: 4, cooldown: 6,
       short: "โล่ 2 + ตีได้โล่เพิ่ม · 3 เทิร์น",
-      desc: "ได้โล่ 2 ทันที · 3 เทิร์น: ตีปกติแต่ละครั้งได้โล่ +1",
+      desc: "ได้โล่ 2 ทันที · 3 เทิร์น: ตีปกติแต่ละครั้งได้โล่ +2",
       cast(ctx) {
         const s = getStatus(ctx.unit, "shield");
         addStatus(ctx, ctx.unit, "shield", RULES.shieldTurns, { value: (s?.value ?? 0) + 2 });
@@ -658,13 +658,13 @@ export const titanKay: Kit = {
       targets: (ctx) => dirTiles(ctx),
       area: (ctx, t) => (t ? beam(ctx, t, 3) : []),
       short: "บังคับศัตรูมาตีเรา · แนว 2×3",
-      desc: "ศัตรูในระยะ 2×3 เลือกทิศได้ ถูกบังคับให้เข้ามาตีเก่ 3 รอบ (เดินหนี/ใช้สกิลพุ่งไม่ได้)",
+      desc: "ศัตรูในระยะ 2×3 เลือกทิศได้ ถูกบังคับให้เข้ามาตีเก่ 2 เทิร์น (เดินหนี/ใช้สกิลพุ่งไม่ได้)",
       cast(ctx, target) {
         const tiles = beam(ctx, target!, 3);
         const hit = ctx.state.units.filter((u) => u.pos && u.team !== ctx.unit.team && u.team !== "N" && inTiles(tiles, u.pos));
         if (!hit.length) log(ctx, `  ไม่มีศัตรูในพื้นที่`);
         for (const e of hit) {
-          addStatus(ctx, e, "taunted", 3, { source: ctx.unit.uid });
+          addStatus(ctx, e, "taunted", 2, { source: ctx.unit.uid });
           if (hasStatus(e, "taunted")) log(ctx, `  ${nameOf(e)} ถูกยั่วยุ`);
         }
       },
@@ -682,7 +682,7 @@ export const titanKay: Kit = {
     {
       id: "titanKay.ult", name: "ล้างบางมวลมนุษย์", mana: 0, cooldown: 6,
       short: "ดูดเลือด +def ตีซ้ำได้ · 4 เทิร์น",
-      desc: "4 เทิร์น: ดูดเลือด 35% (+25% ต่อศัตรูที่โดนตี), +2 def, ตีปกติ +1 true damage, เดิน/ตีซ้ำในเทิร์นได้ · ได้ +1 stack ทันที",
+      desc: "4 เทิร์น: ดูดเลือด 35% (+25% ต่อศัตรูที่โดนตี), +1 def, ตีปกติ +1 true damage, เดิน/ตีซ้ำในเทิร์นได้ · ได้ +1 stack ทันที",
       cast(ctx) {
         addStatus(ctx, ctx.unit, "kayRage", 4);
         ctx.unit.stacks.war = Math.min(MAX_WAR, (ctx.unit.stacks.war ?? 0) + 1);
@@ -751,14 +751,23 @@ function snowCast(ctx: SkillCtx, target: Pos): void {
     addZone(ctx, { kind: "snow", center: target, radius: 1, rx: 1, ry: 1, layers: 1, turnsLeft: SNOW_TURNS });
     z = ctx.state.zones[ctx.state.zones.length - 1];
   }
-  // ⚠️ ชั้นละ +(20% + 5% ต่อ atk) ของดาเมจครั้งแรก (บวกแบบเส้นตรง ไม่ทบต้น)
+  // ไฟล์ตัวละคร 2569-12-27: 2 (+10% atk) · ร่ายซ้ำ 117% + 6% ต่อ atk
+  // ⚠️ คิดเป็นชั้นละ +(17% + 6% ต่อ atk) ของดาเมจครั้งแรก (บวกแบบเส้นตรง ไม่ทบต้น)
   const atk = stats(ctx.unit).atk;
-  const raw = (2 + atk) * (1 + (0.2 + 0.05 * atk) * ((z.layers ?? 1) - 1));
+  const raw = (2 + 0.1 * atk) * (1 + (0.17 + 0.06 * atk) * ((z.layers ?? 1) - 1));
   const hit = ctx.state.units.filter((u) => u.pos && u.team !== ctx.unit.team && footprint(u).some((q) => zoneHas(z!, q)));
   for (const e of hit) {
     dealDamage(ctx, ctx.unit, e, raw);
     frostHit(ctx, e);
   }
+}
+
+/** Elisia ult: ได้รับโล่เทิร์นละ 10 (ไฟล์ตัวละคร 2569-12-27) · ⚠️ เติมให้เต็ม 10 ไม่ซ้อนทบทุกเทิร์น */
+const QUEEN_SHIELD = 10;
+function queenShield(ctx: SkillCtx): void {
+  const now = getStatus(ctx.unit, "shield")?.value ?? 0;
+  addStatus(ctx, ctx.unit, "shield", RULES.shieldTurns, { value: Math.max(now, QUEEN_SHIELD) });
+  log(ctx, `  โล่ราชินี ${QUEEN_SHIELD}`);
 }
 
 const snowSkill = {
@@ -775,17 +784,16 @@ export const elisha: Kit = {
       const u = ctx.unit;
       u.stacks.freeSnow = 0;
       if (!u.pos || !hasStatus(u, "iceQueen")) return;
-      // ⚠️ "ได้รับเทิร์นละ 10" ตีความเป็นมานา +10
-      u.mana += 10;
       const n = (u.stacks.queenTurns ?? 0) + 1;
       u.stacks.queenTurns = n;
-      log(ctx, `${nameOf(u)} ราชินีเหมันต์ เทิร์นที่ ${n} · มานา +10`);
+      log(ctx, `${nameOf(u)} ราชินีเหมันต์ เทิร์นที่ ${n}`);
       if (n >= 3) {
         // 2 เทิร์นแรกไม่โดน · เทิร์นที่ 3 โดนย้อนหลังของเทิร์น 1–2 ด้วย (7 × 3)
         const dmg = n === 3 ? 21 : 7;
         log(ctx, `  หัวใจแผดเผา: true damage ${dmg}`);
-        dealDamage(ctx, u, u, dmg, { trueDamage: true });
+        dealDamage(ctx, u, u, dmg, { trueDamage: true, ignoreShield: true });
       }
+      if (u.pos) queenShield(ctx);
     },
   },
   skills: [
@@ -794,7 +802,7 @@ export const elisha: Kit = {
       // ult: ตีปกติกลายเป็น snowflakes → ใช้ act "สกิล" ไปแล้วก็ใช้ act "ตี" ร่ายได้อีกครั้ง
       actionFor: (ctx) => (hasStatus(ctx.unit, "iceQueen") && ctx.unit.actionsUsed.includes("skill") ? "attack" : "skill"),
       short: "เกล็ดหิมะ 3×3 · ร่ายซ้ำรวมกันขยาย · ไกล 3",
-      desc: "วงเวทย์เกล็ดหิมะ 3×3 ไกลไม่เกิน 3 ช่อง ดาเมจ 2 (+100% atk) · ร่ายซ้ำทับพื้นที่เดิม รวมกันขยาย 3×5 → 5×5 → … → 9×9 (สูงสุด 8 ชั้น) แรงขึ้นชั้นละ 20% (+5% ต่อ atk) · ไม่เติม 5 เทิร์นหายไป",
+      desc: "วงเวทย์เกล็ดหิมะ 3×3 ไกลไม่เกิน 3 ช่อง ดาเมจ 2 (+10% atk) · ร่ายซ้ำทับพื้นที่เดิม รวมกันขยาย 3×5 → 5×5 → … → 9×9 (สูงสุด 8 ชั้น) แรงขึ้นชั้นละ 17% (+6% ต่อ atk) · ไม่เติม 5 เทิร์นหายไป",
       cast: (ctx, target) => snowCast(ctx, target!),
     },
     {
@@ -816,12 +824,13 @@ export const elisha: Kit = {
     },
     {
       id: "elisha.ult", name: "ราชินีเหมันต์แห่งวันสิ้นโลก", mana: 4, cooldown: 0,
-      short: "สภาวะราชินี: ลดดาเมจ 20% · snowflakes ฟรี",
-      desc: "เข้าสภาวะราชินีเหมันต์: มานา +10 ทุกเทิร์น (⚠️ เดา), รับดาเมจลด 20%, ตีปกติกลายเป็น snowflakes และ snowflakes ไม่ใช้มานา · 2 เทิร์นแรกปลอดภัย ตั้งแต่เทิร์นที่ 3 โดน true damage 7 ทุกเทิร์น (เทิร์น 3 โดนย้อนหลังรวม 21) · cd 5 นับหลังยกเลิก",
+      short: "สภาวะราชินี: โล่ 10 · ลดดาเมจ 20% · snowflakes ฟรี",
+      desc: "เข้าสภาวะราชินีเหมันต์: ได้โล่ 10 ทุกเทิร์น, รับดาเมจลด 20%, ตีปกติกลายเป็น snowflakes และ snowflakes ไม่ใช้มานา · 2 เทิร์นแรกปลอดภัย ตั้งแต่เทิร์นที่ 3 โดน true damage 7 ทุกเทิร์น (เทิร์น 3 โดนย้อนหลังรวม 21) · cd 5 นับหลังยกเลิก",
       canUse: (ctx) => (hasStatus(ctx.unit, "iceQueen") ? "อยู่ในสภาวะราชินีแล้ว" : null),
       cast(ctx) {
         addStatus(ctx, ctx.unit, "iceQueen", 99);
         ctx.unit.stacks.queenTurns = 0;
+        queenShield(ctx);
       },
     },
     {
@@ -1046,7 +1055,6 @@ export const harmChainsaw: Kit = {
         for (const e of hit) dealDamage(ctx, ctx.unit, e, 2 + stats(ctx.unit).atk);
         heal(ctx, ctx.unit, (ctx.unit.maxHp - ctx.unit.hp) * 0.3);
         ctx.unit.stacks.loveReady = 0;
-        ctx.unit.stacks.loveUsed = ctx.state.turn;
       },
     },
     {
@@ -1077,8 +1085,9 @@ export const harmChainsaw: Kit = {
           && distance(ctx.unit.pos!, u.pos) <= 1)
         .map((u) => u.pos!),
       short: "stun ศัตรูติดตัว + ตัวเอง · เจาะเกราะ 1",
-      desc: "stun ศัตรูติดตัว 1 ตัวพร้อมตัวเอง 1 เทิร์น (⚠️ เดา) ดาเมจ 1 (+75% atk) เจาะเกราะ 1 · ต้องใช้ รักกัน ในเทิร์นก่อน · ใช้กับ Titan Kay ไม่ได้ · cd 5 (⚠️ เดา)",
-      canUse: (ctx) => ((ctx.unit.stacks.loveUsed ?? -9) >= ctx.state.turn - 1 ? null : "ต้องใช้ รักกัน ก่อน (เทิร์นก่อนหน้า)"),
+      desc: "stun ศัตรูติดตัว 1 ตัวพร้อมตัวเอง 1 เทิร์น (⚠️ เดา) ดาเมจ 1 (+75% atk) เจาะเกราะ 1 · ใช้กับ Titan Kay ไม่ได้ · cd 5",
+      // ไฟล์ตัวละคร 2569-12-27: เพื่อนเอาเงื่อนไข "ต้องใช้ รักกัน ก่อน" ออกแล้ว
+      // ⚠️ "เป็นเวลา 3 เทิร์น" ยังไม่ชัดว่าหมายถึงเจาะเกราะ, stun หรือดาเมจทุกเทิร์น → คง stun 1 เทิร์นไว้ก่อน
       cast(ctx, target) {
         const e = unitOn(ctx, target!)!;
         const st = stats(ctx.unit);
@@ -1102,9 +1111,10 @@ function lingCast(ctx: SkillCtx, kind: Ling): void {
   if (mult > 1) log(ctx, `  อยู่คนเดียว ผล +50%`);
   const atk = stats(ctx.unit).atk;
   for (const a of allies) {
-    const value = kind === "lingHeal" ? (1 + atk) * mult : 2 * mult;
-    addStatus(ctx, a, kind, 2, { value });
-    if (kind === "lingHeal") heal(ctx, a, value);
+    // ไฟล์ตัวละคร 2569-12-27: ฮีล 1 (+80% atk) และ "ฮีลได้ 1 รอบ" = ฮีลครั้งเดียวตอนร่าย
+    if (kind === "lingHeal") heal(ctx, a, (1 + 0.8 * atk) * mult);
+    // ⚠️ สามแบบที่เหลือเขียน "2 (+80% added atk)" ยังไม่รู้ว่าคิดจาก atk ไหน → ใช้ 2 ไปก่อน
+    else addStatus(ctx, a, kind, 2, { value: 2 * mult });
   }
 }
 
@@ -1154,7 +1164,7 @@ export const harmStretch: Kit = {
     },
     lingSkill(1, "lingSpd", "ลึงค์เร็วรวด", "บัฟ spd +2 ตีได้ 2 ครั้ง · 7×7", "spd +2 และตีปกติได้ 2 ครั้งต่อเทิร์น"),
     lingSkill(2, "lingAtk", "ลึงค์รุนแรง", "บัฟ atk +2 · 7×7", "atk +2"),
-    lingSkill(3, "lingHeal", "ลึงค์ไร้ล้ม", "ฮีล 1 (+100% atk) ต่อรอบ · 7×7", "ฟื้น 1 (+100% atk) ทันทีและทุกต้นรอบ"),
+    lingSkill(3, "lingHeal", "ลึงค์ไร้ล้ม", "ฮีล 1 (+80% atk) ครั้งเดียว · 7×7", "ฟื้น 1 (+80% atk) ทันที ครั้งเดียว"),
     lingSkill(4, "lingPen", "ลึงค์เลาะโล่", "เจาะเกราะ +2 · 7×7", "เจาะเกราะ +2"),
   ],
 };

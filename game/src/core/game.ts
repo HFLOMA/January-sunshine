@@ -542,8 +542,6 @@ function startRound(ctx: Ctx): void {
     u.mana = Math.min(RULES.maxMana, u.mana + RULES.manaPerTurn);
 
     if (u.pos && hasStatus(u, "regenLost")) heal(ctx, u, (u.maxHp - u.hp) * 0.1);
-    const ling = u.pos && getStatus(u, "lingHeal");
-    if (ling) heal(ctx, u, ling.value ?? 0);
     // Harm ยืดหด: ระยะตีปกติสุ่ม 2–4 ทุกรอบ
     if (u.defId === "harmStretch") {
       u.range = 2 + Math.floor(random(state) * 3);

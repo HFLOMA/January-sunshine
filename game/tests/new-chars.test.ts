@@ -158,7 +158,7 @@ test("Harm chainsaw passive: มีสถานะติดตัว spd+2 atk+1
   assert.equal(after.lifesteal, 0.2);
 });
 
-test("Harm chainsaw: S1 ต้องตีตัวเดิม 2 เทิร์นติด · Ult ต้องใช้ S1 ก่อน stun ทั้งคู่", () => {
+test("Harm chainsaw: S1 ต้องตีตัวเดิม 2 เทิร์นติด · Ult ใช้ได้เลย stun ทั้งคู่", () => {
   let s = game(["harmChainsaw"], ["pangko"]);
   place(s, "A-harmChainsaw-0", { x: 7, y: 10 });
   place(s, "B-pangko-0", { x: 7, y: 9 });
@@ -166,9 +166,7 @@ test("Harm chainsaw: S1 ต้องตีตัวเดิม 2 เทิร�
   s = run(s, { type: "attack", uid: "A-harmChainsaw-0", targetUid: "B-pangko-0" });
   s = skipRound(s);
   s = run(s, { type: "attack", uid: "A-harmChainsaw-0", targetUid: "B-pangko-0" });
-  assert.equal(tryRun(s, { type: "skill", uid: "A-harmChainsaw-0", skillId: "harmChainsaw.ult", target: { x: 7, y: 9 } }).ok, false, "ยังไม่ได้ใช้ S1");
-  s = run(s, { type: "skill", uid: "A-harmChainsaw-0", skillId: "harmChainsaw.s1", target: { x: 7, y: 9 } });
-  s = skipRound(s);
+  assert.equal(tryRun(s, { type: "skill", uid: "A-harmChainsaw-0", skillId: "harmChainsaw.s1", target: { x: 7, y: 9 } }).ok, true);
   s = run(s, { type: "skill", uid: "A-harmChainsaw-0", skillId: "harmChainsaw.ult", target: { x: 7, y: 9 } });
   assert.ok(hasStatus(unit(s, "B-pangko-0"), "stun"));
   assert.ok(hasStatus(unit(s, "A-harmChainsaw-0"), "stun"));
@@ -227,4 +225,65 @@ test("Harm ยืดหด passive: อยู่กับ Harm ตัวอื�
   place(s, "B-hiiro-0", { x: 2, y: 2 });
   s = run(s, { type: "skill", uid: "A-harmStretch-0", skillId: "harmStretch.ult" });
   assert.equal(unit(s, "A-harmStretch-0").cooldowns["harmStretch.ult"], 3);
+});
+
+// ---------- ไฟล์ตัวละครฉบับ 2569-12-27 ----------
+
+test("27/12 Elisia: snowflakes 2 (+10% atk) · ชั้น 2 = 129%", () => {
+  let s = game(["elisha"], ["hiiro"]); // hiiro def 0
+  place(s, "A-elisha-0", { x: 7, y: 12 });
+  place(s, "B-hiiro-0", { x: 7, y: 10 });
+  const cast = { type: "skill", uid: "A-elisha-0", skillId: "elisha.s1", target: { x: 7, y: 10 } } as const;
+  s = run(s, cast);
+  assert.equal(unit(s, "B-hiiro-0").hp, 17.8); // 2 + 0.1×2 = 2.2
+  s = skipRound(s);
+  s = run(s, cast);
+  assert.equal(unit(s, "B-hiiro-0").hp, 15); // 2.2 × (1 + 0.17 + 0.06×2) = 2.8
+});
+
+test("27/12 Elisia ult: โล่ 10 ทุกเทิร์น ไม่ทบเกิน 10 · มานาไม่เพิ่มพิเศษ · เผาตัวเองทะลุโล่", () => {
+  let s = game(["elisha"], ["hiiro"]);
+  const e = place(s, "A-elisha-0", { x: 7, y: 12 });
+  place(s, "B-hiiro-0", { x: 7, y: 2 });
+  e.hp = 40; e.maxHp = 40;
+  const shield = () => unit(s, "A-elisha-0").statuses.find((x) => x.kind === "shield")?.value;
+  s = run(s, { type: "skill", uid: "A-elisha-0", skillId: "elisha.ult" });
+  assert.equal(shield(), 10);
+  const mana = unit(s, "A-elisha-0").mana;
+  s = skipRound(s);
+  assert.equal(shield(), 10);
+  assert.equal(unit(s, "A-elisha-0").mana, mana + 1);
+  s = skipRound(s); s = skipRound(s); // จบเทิร์น 3
+  assert.equal(unit(s, "A-elisha-0").hp, 19);
+  assert.equal(shield(), 10);
+});
+
+test("27/12 Titan Kay S1: ยั่วยุ 2 เทิร์น · Yellowscape ult: ตีครั้งละโล่ +2", () => {
+  let s = game(["titanKay"], ["hiiro"]);
+  place(s, "A-titanKay-0", { x: 7, y: 10 });
+  place(s, "B-hiiro-0", { x: 7, y: 9 });
+  s = run(s, { type: "skill", uid: "A-titanKay-0", skillId: "titanKay.s1", target: { x: 7, y: 9 } });
+  s = skipRound(s);
+  assert.ok(hasStatus(unit(s, "B-hiiro-0"), "taunted"));
+  s = skipRound(s);
+  assert.ok(!hasStatus(unit(s, "B-hiiro-0"), "taunted"));
+
+  let y = game(["yellowscape"], ["pangko"]);
+  place(y, "A-yellowscape-0", { x: 7, y: 10 }).mana = 9;
+  place(y, "B-pangko-0", { x: 7, y: 9 });
+  y = run(y, { type: "skill", uid: "A-yellowscape-0", skillId: "yellowscape.ult" });
+  y = run(y, { type: "attack", uid: "A-yellowscape-0", targetUid: "B-pangko-0" });
+  const v = unit(y, "A-yellowscape-0").statuses.find((x) => x.kind === "shield")!.value!;
+  assert.ok(v >= 4 && v % 2 === 0, `โล่ ${v}`);
+});
+
+test("27/12 Harm ยืดหด ลึงค์ไร้ล้ม: ฮีล 1 (+80% atk) ครั้งเดียว", () => {
+  let s = game(["harmStretch", "hiiro"], ["pangko"]);
+  place(s, "A-harmStretch-0", { x: 7, y: 14 });
+  place(s, "A-hiiro-1", { x: 7, y: 13 }).hp = 10;
+  place(s, "B-pangko-0", { x: 7, y: 2 });
+  s = run(s, { type: "skill", uid: "A-harmStretch-0", skillId: "harmStretch.ult3" });
+  assert.equal(unit(s, "A-hiiro-1").hp, 12.6);
+  s = skipRound(s);
+  assert.equal(unit(s, "A-hiiro-1").hp, 12.6, "รอบถัดไปไม่ฮีลซ้ำ");
 });

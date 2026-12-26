@@ -157,7 +157,7 @@ export function stats(u: Unit): Stats {
   if (war >= 2) range += 1;
   if (war >= 3) spd += 1;
   if (war >= 4) atk += 1;
-  if (hasStatus(u, "kayRage")) def += 2; // patch v0.3 (เดิม +1)
+  if (hasStatus(u, "kayRage")) def += 1; // ไฟล์ตัวละคร 2569-12-27 (patch v0.3 เคยเป็น +2)
 
   // Harm: chainsaw passive เสียงเลื่อยคลั่ง: มีสถานะใด ๆ ติดตัว (บัฟหรือดีบัฟ) → spd +2 atk +1 def +1 ดูดเลือด 20%
   let lifesteal = it.lifesteal;
@@ -186,6 +186,8 @@ export interface DamageOpts {
   lifesteal?: number;
   /** true damage: ไม่หัก def */
   trueDamage?: boolean;
+  /** ทะลุโล่ (ดาเมจที่ทำตัวเองของ Elisia ult) */
+  ignoreShield?: boolean;
   /** ติดคริ (ไว้แสดงผล) */
   crit?: boolean;
 }
@@ -201,7 +203,7 @@ export function dealDamage(ctx: Ctx, src: Unit, target: Unit, raw: number, opts:
   let dmg = opts.trueDamage ? round1(raw) : calcDamage(raw, effDef);
   if (!opts.trueDamage && hasStatus(target, "iceQueen")) dmg = round1(dmg * 0.8); // Elisia ult: ลดดาเมจ 20%
 
-  const shield = getStatus(target, "shield");
+  const shield = opts.ignoreShield ? undefined : getStatus(target, "shield");
   if (shield && (shield.value ?? 0) > 0) {
     const absorbed = Math.min(shield.value!, dmg);
     shield.value = round1(shield.value! - absorbed);
