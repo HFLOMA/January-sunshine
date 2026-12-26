@@ -210,11 +210,11 @@ export const hiiro: Kit = {
       targets: (ctx) => pointsWithin(ctx, 4),
       area: (ctx, t) => (t ? square(ctx, t, 2) : []),
       short: "วางพายุ 5×5 ดาเมจ+ช้า · ไกล 4 ช่อง",
-      desc: "พายุ 5×5 วางได้รอบตัวไม่เกิน 4 ช่อง 3 เทิร์น: ดาเมจ 1 (+100% atk), ช้าลง 40%, ติดเครื่องหมาย · เปิด S1 ให้ฟรี · เทิร์นถัดไปขยับพายุได้ 1 ครั้ง",
+      desc: "พายุ 5×5 วางได้รอบตัวไม่เกิน 4 ช่อง 3 เทิร์น: ดาเมจ 1 (+100% atk), ช้าลง 40%, ติดเครื่องหมาย · เปิด S1 ให้ฟรี · ตั้งแต่เทิร์นถัดไปขยับพายุได้เทิร์นละ 1 ครั้ง",
       cast(ctx, target) {
         addZone(ctx, { kind: "storm", center: target!, radius: 2, turnsLeft: 3 });
         const zone = ctx.state.zones[ctx.state.zones.length - 1];
-        zone.moveFrom = ctx.state.turn; // patch v0.3: ขยับได้ 1 ครั้งในเทิร์นถัดไป
+        zone.moveFrom = ctx.state.turn; // ไฟล์ตัวละคร 2569-12-27: ขยับได้เทิร์นละ 1 ครั้ง เริ่มเทิร์นถัดไป (v0.3 เดิมได้แค่ครั้งเดียว)
         stormTick(ctx, zone);
         // patch v0.3: ใช้ Ult แล้วได้ผลของ S1 (จิตวิญญาณของมืออาชีพ) โดยไม่ใช้ act
         addStatus(ctx, ctx.unit, "hiiroRapid", 4);
@@ -224,28 +224,28 @@ export const hiiro: Kit = {
     {
       id: "hiiro.move", name: "ขยับพายุ", mana: 0, cooldown: 0, actions: 0,
       short: "ย้ายพายุ · ไกล 4 ช่อง",
-      desc: "หลังใช้ Ult: ขยับพายุได้ 1 ครั้งในเทิร์นถัดไป (ไม่มีดาเมจ) · ไม่ใช้ act",
+      desc: "หลังใช้ Ult: ตั้งแต่เทิร์นถัดไป ขยับพายุได้เทิร์นละ 1 ครั้งจนพายุหมด (ไม่มีดาเมจ) · ไม่ใช้ act",
       targets: (ctx) => pointsWithin(ctx, 4),
       area: (ctx, t) => (t ? square(ctx, t, 2) : []),
       canUse(ctx) {
         const z = movableStorm(ctx);
-        if (!z) return "ใช้ได้หลังใช้ Ult (ครั้งเดียว ในเทิร์นถัดไป)";
+        if (!z) return "ใช้ได้หลังใช้ Ult ตอนที่พายุยังอยู่";
         return z.moveFrom! < ctx.state.turn ? null : "ขยับได้ในเทิร์นถัดไป";
       },
       cast(ctx, target) {
         const z = movableStorm(ctx)!;
         z.center = target!;
-        z.moveFrom = undefined;
+        z.moveFrom = ctx.state.turn;
         log(ctx, `  {i:storm} ขยับพายุ (ไม่มีดาเมจ)`);
       },
     },
   ],
 };
 
-/** พายุของตัวนี้ที่ยังขยับได้ (ขยับได้แค่เทิร์นถัดจากที่ใช้ Ult) */
+/** พายุของตัวนี้ที่ยังอยู่ (moveFrom = รอบที่ร่าย/ขยับล่าสุด ขยับได้อีกในรอบถัดไป) */
 function movableStorm(ctx: SkillCtx): Zone | undefined {
   return ctx.state.zones.find((z) => z.kind === "storm" && z.ownerUid === ctx.unit.uid
-    && z.moveFrom !== undefined && ctx.state.turn <= z.moveFrom + 1);
+    && z.moveFrom !== undefined);
 }
 
 function pantyMark(ctx: SkillCtx, target: Unit): void {
@@ -1084,13 +1084,13 @@ export const harmChainsaw: Kit = {
           && distance(ctx.unit.pos!, u.pos) <= 1)
         .map((u) => u.pos!),
       short: "stun ศัตรูติดตัว + ตัวเอง · เจาะเกราะ 1",
-      desc: "stun ศัตรูติดตัว 1 ตัวพร้อมตัวเอง 1 เทิร์น (⚠️ เดา) ดาเมจ 1 (+75% atk) เจาะเกราะ 1 · ใช้กับ Titan Kay ไม่ได้ · cd 5",
+      desc: "stun ศัตรูติดตัว 1 ตัวพร้อมตัวเอง 1 เทิร์น (⚠️ เดา) ดาเมจ 2 (+75% atk) เจาะเกราะ 1 · ใช้กับ Titan Kay ไม่ได้ · cd 5",
       // ไฟล์ตัวละคร 2569-12-27: เพื่อนเอาเงื่อนไข "ต้องใช้ รักกัน ก่อน" ออกแล้ว
       // ⚠️ "เป็นเวลา 3 เทิร์น" ยังไม่ชัดว่าหมายถึงเจาะเกราะ, stun หรือดาเมจทุกเทิร์น → คง stun 1 เทิร์นไว้ก่อน
       cast(ctx, target) {
         const e = unitOn(ctx, target!)!;
         const st = stats(ctx.unit);
-        dealDamage(ctx, ctx.unit, e, 1 + st.atk * 0.75, { pen: st.pen + 1 });
+        dealDamage(ctx, ctx.unit, e, 2 + st.atk * 0.75, { pen: st.pen + 1 });
         if (e.pos) addStatus(ctx, e, "stun", 1);
         addStatus(ctx, ctx.unit, "stun", 1);
       },
@@ -1110,8 +1110,8 @@ function lingCast(ctx: SkillCtx, kind: Ling): void {
   if (mult > 1) log(ctx, `  อยู่คนเดียว ผล +50%`);
   const atk = stats(ctx.unit).atk;
   for (const a of allies) {
-    // ไฟล์ตัวละคร 2569-12-27: ฮีล 1 (+80% atk) และ "ฮีลได้ 1 รอบ" = ฮีลครั้งเดียวตอนร่าย
-    if (kind === "lingHeal") heal(ctx, a, (1 + 0.8 * atk) * mult);
+    // ไฟล์ตัวละคร 2569-12-27: ฮีล 1 (+110% atk) และ "ฮีลได้ 1 รอบ" = ฮีลครั้งเดียวตอนร่าย
+    if (kind === "lingHeal") heal(ctx, a, (1 + 1.1 * atk) * mult);
     // ⚠️ สามแบบที่เหลือเขียน "2 (+80% added atk)" ยังไม่รู้ว่าคิดจาก atk ไหน → ใช้ 2 ไปก่อน
     else addStatus(ctx, a, kind, 2, { value: 2 * mult });
   }
@@ -1163,7 +1163,7 @@ export const harmStretch: Kit = {
     },
     lingSkill(1, "lingSpd", "ลึงค์เร็วรวด", "บัฟ spd +2 ตีได้ 2 ครั้ง · 7×7", "spd +2 และตีปกติได้ 2 ครั้งต่อเทิร์น"),
     lingSkill(2, "lingAtk", "ลึงค์รุนแรง", "บัฟ atk +2 · 7×7", "atk +2"),
-    lingSkill(3, "lingHeal", "ลึงค์ไร้ล้ม", "ฮีล 1 (+80% atk) ครั้งเดียว · 7×7", "ฟื้น 1 (+80% atk) ทันที ครั้งเดียว"),
+    lingSkill(3, "lingHeal", "ลึงค์ไร้ล้ม", "ฮีล 1 (+110% atk) ครั้งเดียว · 7×7", "ฟื้น 1 (+110% atk) ทันที ครั้งเดียว"),
     lingSkill(4, "lingPen", "ลึงค์เลาะโล่", "เจาะเกราะ +2 · 7×7", "เจาะเกราะ +2"),
   ],
 };

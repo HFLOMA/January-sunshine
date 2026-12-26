@@ -162,7 +162,7 @@ test("Titan Kay ult ระยะตี +1 ไม่เพิ่ม def (ไฟ�
   assert.throws(() => run(s2, { type: "move", uid: "B-hiiro-0", to: { x: 7, y: 8 } }), /เดินไม่ได้/);
 });
 
-test("v0.3: ฮิอิโระ ult เปิด S1 ฟรี · ขยับพายุได้ 1 ครั้งเทิร์นถัดไป · S2 ลงแล้วมีดาเมจ", () => {
+test("v0.3: ฮิอิโระ ult เปิด S1 ฟรี · ขยับพายุได้เทิร์นละ 1 ครั้งตั้งแต่เทิร์นถัดไป · S2 ลงแล้วมีดาเมจ", () => {
   let s = game(["hiiro"], ["mesu"]);
   place(s, "A-hiiro-0", { x: 7, y: 12 });
   const m = place(s, "B-mesu-0", { x: 7, y: 2 });
@@ -175,7 +175,12 @@ test("v0.3: ฮิอิโระ ult เปิด S1 ฟรี · ขยับ�
   s = run(s, { type: "skill", uid: "A-hiiro-0", skillId: "hiiro.move", target: { x: 7, y: 10 } });
   assert.deepEqual(s.zones.find((z) => z.kind === "storm")!.center, { x: 7, y: 10 });
   assert.equal(unit(s, "B-mesu-0").hp, hpBefore);
-  assert.throws(() => run(s, { type: "skill", uid: "A-hiiro-0", skillId: "hiiro.move", target: { x: 7, y: 11 } }));
+  assert.throws(() => run(s, { type: "skill", uid: "A-hiiro-0", skillId: "hiiro.move", target: { x: 7, y: 11 } }), /เทิร์นถัดไป/);
+  // ไฟล์ตัวละคร 27/12: รอบต่อไปขยับได้อีก
+  s = run(s, { type: "endTurn" });
+  s = run(s, { type: "endTurn" });
+  s = run(s, { type: "skill", uid: "A-hiiro-0", skillId: "hiiro.move", target: { x: 7, y: 11 } });
+  assert.deepEqual(s.zones.find((z) => z.kind === "storm")!.center, { x: 7, y: 11 });
   void m;
 });
 

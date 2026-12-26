@@ -167,7 +167,10 @@ test("Harm chainsaw: S1 ต้องตีตัวเดิม 2 เทิร�
   s = skipRound(s);
   s = run(s, { type: "attack", uid: "A-harmChainsaw-0", targetUid: "B-pangko-0" });
   assert.equal(tryRun(s, { type: "skill", uid: "A-harmChainsaw-0", skillId: "harmChainsaw.s1", target: { x: 7, y: 9 } }).ok, true);
+  const hp = unit(s, "B-pangko-0").hp;
+  const atk = stats(unit(s, "A-harmChainsaw-0")).atk;
   s = run(s, { type: "skill", uid: "A-harmChainsaw-0", skillId: "harmChainsaw.ult", target: { x: 7, y: 9 } });
+  assert.equal(hp - unit(s, "B-pangko-0").hp, 2 + atk * 0.75, "2 (+75% atk) เจาะเกราะ 1 = def 1 ไม่ช่วย");
   assert.ok(hasStatus(unit(s, "B-pangko-0"), "stun"));
   assert.ok(hasStatus(unit(s, "A-harmChainsaw-0"), "stun"));
 });
@@ -277,15 +280,15 @@ test("27/12 Titan Kay S1: ยั่วยุ 2 เทิร์น · Yellowscape
   assert.ok(v >= 4 && v % 2 === 0, `โล่ ${v}`);
 });
 
-test("27/12 Harm ยืดหด ลึงค์ไร้ล้ม: ฮีล 1 (+80% atk) ครั้งเดียว", () => {
+test("27/12 Harm ยืดหด ลึงค์ไร้ล้ม: ฮีล 1 (+110% atk) ครั้งเดียว", () => {
   let s = game(["harmStretch", "hiiro"], ["pangko"]);
   place(s, "A-harmStretch-0", { x: 7, y: 14 });
   place(s, "A-hiiro-1", { x: 7, y: 13 }).hp = 10;
   place(s, "B-pangko-0", { x: 7, y: 2 });
   s = run(s, { type: "skill", uid: "A-harmStretch-0", skillId: "harmStretch.ult3" });
-  assert.equal(unit(s, "A-hiiro-1").hp, 12.6);
+  assert.equal(unit(s, "A-hiiro-1").hp, 13.2);
   s = skipRound(s);
-  assert.equal(unit(s, "A-hiiro-1").hp, 12.6, "รอบถัดไปไม่ฮีลซ้ำ");
+  assert.equal(unit(s, "A-hiiro-1").hp, 13.2, "รอบถัดไปไม่ฮีลซ้ำ");
 });
 
 // ปังโกะ ult ขอบวง 7×7 (วงกลางที่ 7,10 → ขอบ x 4/10, y 7/13)
