@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import type { GameState, Pos, Side } from "../../core/types";
 import type { Highlights } from "../BoardView";
+import { LOTUS, lotusPick } from "../fx/godGenerator";
 import { hasIcon } from "../icons";
 import { clearMat, shade, TEAM_COLOR, TOP, world } from "./layout";
 import type { LabelTextures } from "./textures";
@@ -93,12 +94,12 @@ export class Markers {
   }
 
   /** เลขนับถอยหลังกลางวง: เหลืออีกกี่เทิร์น */
-  turnNumber(p: Pos, left: number): void {
+  turnNumber(p: Pos, left: number, h = TOP + 0.12, scale = 0.55): void {
     const s = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: this.labels.turns(left), depthTest: false, transparent: true }),
     );
-    s.position.copy(world(p, TOP + 0.12));
-    s.scale.setScalar(0.55);
+    s.position.copy(world(p, h));
+    s.scale.setScalar(scale);
     s.renderOrder = 5; // ใต้รูปหน้า/เลือด (6)
     this.group.add(s);
   }
@@ -121,8 +122,11 @@ export class Markers {
     }
     for (const p of hl.attackRange ?? []) this.mark(p, "#ff3b30", 0.2);
     for (const p of hl.plantPick ?? []) {
-      this.mark(p, "#6a994e", 0.5);
-      this.icon(p, "seed");
+      this.mark(p, LOTUS, 0.55, TOP + 0.02, 0.9);
+      this.outline(p, "#a8326f");
+      const bud = lotusPick();
+      bud.position.copy(world(p, TOP + 0.2));
+      this.group.add(bud);
     }
     for (const p of hl.spawnPick ?? []) {
       this.mark(p, "#2ecc71", 0.45);

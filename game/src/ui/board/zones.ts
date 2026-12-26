@@ -101,7 +101,7 @@ export class ZoneModels {
 
   private paintFloor(z: Zone, state: GameState): void {
     // เมล็ด: ตัวเลขรอบที่เหลือก่อนบาน
-    if (z.kind === "seed") this.markers.icon(z.center, String(z.growIn), TOP + 0.95, 0.3);
+    if (z.kind === "seed") this.markers.turnNumber(z.center, z.growIn ?? 0, TOP + 0.75, 0.42);
     const color = FLOOR[z.kind];
     if (!color) return;
     const rx = z.rx ?? z.radius;

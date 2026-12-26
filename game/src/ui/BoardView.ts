@@ -271,9 +271,9 @@ export class BoardView {
       ctx.strokeRect(s.x * TILE + 2.5, s.y * TILE + 2.5, TILE - 5, TILE - 5);
     }
     for (const p of hl.plantPick ?? []) {
-      this.tileMark(p, "rgba(106,153,78,0.45)", 2);
+      this.tileMark(p, "rgba(255,143,200,0.6)", 2);
       const s = this.toScreen(p);
-      drawIcon(ctx, "seed", s.x * TILE + TILE / 2, s.y * TILE + TILE / 2, 18, "#2d6a4f", "#fff");
+      drawIcon(ctx, "bloom", s.x * TILE + TILE / 2, s.y * TILE + TILE / 2, 18, "#a8326f", "#fff");
     }
     for (const p of hl.spawnPick ?? []) {
       this.tileMark(p, "rgba(46,204,113,0.55)", 2);

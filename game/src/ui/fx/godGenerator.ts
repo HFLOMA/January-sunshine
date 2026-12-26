@@ -299,6 +299,20 @@ export function lotusBudDeco(grow: number): Deco {
   );
 }
 
+let pickModel: THREE.Group | undefined;
+/** ป้าย "วางเมล็ดช่องนี้ได้": ดอกบัวตูมลอยเหนือช่อง (ใช้โมเดลเดียวซ้ำทุกช่อง) */
+export function lotusPick(): THREE.Group {
+  if (!pickModel) {
+    const { g, open } = lotus(lotusMats());
+    open(0.12);
+    g.children[0].visible = false; // ไม่เอาใบบัว จะได้ไม่เหมือนอันที่วางไปแล้ว
+    g.scale.setScalar(0.85);
+    pickModel = new THREE.Group();
+    pickModel.add(g);
+  }
+  return pickModel.clone();
+}
+
 /** ดอกไม้ของ God:Generator ที่อยู่บนกระดาน: ดอกบัวบาน ส่ายช้า ๆ + แสงชมพูที่พื้น (ขนาดตามรัศมีพื้นที่) */
 export function lotusDeco(radius: number): Deco {
   const m = lotusMats();

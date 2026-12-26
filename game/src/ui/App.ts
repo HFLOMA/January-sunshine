@@ -911,7 +911,7 @@ export class App {
       can("move") && `<i class="sw sw-move"></i> กดช่องเขียว = เดิน`,
       can("attack") && `<i class="sw sw-attack"></i> กดศัตรูกรอบแดง = ตี`,
       sel && sel.pos && isPending(s, sel) && `${ico("tap")} กดตัวเองซ้ำ = เมนู (สกิล / ไอเทม / จบตา)`,
-      this.mode === "plant" && `${ico("seed")} กดช่องที่มีรูปเมล็ด = วาง (${sel?.stacks.seeds ?? 0}) · คลิกขวา = ข้าม`,
+      this.mode === "plant" && `${ico("bloom")} กดช่องสีชมพู = วางเมล็ด (${sel?.stacks.seeds ?? 0}) · คลิกขวา = ข้าม`,
     ].filter(Boolean);
     $("actions").innerHTML =
       this.myTurn() && sel
