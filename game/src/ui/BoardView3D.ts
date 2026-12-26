@@ -13,7 +13,7 @@ import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 import type { Highlights } from "./BoardView";
 import { Ambient, WIND, windMaterial, type AmbientSpots } from "./ambient";
 import { FxLayer, pantyOrbit, stormDeco, lotusDeco, PANGKO_JUMP, goldAura, rootChains, stunStars, type Deco, MESU_DASH, snakeEye, hairSnakes, mugOrbit, healMotes, boozeSwirl,
-  type HitStyle, lotusBudDeco, snowFieldDeco, dollDeco, shadowDeco, iceBlock, frostAura, charmHalo, buffAura, LING_COLORS } from "./skillFx";
+  type HitStyle, lotusBudDeco, snowFieldDeco, goldRingDeco, dollDeco, shadowDeco, iceBlock, frostAura, charmHalo, buffAura, LING_COLORS } from "./skillFx";
 
 /** ความสูงผิวช่องที่เดินได้ */
 const TOP = 0.5;
@@ -750,6 +750,12 @@ export class BoardView3D {
     this.loop();
   }
 
+  /** ศัตรูแตะขอบวงของปังโกะ */
+  ringHitFx(at: Pos): void {
+    this.fxl.pangkoRingHit(at);
+    this.loop();
+  }
+
   /** เอฟเฟกต์เฉพาะสกิล · คืน false ถ้าสกิลนี้ยังไม่มี (ให้ใช้ช่องกะพริบแทน) */
   skillFx(e: { uid: string; skillId: string; tiles: Pos[]; from?: Pos; target?: Pos }, land?: Pos, opts: { hits?: Pos[]; frenzy?: boolean } = {}): boolean {
     const from = e.from;
@@ -996,16 +1002,15 @@ export class BoardView3D {
         this.icon(z.center, String(z.growIn), TOP + 0.95, 0.3);
         continue;
       }
-      if (z.kind === "shadow") continue;
+      if (z.kind === "shadow" || z.kind === "ring") continue; // วาดเป็นโมเดลข้างล่าง
       // ดอกไม้ = ชมพูบัว (ตามม็อกอัป) · เกล็ดหิมะ = ฟ้าน้ำแข็ง · ตุ๊กตา = ม่วงคำสาป
-      const color = z.kind === "storm" ? "#f08cbc" : z.kind === "snow" ? "#9fd8f5" : z.kind === "doll" ? "#a884d6" : z.kind === "ring" ? "#ffc300" : "#ff8fc8";
+      const color = z.kind === "storm" ? "#f08cbc" : z.kind === "snow" ? "#9fd8f5" : z.kind === "doll" ? "#a884d6" : "#ff8fc8";
       const rx = z.rx ?? z.radius;
       const ry = z.ry ?? z.radius;
       for (let dy = -ry; dy <= ry; dy++)
         for (let dx = -rx; dx <= rx; dx++) {
-          if (z.kind === "ring" && Math.max(Math.abs(dx), Math.abs(dy)) !== z.radius) continue; // เฉพาะขอบ
           const p = { x: z.center.x + dx, y: z.center.y + dy };
-          if (p.x >= 0 && p.y >= 0 && p.x < state.width && p.y < state.height) this.mark(p, color, z.kind === "ring" ? 0.55 : 0.32);
+          if (p.x >= 0 && p.y >= 0 && p.x < state.width && p.y < state.height) this.mark(p, color, 0.32);
         }
     }
 
@@ -1028,7 +1033,7 @@ export class BoardView3D {
     // เกล็ดหิมะ / ตุ๊กตา / เงา: สร้างตามชนิด+ขนาด · ย้ายแบบนุ่ม ๆ (ตุ๊กตาเดินได้)
     const zAlive = new Set<number>();
     for (const z of state.zones) {
-      if (z.kind !== "snow" && z.kind !== "doll" && z.kind !== "shadow" && z.kind !== "seed") continue;
+      if (z.kind !== "snow" && z.kind !== "doll" && z.kind !== "shadow" && z.kind !== "seed" && z.kind !== "ring") continue;
       zAlive.add(z.id);
       const key = z.kind === "seed" ? `seed:${z.growIn}` : `${z.kind}:${z.rx ?? z.radius}:${z.ry ?? z.radius}`;
       let rec = this.zoneDecos.get(z.id);
@@ -1036,6 +1041,7 @@ export class BoardView3D {
       if (rec && rec.key !== key) { this.scene.remove(rec.d); rec.d.userData.dispose(); rec = undefined; }
       if (!rec) {
         const d = z.kind === "snow" ? snowFieldDeco(z.rx ?? 1, z.ry ?? 1)
+          : z.kind === "ring" ? goldRingDeco(z.center, z.radius)
           : z.kind === "doll" ? dollDeco()
           : z.kind === "seed" ? lotusBudDeco(Math.max(0, Math.min(1, 1 - (z.growIn ?? 3) / 3)))
           : shadowDeco();
@@ -1045,6 +1051,7 @@ export class BoardView3D {
         this.scene.add(d);
       }
       rec.d.userData.to = to;
+      rec.d.userData.armed = !!z.armed;
     }
     for (const [id, r] of this.zoneDecos) if (!zAlive.has(id)) { this.scene.remove(r.d); r.d.userData.dispose(); this.zoneDecos.delete(id); }
     for (const [id, d] of this.lotuses) if (!flowers.has(id)) { this.scene.remove(d); d.userData.dispose(); this.lotuses.delete(id); }

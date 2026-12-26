@@ -188,6 +188,8 @@ export type GameEvent =
   /** ตีปกติ (ภาพอย่างเดียว ให้กระดานเล่นท่าตี) · ตีป้อม = towerTeam */
   | { type: "attacked"; uid: string; from: Pos; to: Pos; hits: number; towerTeam?: TeamId }
   | { type: "damaged"; uid: string; amount: number; by: string; at: Pos; crit?: boolean }
+  /** แตะขอบวงของปังโกะ (ภาพอย่างเดียว) */
+  | { type: "ringHit"; uid: string; at: Pos }
   | { type: "healed"; uid: string; amount: number; at: Pos }
   | { type: "died"; uid: string }
   | { type: "respawned"; uid: string; at: Pos }

@@ -3,7 +3,7 @@
 // ทั้งหมดเป็นภาพอย่างเดียว ไม่ยุ่งกับกฎ · ยาวไม่เกินราว 1 วิ จะได้ไม่ถ่วงตาเดิน
 import * as THREE from "three";
 import type { Pos } from "../core/types";
-import { isWalkable } from "../data/map";
+import { MAP_HEIGHT, MAP_WIDTH, isWalkable } from "../data/map";
 
 export interface FxHost {
   scene: THREE.Scene;
@@ -1317,10 +1317,13 @@ export class FxLayer {
   }
 
   /** Ult complete aromatic: คลื่นทองวิ่งออกทีละวงจนสุด 7×7 · กรอบสี่เหลี่ยมขยาย · ฝุ่นทองหมุน · จอสั่น */
-  pangkoUlt(center: Pos, tiles: Pos[]): void {
+  pangkoUlt(center: Pos, _edge: Pos[]): void {
     const c = this.host.world(center, TOP);
     const STEP = 0.1;
     // ช่องเด้งเป็นสีทองตามระยะ (ทีละวง)
+    const tiles: Pos[] = [];
+    for (let y = center.y - 3; y <= center.y + 3; y++)
+      for (let x = center.x - 3; x <= center.x + 3; x++) if (isWalkable({ x, y })) tiles.push({ x, y });
     for (const p of tiles) {
       const d = Math.max(Math.abs(p.x - center.x), Math.abs(p.y - center.y));
       const m = flat(d % 2 ? GOLD : GOLD_LIGHT, 0);
@@ -1359,9 +1362,59 @@ export class FxLayer {
       fM.opacity = fade;
       fInk.opacity = 0.8 * fade;
     }, [fM, fInk]);
+    // ตราทองหมุนใต้เท้า: ดาว 8 แฉก (สี่เหลี่ยมซ้อน) + วงแหวน
+    const sM = flat(GOLD_DARK, 0);
+    const sL = flat(GOLD_LIGHT, 0);
+    const seal = new THREE.Group();
+    const sq = (r: number, m: THREE.Material, rot: number) => {
+      const q = new THREE.Mesh(new THREE.RingGeometry(r * 0.93, r, 4).rotateX(-Math.PI / 2), m);
+      q.rotation.y = rot;
+      seal.add(q);
+    };
+    sq(1, sM, 0); sq(1, sM, Math.PI / 4); sq(0.62, sL, 0); sq(0.62, sL, Math.PI / 4);
+    seal.add(new THREE.Mesh(new THREE.RingGeometry(1.0, 1.07, 48).rotateX(-Math.PI / 2), sM));
+    seal.position.copy(c).setY(TOP + 0.06);
+    this.add(seal, 1.1, (t) => {
+      seal.scale.setScalar(0.4 + 2 * ease(clamp01(t * 1.8)));
+      seal.rotation.y = t * 2.4;
+      const o = t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85;
+      sM.opacity = 0.9 * o;
+      sL.opacity = o;
+    }, [sM, sL]);
+    this.goldBeam(c, 0.42, 2.8, 0.75);
     this.glow(c.clone().setY(TOP + 0.5), 3.5, 0.4);
     this.dust(c, 36, 2.6, 1.1);
     this.host.shake(0.18);
+  }
+
+  /** เสาแสงทองพุ่งขึ้นจากพื้น */
+  private goldBeam(at: THREE.Vector3, r: number, h: number, dur: number): void {
+    const out = new THREE.MeshBasicMaterial({ map: curtainTexture(), color: GOLD, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    const core = flat(GOLD_LIGHT, 0.8);
+    const g = new THREE.Group();
+    const shell = new THREE.Mesh(beamGeo, out);
+    const inner = new THREE.Mesh(beamGeo, core);
+    inner.scale.set(0.35, 1, 0.35);
+    g.add(shell, inner);
+    g.position.copy(at).setY(TOP);
+    this.add(g, dur, (t) => {
+      const w = r * (t < 0.2 ? ease(t / 0.2) : 1 - 0.75 * ((t - 0.2) / 0.8));
+      g.scale.set(w, h * ease(clamp01(t * 3)), w);
+      g.rotation.y = t * 5;
+      out.opacity = 1 - t * t;
+      core.opacity = 0.8 * (1 - t);
+    }, [out, core]);
+  }
+
+  /** ศัตรูแตะขอบวง: เสาแสงทองพุ่ง + คลื่นวง + เศษทองกระเด็น */
+  pangkoRingHit(at: Pos): void {
+    const c = this.host.world(at, TOP);
+    this.goldBeam(c, 0.5, 2.2, 0.6);
+    this.ring(c, 0.2, 1.3, 0.45);
+    this.ring(c, 0.1, 0.9, 0.4, 0.1, GOLD_LIGHT);
+    this.glow(c.clone().setY(CHEST), 2.2, 0.35);
+    this.dust(c, 22, 1.1, 0.8);
+    this.host.shake(0.12);
   }
   // ======================================================================
   // 4 ตัวใหม่: Elisia · Ariana · Harm: chainsaw · Harm: ยืดหด
@@ -2037,6 +2090,160 @@ export function snowFieldDeco(rx: number, ry: number): Deco {
       q.b.scale.setScalar(0.045 * Math.sin(u * Math.PI));
     }
   }, [...m.all, fm]);
+}
+
+const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).translate(0, 0.5, 0);
+const gemGeo = new THREE.OctahedronGeometry(0.15);
+
+let curtainTex: THREE.CanvasTexture | null = null;
+/** ม่านแสง: ทึบที่พื้น จางขึ้นบน + ริ้วแสงแนวตั้ง (ต่อกันได้แนวนอน) */
+function curtainTexture(): THREE.CanvasTexture {
+  if (curtainTex) return curtainTex;
+  const W = 128, H = 64;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d")!;
+  const img = g.createImageData(W, H);
+  for (let x = 0; x < W; x++) {
+    const a = (x / W) * Math.PI * 2;
+    const wave = 0.5 + 0.25 * Math.sin(a * 2) + 0.15 * Math.sin(a * 5 + 1) + 0.1 * Math.sin(a * 9 + 2);
+    for (let y = 0; y < H; y++) {
+      const up = 1 - y / (H - 1); // 0 = พื้น
+      const o = clamp01(1 - up / (0.45 + 0.55 * wave)) ** 1.3;
+      const i = (y * W + x) * 4;
+      img.data.set([255, 235 + 20 * wave, 170 + 85 * (1 - up) * wave, 235 * o], i);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  curtainTex = new THREE.CanvasTexture(c);
+  curtainTex.wrapS = THREE.RepeatWrapping;
+  return curtainTex;
+}
+
+/**
+ * ขอบวง complete aromatic ของปังโกะ (ค้างบนพื้น อยู่กับที่): ช่องขอบปูทอง + ลายเพชรวิ่งวนรอบ · ม่านแสงไหลที่ขอบนอก
+ * · เสาทองยอดเพชร 4 มุม · ละอองหอมลอยขึ้น · ก่อนทำงาน (userData.armed) ม่านเตี้ยจาง พอจบตาปังโกะค่อยสูงสว่าง
+ * ส่วนที่เลยขอบกระดานไม่วาด
+ */
+export function goldRingDeco(center: Pos, r: number): Deco {
+  const tileM = flat(GOLD, 0.4);
+  const gemM = flat(GOLD_LIGHT, 0.95);
+  const railM = toon(GOLD);
+  const darkM = toon(GOLD_DARK);
+  const lightM = toon(GOLD_LIGHT);
+  const ink = inkMat();
+  const tex = curtainTexture().clone();
+  const wallM = new THREE.MeshBasicMaterial({ map: tex, color: "#ffae00", transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const g = new THREE.Group();
+
+  // ช่องขอบเรียงตามเข็ม → ลายเพชรสว่างไล่กันเป็นวง
+  const gems: { m: THREE.Mesh; i: number }[] = [];
+  const side = r * 2;
+  for (let i = 0; i < side * 4; i++) {
+    const k = i % side;
+    const [dx, dz] = [[-r + k, -r], [r, -r + k], [r - k, r], [-r, r - k]][Math.floor(i / side)];
+    if (!isWalkable({ x: center.x + dx, y: center.y + dz })) continue;
+    const t = new THREE.Mesh(tileGeo, tileM);
+    t.position.set(dx, 0.01, dz);
+    t.renderOrder = 2;
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.27, 4).rotateX(-Math.PI / 2), gemM);
+    m.position.set(dx, 0.02, dz);
+    m.renderOrder = 3;
+    g.add(t, m);
+    gems.push({ m, i });
+  }
+
+  // ขอบนอก: ราง + ม่านแสง ตัดที่ขอบกระดาน
+  const e = r + 0.5;
+  const x0 = Math.max(-e, -0.5 - center.x), x1 = Math.min(e, MAP_WIDTH - 0.5 - center.x);
+  const z0 = Math.max(-e, -0.5 - center.y), z1 = Math.min(e, MAP_HEIGHT - 0.5 - center.y);
+  const walls: THREE.Mesh[] = [];
+  const edge = (ax: number, az: number, bx: number, bz: number) => {
+    const len = Math.abs(bx - ax) + Math.abs(bz - az);
+    const horiz = az === bz;
+    const bar = outlined(cubeGeo, railM, ink, 1);
+    bar.children[0].scale.set(1 + 0.05 / len, 1.5, 1.5);
+    bar.scale.set(len, 0.07, 0.08);
+    const geo = new THREE.PlaneGeometry(len, 1).translate(0, 0.5, 0)
+      .rotateX((horiz ? az : ax) > 0 ? 1.25 : -1.25); // เอนออกนอกวง กล้องมองจากบนจะได้เห็นม่าน
+    const uv = geo.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * len / 3.5);
+    const wall = new THREE.Mesh(geo, wallM);
+    wall.renderOrder = 4;
+    for (const o of [bar, wall]) {
+      o.position.set((ax + bx) / 2, 0.03, (az + bz) / 2);
+      if (!horiz) o.rotation.y = Math.PI / 2;
+      g.add(o);
+    }
+    walls.push(wall);
+  };
+  if (z0 === -e) edge(x0, z0, x1, z0);
+  if (z1 === e) edge(x0, z1, x1, z1);
+  if (x0 === -e) edge(x0, z0, x0, z1);
+  if (x1 === e) edge(x1, z0, x1, z1);
+
+  // เสา 4 มุม + เพชรลอย
+  const posts: { p: THREE.Group; gem: THREE.Group }[] = [];
+  for (const [x, z] of [[-e, -e], [e, -e], [e, e], [-e, e]]) {
+    if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+    const p = new THREE.Group();
+    const part = (w: number, h: number, y: number, m: THREE.Material) => {
+      const b = outlined(new THREE.BoxGeometry(w, h, w), m, ink, 1.14);
+      b.position.y = y;
+      p.add(b);
+    };
+    part(0.36, 0.12, 0.06, darkM);
+    part(0.2, 0.56, 0.4, railM);
+    part(0.3, 0.09, 0.72, darkM);
+    const gem = outlined(gemGeo, lightM, ink, 1.2);
+    p.add(gem);
+    p.position.set(x, 0, z);
+    g.add(p);
+    posts.push({ p, gem });
+  }
+
+  // ละอองหอม: ลอยขึ้นพลิ้วตามแนวขอบ
+  const bits = Array.from({ length: 22 }, (_, i) => {
+    const b = new THREE.Mesh(cubeGeo, i % 3 ? lightM : railM);
+    const s = (Math.random() * 2 - 1) * e;
+    const [x, z] = [[s, -e], [e, s], [s, e], [-e, s]][i % 4];
+    b.visible = x >= x0 && x <= x1 && z >= z0 && z <= z1;
+    g.add(b);
+    return { b, x, z, ph: Math.random(), sp: 0.22 + Math.random() * 0.2 };
+  });
+
+  g.position.y = TOP + 0.02;
+  let born = 0, last = 0, power = 0;
+  return deco(g, (sec) => {
+    if (!born) born = last = sec;
+    const dt = Math.min(0.1, sec - last);
+    last = sec;
+    // โผล่ตามคลื่นทองของท่าร่าย (ถึงขอบราว 0.35 วิ)
+    const grow = ease(clamp01((sec - born - 0.3) / 0.45));
+    power += ((g.userData.armed ? 1 : 0) - power) * Math.min(1, dt * 4);
+    const breath = 0.5 + 0.5 * Math.sin(sec * 2.4);
+    tex.offset.x = sec * 0.07;
+    for (const w of walls) w.scale.y = Math.max(0.001, grow * (0.4 + 0.75 * power + 0.08 * breath));
+    wallM.opacity = grow * (0.5 + 0.5 * power);
+    tileM.opacity = grow * (0.22 + 0.2 * power + 0.06 * breath);
+    gemM.opacity = grow * (0.55 + 0.4 * power);
+    for (const q of gems) {
+      const wave = Math.max(0, Math.sin(sec * 3 - (q.i / (side * 4)) * Math.PI * 6)) ** 3;
+      q.m.scale.setScalar(0.7 + 0.55 * wave * (0.4 + 0.6 * power));
+    }
+    posts.forEach((q, i) => {
+      q.p.scale.setScalar(Math.max(0.001, grow));
+      q.gem.position.y = 1.02 + 0.06 * Math.sin(sec * 2 + i * 1.5);
+      q.gem.rotation.y = sec * (0.8 + power);
+    });
+    for (const q of bits) {
+      const u = (sec * q.sp + q.ph) % 1;
+      q.b.position.set(q.x + Math.sin(sec * 1.3 + q.ph * 9) * 0.14, 0.1 + u * 1.3, q.z + Math.cos(sec * 1.1 + q.ph * 7) * 0.14);
+      q.b.rotation.set(sec * 2 + q.ph * 6, sec + q.ph * 4, 0);
+      q.b.scale.setScalar(grow * (0.4 + 0.6 * power) * 0.075 * Math.sin(u * Math.PI));
+    }
+  }, [tileM, gemM, railM, darkM, lightM, ink, wallM]);
 }
 
 /** ตุ๊กตาคำสาปของ Ariana: ตุ๊กตาผ้าม่วง ตากระดุม รอยเย็บ ลอยโยกเยก + วงม่วงที่พื้น */

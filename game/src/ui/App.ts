@@ -388,6 +388,8 @@ export class App {
         this.boards().forEach((b) => { if ("attackFx" in b) b.attackFx(e, color, ranged, style); });
       } else if (e.type === "damaged") {
         this.boards().forEach((b) => b.floatText(e.at, `-${e.amount}${e.crit ? "!" : ""}`, e.crit ? "#f77f00" : "#d62828", e.crit ? 20 : 16));
+      } else if (e.type === "ringHit") {
+        this.boards().forEach((b) => { if ("ringHitFx" in b) b.ringHitFx(e.at); else b.flash([e.at], "#ffc533"); });
       } else if (e.type === "healed") {
         this.boards().forEach((b) => b.floatText(e.at, `+${e.amount}`, "#2a9d8f"));
       } else if (e.type === "turnStarted") {

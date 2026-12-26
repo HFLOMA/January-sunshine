@@ -484,6 +484,7 @@ function ringCheck(ctx: Ctx, walked: Pos[]): void {
       if (!touched) continue;
       z.hit!.push(u.uid);
       log(ctx, `{i:pangkoAromatic} ${nameOf(u)} แตะขอบวงของ ${nameOf(owner)}`);
+      ctx.events.push({ type: "ringHit", uid: u.uid, at: { ...u.pos } });
       dealDamage(ctx, owner, u, z.dmg ?? 0);
       if (u.pos) addStatus(ctx, u, "stun", 2, { fresh: false });
     }
