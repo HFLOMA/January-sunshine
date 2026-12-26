@@ -7,6 +7,7 @@ import {
 } from "../core/effects";
 import { RULES, distance } from "../core/rules";
 import { CHARACTERS } from "./characters";
+import { isWalkable } from "./map";
 import type { ActionKind, GameState, Pos, Status, TeamId, Unit, Zone } from "../core/types";
 
 export interface SkillCtx extends Ctx {
@@ -539,21 +540,10 @@ export const godGenerator: Kit = {
     },
     {
       id: "godGenerator.s2", name: "กำเนิดจักรวาล", mana: 0, cooldown: 3, moves: true,
-      targets(ctx) {
-        // พุ่งตรงได้ 4 ทิศ ไม่เกิน 3 ช่อง (ผ่านช่องว่างเท่านั้น)
-        const me = ctx.unit.pos!;
-        const out: Pos[] = [];
-        for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]])
-          for (let i = 1; i <= 3; i++) {
-            const p = { x: me.x + dx * i, y: me.y + dy * i };
-            if (!isFree(ctx.state, p)) break;
-            out.push(p);
-          }
-        return out;
-      },
+      targets: (ctx) => dashTiles(ctx, 3),
       area: (ctx, t) => (t ? line(ctx, t) : []),
       short: "พุ่ง ทำเมล็ดโตเร็ว · 3 ช่อง",
-      desc: "พุ่งตรงไปทางไหนก็ได้ไม่เกิน 3 ช่อง เมล็ดรอบ ๆ ทางที่พุ่งผ่านโตเร็วขึ้น 2 รอบ",
+      desc: "พุ่งตรงไปทางไหนก็ได้ไม่เกิน 3 ช่อง (ทะลุตัวละครได้) เมล็ดรอบ ๆ ทางที่พุ่งผ่านโตเร็วขึ้น 2 รอบ",
       cast(ctx, target) {
         const path = [ctx.unit.pos!, ...line(ctx, target!)];
         ctx.unit.walked.push(...path);
@@ -750,10 +740,10 @@ export function snowCast(ctx: SkillCtx, target: Pos): void {
     addZone(ctx, { kind: "snow", center: target, radius: 1, rx: 1, ry: 1, layers: 1, turnsLeft: SNOW_TURNS });
     z = ctx.state.zones[ctx.state.zones.length - 1];
   }
-  // ไฟล์ตัวละคร 2569-12-27: 2 (+10% atk) · ร่ายซ้ำ 117% + 6% ต่อ atk
-  // ⚠️ คิดเป็นชั้นละ +(17% + 6% ต่อ atk) ของดาเมจครั้งแรก (บวกแบบเส้นตรง ไม่ทบต้น)
+  // ไฟล์ตัวละคร 2569-12-27: 2 (+10% atk) · ร่ายซ้ำ 116% + 6% ต่อ atk (เพื่อนยืนยัน 116)
+  // ⚠️ คิดเป็นชั้นละ +(16% + 6% ต่อ atk) ของดาเมจครั้งแรก (บวกแบบเส้นตรง ไม่ทบต้น)
   const atk = stats(ctx.unit).atk;
-  const raw = (2 + 0.1 * atk) * (1 + (0.17 + 0.06 * atk) * ((z.layers ?? 1) - 1));
+  const raw = (2 + 0.1 * atk) * (1 + (0.16 + 0.06 * atk) * ((z.layers ?? 1) - 1));
   const hit = ctx.state.units.filter((u) => u.pos && u.team !== ctx.unit.team && footprint(u).some((q) => zoneHas(z!, q)));
   for (const e of hit) {
     dealDamage(ctx, ctx.unit, e, raw);
@@ -801,7 +791,7 @@ export const elisha: Kit = {
       // ult: ตีปกติกลายเป็น snowflakes → ใช้ act "สกิล" ไปแล้วก็ใช้ act "ตี" ร่ายได้อีกครั้ง
       actionFor: (ctx) => (hasStatus(ctx.unit, "iceQueen") && ctx.unit.actionsUsed.includes("skill") ? "attack" : "skill"),
       short: "เกล็ดหิมะ 3×3 · ร่ายซ้ำรวมกันขยาย · ไกล 3",
-      desc: "วงเวทย์เกล็ดหิมะ 3×3 ไกลไม่เกิน 3 ช่อง ดาเมจ 2 (+10% atk) · ร่ายซ้ำทับพื้นที่เดิม รวมกันขยาย 3×5 → 5×5 → … → 9×9 (สูงสุด 8 ชั้น) แรงขึ้นชั้นละ 17% (+6% ต่อ atk) · ไม่เติม 5 เทิร์นหายไป",
+      desc: "วงเวทย์เกล็ดหิมะ 3×3 ไกลไม่เกิน 3 ช่อง ดาเมจ 2 (+10% atk) · ร่ายซ้ำทับพื้นที่เดิม รวมกันขยาย 3×5 → 5×5 → … → 9×9 (สูงสุด 8 ชั้น) แรงขึ้นชั้นละ 16% (+6% ต่อ atk) · ไม่เติม 5 เทิร์นหายไป",
       cast: (ctx, target) => snowCast(ctx, target!),
     },
     {
@@ -872,15 +862,15 @@ export function dollTick(ctx: SkillCtx, zone: Zone): void {
   for (const e of hit) dealDamage(ctx, ctx.unit, e, 2 + stats(ctx.unit).atk * 0.3);
 }
 
-/** ทางพุ่ง 4 ทิศ ไม่เกิน n ช่อง ผ่านช่องว่างเท่านั้น */
+/** ช่องที่พุ่งไปลงได้ 4 ทิศ ไม่เกิน n ช่อง · patch v0.4: ทะลุตัวละครได้ แต่ห้ามลงทับ · น้ำ/ป้อมยังกั้น */
 function dashTiles(ctx: SkillCtx, n: number): Pos[] {
   const me = ctx.unit.pos!;
   const out: Pos[] = [];
   for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]])
     for (let i = 1; i <= n; i++) {
       const p = { x: me.x + dx * i, y: me.y + dy * i };
-      if (!isFree(ctx.state, p)) break;
-      out.push(p);
+      if (isFree(ctx.state, p)) out.push(p);
+      else if (!isWalkable(p) || !unitOn(ctx, p)) break;
     }
   return out;
 }
@@ -917,7 +907,7 @@ export const ariana: Kit = {
       targets: (ctx) => dashTiles(ctx, 3),
       area: (ctx, t) => (t ? [...line(ctx, t), ...square(ctx, t, 1)] : []),
       short: "ทิ้งเงาข้างหลัง พุ่ง 3 ช่อง ดาเมจรอบตัว",
-      desc: "ทิ้งเงาไว้ด้านหลัง 2 ช่อง แล้วพุ่งไปด้านหน้าไม่เกิน 3 ช่อง ศัตรู 3×3 รอบจุดที่ลงโดน 3 (+50% atk) · กลับไปที่เงาได้ (ปุ่ม +) ถึงรอบหน้า",
+      desc: "ทิ้งเงาไว้ด้านหลัง 2 ช่อง แล้วพุ่งไปด้านหน้าไม่เกิน 3 ช่อง (ทะลุตัวละครได้) ศัตรู 3×3 รอบจุดที่ลงโดน 3 (+50% atk) · กลับไปที่เงาได้ (ปุ่ม +) ถึงรอบหน้า",
       cast(ctx, target) {
         const from = ctx.unit.pos!;
         const dx = Math.sign(target!.x - from.x);

@@ -231,7 +231,7 @@ test("Harm ยืดหด passive: อยู่กับ Harm ตัวอื�
 
 // ---------- ไฟล์ตัวละครฉบับ 2569-12-27 ----------
 
-test("27/12 Elisia: snowflakes 2 (+10% atk) · ชั้น 2 = 129%", () => {
+test("27/12 Elisia: snowflakes 2 (+10% atk) · ชั้น 2 = 128%", () => {
   let s = game(["elisha"], ["hiiro"]); // hiiro def 0
   place(s, "A-elisha-0", { x: 7, y: 12 });
   place(s, "B-hiiro-0", { x: 7, y: 10 });
@@ -240,7 +240,7 @@ test("27/12 Elisia: snowflakes 2 (+10% atk) · ชั้น 2 = 129%", () => {
   assert.equal(unit(s, "B-hiiro-0").hp, 17.8); // 2 + 0.1×2 = 2.2
   s = skipRound(s);
   s = run(s, cast);
-  assert.equal(unit(s, "B-hiiro-0").hp, 15); // 2.2 × (1 + 0.17 + 0.06×2) = 2.8
+  assert.equal(unit(s, "B-hiiro-0").hp, 15); // 2.2 × (1 + 0.16 + 0.06×2) = 2.8
 });
 
 test("27/12 Elisia ult: โล่ 10 ทุกเทิร์น ไม่ทบเกิน 10 · มานาไม่เพิ่มพิเศษ · เผาตัวเองทะลุโล่", () => {
