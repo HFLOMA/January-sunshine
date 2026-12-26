@@ -1,6 +1,7 @@
 // ฮิอิโระ: กางเกงใน
 import * as THREE from "three";
 import type { Pos } from "../../core/types";
+import type { Held, Prop } from "./held";
 import type { FxLayer } from "./layer";
 import { BIG_JUMP, CHEST, deco, type Deco, ease, flat, inkMat, outlined, TAU, tileGeo, toon, TOP } from "./shared";
 
@@ -124,20 +125,39 @@ export function hiiroS2(fx: FxLayer, from: Pos, land: Pos, tiles: Pos[]): void {
 }
 
 /** Ult ฮิอิโระ: ช่อง 5×5 เด้ง + กางเกงในระเบิดออกหมุนขึ้น (ตัวพายุที่ค้างอยู่คือ stormDeco) */
-export function hiiroUlt(fx: FxLayer, center: Pos, tiles: Pos[]): void {
+export function hiiroUlt(fx: FxLayer, center: Pos, tiles: Pos[], held: Held): void {
   const c = fx.host.world(center, TOP);
-  tileWave(fx, center, tiles, 0.6);
-  fx.ring(c, 0.4, 2.8, 0.6, 0, PINK);
-  pantyBurst(fx, c.clone().setY(TOP + 0.5), 12, 2.3, 1.0, 0, 1.5);
-  fx.glow(c.clone().setY(TOP + 0.6), 2.5, 0.35);
-  fx.host.shake(0.1);
+  // ขว้างสองตัวในมือไปกลางวง แล้วระเบิดเป็นพายุ
+  const T = 0.24;
+  held.act("cast", 0.5);
+  for (const i of [0, 1]) pantyThrow(fx, held, i, c.clone().setY(TOP + 0.5), c.clone().setY(TOP + 0.5), T, 0);
+  tileWave(fx, center, tiles, 0.6, T);
+  fx.ring(c, 0.4, 2.8, 0.6, T, PINK);
+  pantyBurst(fx, c.clone().setY(TOP + 0.5), 12, 2.3, 1.0, T, 1.5);
+  fx.glow(c.clone().setY(TOP + 0.6), 2.5, 0.35, T);
+  setTimeout(() => fx.host.shake(0.1), T * 1000);
 }
 
-/** ตีปกติ: ประชิด = ฟัน 1 ทีต่อ hit · ไกล = ยิงกระสุน · จบด้วยประกายที่เป้า */
-/** กางเกงในปลิวหมุนไปหาเป้า (ตีปกติฮิอิโระ) */
-export function pantyThrow(fx: FxLayer, from: THREE.Vector3, to: THREE.Vector3, dur: number, delay = 0, i = 0): void {
-  const { mats, band, ink, all } = pantyMats();
-  const p = panty(mats[(i * 2 + Math.floor(Math.random() * 6)) % mats.length], band, ink);
+/** สีของสองตัวที่ถืออยู่ในมือ (ซ้ายจอขาว ขวาจอดำ) */
+const HAND_COLORS = ["#ffffff", "#2a2a2e"];
+
+/** กางเกงในในมือข้างที่ i ปลิวหมุนไปหาเป้า (ตีปกติฮิอิโระ) · chest = จุดเริ่มสำรอง */
+export function pantyThrow(
+  fx: FxLayer,
+  held: Held,
+  i: number,
+  chest: THREE.Vector3,
+  to: THREE.Vector3,
+  dur: number,
+  delay = 0,
+): void {
+  const from = held.at(i) ?? chest;
+  held.use(i, dur + 0.2, delay);
+  const cloth = toon(HAND_COLORS[i % 2]);
+  const band = toon(i % 2 ? "#4a4a50" : "#eeeeee");
+  const ink = inkMat();
+  const all = [cloth, band, ink];
+  const p = panty(cloth, band, ink);
   p.scale.setScalar(1.7);
   const g = new THREE.Group();
   g.add(p);
@@ -162,17 +182,20 @@ export function stormMove(fx: FxLayer, to: Pos): void {
   pantyBurst(fx, c.clone().setY(TOP + 0.4), 5, 1.2, 0.6, 0, 0.8);
 }
 
-/** บัฟ S1 ฮิอิโระ: กางเกงใน 2 ตัวลอยวนข้างตัว */
+/** บัฟ S1 ฮิอิโระ: กางเกงใน 2 ตัวในมือลอยขึ้นมาวนรอบตัว */
 export function pantyOrbit(h: number): Deco {
-  const { mats, band, ink, all } = pantyMats();
+  const mats = HAND_COLORS.map((c) => toon(c));
+  const band = toon("#dddddd");
+  const ink = inkMat();
   const g = new THREE.Group();
   const ps = [0, 1].map((i) => {
-    const p = panty(mats[i ? 1 : 5], band, ink);
+    const p = panty(mats[i], band, ink);
     p.scale.setScalar(1.3);
     g.add(p);
     return p;
   });
   g.position.y = h - 0.1;
+  g.userData.props = ps.map((p): Prop => ({ parts: [p], tip: p }));
   return deco(
     g,
     (sec) => {
@@ -182,7 +205,7 @@ export function pantyOrbit(h: number): Deco {
         p.rotation.set(-0.7, 0, Math.sin(sec * 4 + i) * 0.35);
       });
     },
-    all,
+    [...mats, band, ink],
   );
 }
 

@@ -1,6 +1,7 @@
 // Ariana: คำสาปม่วง กรงเล็บ ตุ๊กตา เงา
 import * as THREE from "three";
 import type { Pos } from "../../core/types";
+import type { Held } from "./held";
 import type { FxLayer } from "./layer";
 import { CHEST, clamp01, cubeGeo, DASH, deco, type Deco, ease, flat, inkMat, outlined, TAU, toon, TOP } from "./shared";
 
@@ -72,9 +73,11 @@ export function claw(fx: FxLayer, at: THREE.Vector3, delay = 0): void {
 }
 
 /** S1 Ariana: ควันม่วงพวยพุ่ง → ตุ๊กตาร่วงลงกลางวง (ตัวตุ๊กตาที่ค้างคือ dollDeco) */
-export function arianaDoll(fx: FxLayer, from: Pos, center: Pos, tiles: Pos[]): void {
+export function arianaDoll(fx: FxLayer, from: Pos, center: Pos, tiles: Pos[], held: Held): void {
   const c = fx.host.world(center, TOP);
-  fx.bolt(fx.host.world(from, CHEST), c.clone().setY(TOP + 0.6), CURSE, 0.22);
+  const chest = fx.host.world(from, CHEST);
+  held.act("cast", 0.6, c.clone().sub(chest).setY(0));
+  fx.bolt(held.at(0) ?? chest, c.clone().setY(TOP + 0.6), CURSE, 0.22);
   fx.smoke(c, 8, 0.2);
   fx.tileFlash(center, tiles, [CURSE, CURSE_LIGHT], 0.6, 0.22);
   fx.ring(c, 0.3, 1.6, 0.45, 0.22, CURSE);
@@ -82,7 +85,8 @@ export function arianaDoll(fx: FxLayer, from: Pos, center: Pos, tiles: Pos[]): v
 }
 
 /** S2 Ariana: เงาดำที่จุดเดิม → พุ่ง → วงฟันม่วงรอบจุดที่ลง */
-export function arianaShadow(fx: FxLayer, from: Pos, land: Pos, tiles: Pos[]): void {
+export function arianaShadow(fx: FxLayer, from: Pos, land: Pos, tiles: Pos[], held: Held): void {
+  held.act("spin", DASH.time + 0.4);
   const a = fx.host.world(from, TOP);
   const b = fx.host.world(land, TOP);
   fx.smoke(a, 6);
@@ -110,10 +114,11 @@ export function arianaReturn(fx: FxLayer, from: Pos, to: Pos): void {
 }
 
 /** Ult Ariana: ด้ายคำสาปพุ่งไปพันเป้า + ตาแดงวาบ */
-export function arianaUlt(fx: FxLayer, from: Pos, target: Pos): void {
+export function arianaUlt(fx: FxLayer, from: Pos, target: Pos, held: Held): void {
   const a = fx.host.world(from, CHEST);
   const b = fx.host.world(target, CHEST);
-  for (let i = 0; i < 3; i++) fx.bolt(a, b, i === 1 ? "#e63946" : CURSE, 0.3, i * 0.06);
+  held.act("cast", 0.7, b.clone().sub(a));
+  for (let i = 0; i < 3; i++) fx.bolt(held.at(i) ?? a, b, i === 1 ? "#e63946" : CURSE, 0.3, i * 0.06);
   fx.ring(fx.host.world(target, TOP), 0.2, 1.1, 0.5, 0.3, CURSE);
   fx.ring(fx.host.world(target, TOP), 0.2, 0.8, 0.5, 0.45, "#e63946");
   fx.smoke(fx.host.world(target, TOP), 6, 0.3);

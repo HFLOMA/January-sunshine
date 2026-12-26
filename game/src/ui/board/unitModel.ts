@@ -39,8 +39,10 @@ export interface UnitObj {
   stone?: boolean;
   /** ท่าตี: พุ่งไปหาเป้าแล้วกลับ (ประชิด) / ถอยนิดนึง (ยิงไกล) · ท่าโดนตี: สะดุ้งถอยหลัง */
   jolt?: { dir: THREE.Vector3; t0: number; hits: number; amp: number; delay: number };
-  /** เงยหน้ากระดกเบียร์ (เยลโลว์สเคป S1/S2): เวลาเริ่ม */
-  chug?: number;
+  /** ท่าที่กำลังทำ (ฟัน ขว้าง ดื่ม ...) · yaw = หันไปทางนี้ */
+  act?: { name: string; t0: number; dur: number; yaw?: number; reps: number };
+  /** ของบนตัวที่ถูกใช้ไป (ซ่อนไว้จนกว่าจะกลับมา) */
+  away: { parts: THREE.Object3D[]; from: number; until: number }[];
   /** โมเดลมอนป่า (ปูหิน/เห็ด/zuse): หายใจ ขยับก้าม/หมวก สะดุ้งตอนโดนตี */
   beast?: THREE.Group;
   /** ท่ายืนประจำตัว + เวลาของตัวเอง (หยุดเดินตอนโดน stun/แช่แข็ง/หิน) */
@@ -139,6 +141,7 @@ export function makeUnit(u: Unit): UnitObj {
     hopTime: HOP.time,
     hopHeight: HOP.height,
     land: 0,
+    away: [],
     decos: new Map(),
   };
 }

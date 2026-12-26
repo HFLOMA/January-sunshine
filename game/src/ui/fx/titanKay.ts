@@ -1,6 +1,7 @@
 // Titan Kay: แส้ สายฟ้า เปลวไฟดำ
 import * as THREE from "three";
 import type { Pos } from "../../core/types";
+import type { Held } from "./held";
 import type { FxLayer } from "./layer";
 import { CHEST, clamp01, cubeGeo, deco, type Deco, ease, flat, glowSprite, TAU, toon, TOP, zigzag } from "./shared";
 import { whiteGlow } from "./textures";
@@ -9,8 +10,9 @@ import { whiteGlow } from "./textures";
 export const KAY_WHIP = 0.42;
 
 /** Titan Kay ตีปกติ: ฟาดแส้หมุนรอบตัว 1 รอบ · fire = แส้ไฟ (มีบัฟ Ult) · เรียกครั้งเดียวต่อการตี 1 ครั้ง */
-export function kayWhip(fx: FxLayer, from: Pos, radius: number, fire: boolean): void {
+export function kayWhip(fx: FxLayer, from: Pos, radius: number, fire: boolean, held: Held): void {
   const c = fx.host.world(from, TOP + 0.35);
+  const hand = held.at()?.sub(c); // ปลายด้ามแส้ในมือ
   const colors = fire ? ["#e8590c", "#ffa41b", "#ffd45e", "#c9401a"] : ["#4a2c1a", "#5b3822", "#3b2113", "#4a2c1a"];
   const mats = colors.map((x) => toon(x));
   const emberM = ["#ff7b1a", "#ffc53d"].map((x) => flat(x, 0.95));
@@ -23,7 +25,8 @@ export function kayWhip(fx: FxLayer, from: Pos, radius: number, fire: boolean): 
   g.position.copy(c);
   const at = (u: number) => {
     const r = radius * (0.35 + 0.65 * Math.min(1, u * 5)); // ออกจากมือแล้วกางเต็มวง
-    return new THREE.Vector3(Math.cos(a0 + u * SWEEP) * r, 0.05 * Math.sin(u * 22), Math.sin(a0 + u * SWEEP) * r);
+    const p = new THREE.Vector3(Math.cos(a0 + u * SWEEP) * r, 0.05 * Math.sin(u * 22), Math.sin(a0 + u * SWEEP) * r);
+    return hand ? hand.clone().lerp(p, Math.min(1, u * 9)) : p; // โคนแส้ต่อกับมือ
   };
   const seg = (SWEEP * radius) / N;
   const links = Array.from({ length: N }, (_, i) => {
@@ -67,7 +70,8 @@ export function kayWhip(fx: FxLayer, from: Pos, radius: number, fire: boolean): 
 }
 
 /** S1 Titan Kay (ยั่วยุ): คลื่นเสียงคำรามสีแดงไปตามแนว + ช่องแดงเด้ง */
-export function kayS1(fx: FxLayer, from: Pos, tiles: Pos[]): void {
+export function kayS1(fx: FxLayer, from: Pos, tiles: Pos[], held: Held): void {
+  held.act("roar", 0.8);
   const c = fx.host.world(from, TOP);
   for (let i = 0; i < 3; i++) fx.ring(c, 0.3, 2.2, 0.5, i * 0.12, "#e63946");
   fx.tileFlash(from, tiles, ["#e63946", "#ffb4a2"], 0.6, 0.1, 0.6);
@@ -76,7 +80,8 @@ export function kayS1(fx: FxLayer, from: Pos, tiles: Pos[]): void {
 }
 
 /** S2 Titan Kay (unstoppable): สายฟ้ากับประกายไฟระเบิดที่เท้า (ค้างต่อด้วย footSparks) */
-export function kayS2(fx: FxLayer, from: Pos): void {
+export function kayS2(fx: FxLayer, from: Pos, held: Held): void {
+  held.act("roar", 0.8);
   const c = fx.host.world(from, TOP);
   fx.dust(c, 18, 0.8, 0.8, 0, ["#ff8c1a", "#ffd45e", "#fff3c4"]);
   fx.ring(c, 0.3, 1.3, 0.45, 0, "#ffa41b");
@@ -86,7 +91,8 @@ export function kayS2(fx: FxLayer, from: Pos): void {
 }
 
 /** Ult Titan Kay (ล้างบาง): เปลวดำม่วงระเบิดออก (ค้างต่อด้วย darkFlames) */
-export function kayUlt(fx: FxLayer, from: Pos): void {
+export function kayUlt(fx: FxLayer, from: Pos, held: Held): void {
+  held.act("roar", 0.8);
   const c = fx.host.world(from, TOP);
   fx.dust(c, 26, 1.0, 1.0, 0, ["#2a1038", "#5b2378", "#b0307a", "#ff9d2e"]);
   fx.ring(c, 0.3, 2.4, 0.55, 0, "#5b2378");

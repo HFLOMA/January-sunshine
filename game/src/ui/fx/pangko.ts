@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { Pos } from "../../core/types";
 import { isWalkable, MAP_HEIGHT, MAP_WIDTH } from "../../data/map";
 import { pangkoArmor } from "../models/pangko";
+import type { Held } from "./held";
 import type { FxLayer } from "./layer";
 import {
   BIG_JUMP,
@@ -77,7 +78,8 @@ export function coinBurst(fx: FxLayer, at: THREE.Vector3, n: number, delay = 0):
 }
 
 /** S1 deluxe: เหรียญบินตามทางกระโดด → ลงพื้น: พื้น 3×3 แตก เหรียญกระจาย จอสั่น */
-export function pangkoS1(fx: FxLayer, from: Pos, land: Pos): void {
+export function pangkoS1(fx: FxLayer, from: Pos, land: Pos, held: Held): void {
+  held.act("slam", BIG_JUMP.time * 1.5);
   const a = fx.host.world(from, TOP + 0.3);
   const b = fx.host.world(land, TOP + 0.3);
   const T = BIG_JUMP.time;
@@ -141,15 +143,15 @@ export function pangkoS1(fx: FxLayer, from: Pos, land: Pos): void {
 }
 
 /** S2 dominant: แท่งแสงทองพุ่งไปชนเป้า + วงล็อคหดเข้ารัดเป้า (โซ่ค้างอยู่จากสถานะ rooted) · เป้าเป็นตัวเอง = เสาแสงบัฟ */
-export function pangkoS2(fx: FxLayer, from: Pos, target: Pos): void {
+export function pangkoS2(fx: FxLayer, from: Pos, target: Pos, held: Held): void {
   const self = from.x === target.x && from.y === target.y;
   if (self) {
     goldPillar(fx, from);
     return;
   }
-  const a = fx.host.world(from, CHEST);
+  const chest = fx.host.world(from, CHEST);
   const b = fx.host.world(target, CHEST);
-  const len = a.distanceTo(b);
+  held.act("point", 0.75, b.clone().sub(chest));
 
   const coreM = flat("#fffbe6", 1);
   const outM = flat(GOLD, 0.95);
@@ -164,13 +166,15 @@ export function pangkoS2(fx: FxLayer, from: Pos, target: Pos): void {
   edge.scale.set(0.2, 0.2, 1);
   core.renderOrder = 7;
   g.add(edge, out, core);
-  g.position.copy(a);
-  g.lookAt(b);
   fx.add(
     g,
     0.7,
     (t, sec) => {
-      g.scale.z = len * ease(clamp01(sec / 0.15));
+      // ลำแสงออกจากปลายดาบตลอด (สวมเกราะอยู่ = ออกจากหมัด)
+      const a = held.at() ?? chest;
+      g.position.copy(a);
+      g.lookAt(b);
+      g.scale.z = a.distanceTo(b) * ease(clamp01(sec / 0.15));
       const thin = t < 0.55 ? 1 + 0.25 * Math.sin(sec * 40) : 1 - (t - 0.55) / 0.45;
       g.scale.x = g.scale.y = Math.max(0.001, thin);
     },

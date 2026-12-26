@@ -1,6 +1,7 @@
 // เมซู: งู voxel และการกลายเป็นหิน
 import * as THREE from "three";
 import type { Pos } from "../../core/types";
+import type { Held, Prop } from "./held";
 import type { FxLayer } from "./layer";
 import {
   CHEST,
@@ -108,58 +109,59 @@ export function petrify(fx: FxLayer, at: Pos, breaking = false): void {
   if (breaking) fx.host.shake(0.04);
 }
 
-/** S1: งู voxel ตัวยาวเลื้อยนำหน้าตามทางพุ่ง งับทุกตัวที่ผ่าน แล้วมุดหายลงดิน · red = ตาแดง (ติด Ult) */
-export function mesuS1(fx: FxLayer, from: Pos, land: Pos, hits: Pos[], red: boolean): void {
+/** S1: งูบนหัวพุ่งออกไปตามทางพุ่ง ลากเมซูตามไป งับทุกตัวที่ผ่าน แล้วหดกลับเข้าหัว · red = ตาแดง (ติด Ult) */
+export function mesuS1(fx: FxLayer, from: Pos, land: Pos, hits: Pos[], red: boolean, held: Held): void {
   const a = fx.host.world(from, TOP + 0.4);
   const b = fx.host.world(land, TOP + 0.4);
   const len = a.distanceTo(b);
   const dir = b.clone().sub(a).normalize();
   const side = new THREE.Vector3(-dir.z, 0, dir.x);
+  const RUN = DASH.time;
+  const LEAD = 0.9; // หัวงูเลื้อยเลยจุดลงไปอีกนิด
+  const OUT = RUN * 0.75; // หัวงูไปถึงก่อนตัวเมซู
+  const HOLD = 0.16;
+  const BACK = 0.26;
+  const total = len + LEAD;
+  const end = RUN + HOLD + BACK;
+  for (let i = 0; i < 3; i++) held.use(i, end);
+  const root = () => held.at(1) ?? a.clone().setY(TOP + 1.2);
+
   const m = snakeMats(red);
   const g = new THREE.Group();
-  const GAP = 0.17;
-  const N = Math.round(10 + len * 3);
+  const N = Math.round(12 + len * 4);
   const segs = Array.from({ length: N }, (_, i) => {
     const sg = outlined(cubeGeo, i % 3 === 1 ? m.dark : m.body, m.ink, 1.2);
     g.add(sg);
-    return { sg, s: 0.3 * (1 - (i / N) * 0.55) };
+    return sg;
   });
   const head = snakeHead(m, 2.2);
   g.add(head.g);
-  const RUN = DASH.time;
-  const LEAD = 0.9; // หัวงูนำหน้าตัวเมซู แล้วเลื้อยเลยจุดลงไปอีกนิด
-  const total = len + LEAD;
-  const at = (d: number, sec: number, taper: number) =>
-    a
-      .clone()
-      .addScaledVector(dir, d)
-      .addScaledVector(side, Math.sin(d * 5 - sec * 14) * 0.16 * taper);
-  const HOLD = 0.25,
-    SINK = 0.35;
   fx.add(
     g,
-    RUN + HOLD + SINK,
+    end,
     (_, sec) => {
-      // ระหว่างพุ่ง หัวงูนำหน้า · หลังเมซูถึงที่ งูเลื้อยต่ออีกนิดแล้วมุดดิน
-      const dh = total * clamp01(sec / RUN) + Math.max(0, sec - RUN) * 1.2;
-      const sink = clamp01((sec - RUN - HOLD) / SINK); // มุดลงดิน
-      for (let i = 0; i < N; i++) {
-        const d = dh - (i + 1) * GAP;
-        const q = segs[i];
-        q.sg.visible = d > -0.1;
-        q.sg.position.copy(at(d, sec, i / N + 0.3));
-        q.sg.position.y -= sink * 0.5;
-        q.sg.scale.setScalar(q.s * (1 - sink));
-        q.sg.rotation.y = Math.atan2(-dir.z, dir.x);
-      }
-      const hp = at(dh, sec, 0.2);
-      const look = at(dh + 0.05, sec, 0.2)
-        .sub(at(dh - 0.05, sec, 0.2))
-        .normalize();
-      head.g.position.copy(hp).setY(hp.y + 0.05 - sink * 0.5);
-      head.g.quaternion.setFromUnitVectors(X_AXIS, look);
-      head.g.scale.setScalar(2.2 * (1 - sink));
-      head.jaw(sec < RUN ? 0.5 + 0.5 * Math.sin(sec * 30) : Math.max(0, 1 - (sec - RUN) * 6));
+      const r = root();
+      const back = ease(clamp01((sec - RUN - HOLD) / BACK));
+      const front = a
+        .clone()
+        .addScaledVector(dir, total * ease(clamp01(sec / OUT)))
+        .lerp(r, back);
+      // ลำตัว: จากหัวเมซูโค้งลงมาระดับอก แล้วเลื้อยไปถึงหัวงู
+      const body = (u: number) => {
+        const p = r.clone().lerp(front, u);
+        p.y = front.y + (r.y - front.y) * (1 - Math.min(1, u * 2.2)) ** 2;
+        return p.addScaledVector(side, Math.sin(u * 9 - sec * 14) * 0.15 * Math.sin(u * Math.PI));
+      };
+      segs.forEach((sg, i) => {
+        const u = i / N;
+        sg.position.copy(body(u));
+        sg.scale.setScalar((0.1 + 0.18 * Math.min(1, u * 3)) * (1 - 0.6 * back));
+        sg.rotation.y = Math.atan2(-dir.z, dir.x);
+      });
+      head.g.position.copy(front);
+      head.g.quaternion.setFromUnitVectors(X_AXIS, front.clone().sub(body(0.93)).normalize());
+      head.g.scale.setScalar(2.2 - 1.6 * back);
+      head.jaw(sec < RUN ? 0.5 + 0.5 * Math.sin(sec * 30) : 0.1);
     },
     m.all,
   );
@@ -167,15 +169,14 @@ export function mesuS1(fx: FxLayer, from: Pos, land: Pos, hits: Pos[], red: bool
   for (const h of hits) {
     const p = fx.host.world(h, CHEST);
     const d = clamp01(p.clone().sub(a).dot(dir) / total);
-    fx.hitSpark(p, red ? SNAKE_RED : SNAKE, d * RUN, true);
+    fx.hitSpark(p, red ? SNAKE_RED : SNAKE, d * OUT, true);
   }
-  if (hits.length) setTimeout(() => fx.host.shake(0.05), RUN * 500);
+  if (hits.length) setTimeout(() => fx.host.shake(0.05), OUT * 500);
   fx.ring(fx.host.world(land, TOP), 0.3, 1.2, 0.4, RUN, red ? SNAKE_RED : SNAKE_LIGHT);
-  fx.dust(fx.host.world(land, TOP), 8, 0.6, 0.5, RUN + HOLD, [SNAKE, SNAKE_DARK, "#8a7a5a"]);
 }
 
-/** S2: งู 3 ตัวยืดออกจากหัวเป็นสายโค้งไปงับเป้า แล้วหดกลับ */
-export function mesuS2(fx: FxLayer, from: Pos, to: Pos, red: boolean): void {
+/** S2: งู 3 ตัวบนหัวยืดเป็นสายโค้งไปงับเป้า แล้วหดกลับเข้าที่เดิม */
+export function mesuS2(fx: FxLayer, from: Pos, to: Pos, red: boolean, held: Held): void {
   const a = fx.host.world(from, TOP + 1.25);
   const b = fx.host.world(to, CHEST);
   const m = snakeMats(red);
@@ -183,8 +184,12 @@ export function mesuS2(fx: FxLayer, from: Pos, to: Pos, red: boolean): void {
   const flatDir = b.clone().sub(a).setY(0).normalize();
   const side = new THREE.Vector3(-flatDir.z, 0, flatDir.x);
   const dist = a.distanceTo(b);
-  const snakes = [-1, 0, 1].map((k) => {
-    const start = a.clone().addScaledVector(side, k * 0.15);
+  // งูตัวไหนอยู่ฝั่งไหน ก็พุ่งไปฝั่งนั้น (ไม่ไขว้กัน)
+  const roots = [0, 1, 2]
+    .map((id) => ({ id, p: held.at(id) ?? a.clone().addScaledVector(side, (id - 1) * 0.15) }))
+    .sort((p, q) => p.p.dot(side) - q.p.dot(side));
+  const snakes = [-1, 0, 1].map((k, order) => {
+    const { id, p: start } = roots[order];
     const ctrl = a
       .clone()
       .lerp(b, 0.45)
@@ -199,17 +204,18 @@ export function mesuS2(fx: FxLayer, from: Pos, to: Pos, red: boolean): void {
     const n = Math.round(10 + dist * 4);
     const segs = Array.from({ length: n }, (_, i) => {
       const sg = outlined(cubeGeo, i % 3 === 1 ? m.dark : m.body, m.ink, 1.2);
-      sg.scale.setScalar(0.16 - (i / n) * 0.04);
+      sg.scale.setScalar(0.09 + 0.07 * Math.min(1, (i / n) * 3)); // โคนเล็กเท่างูบนหัว
       g.add(sg);
       return sg;
     });
     const head = snakeHead(m, 1.25);
     g.add(head.g);
-    return { curve, segs, head, ph: k * 1.7 };
+    return { id, curve, segs, head, ph: k * 1.7 };
   });
   const EXT = 0.28,
     HOLD = 0.32,
     RET = 0.25;
+  for (const q of snakes) held.use(q.id, EXT + HOLD + RET);
   fx.add(
     g,
     EXT + HOLD + RET,
@@ -217,6 +223,7 @@ export function mesuS2(fx: FxLayer, from: Pos, to: Pos, red: boolean): void {
       const reach = sec < EXT ? ease(sec / EXT) : sec < EXT + HOLD ? 1 : 1 - ease((sec - EXT - HOLD) / RET);
       for (const s of snakes) {
         const n = s.segs.length;
+        s.curve.v0.copy(held.at(s.id) ?? s.curve.v0); // โคนงูติดหัวตลอด แม้หัวขยับ
         s.segs.forEach((sg, i) => {
           const u = (i / n) * reach;
           sg.visible = reach > 0.03;
@@ -248,29 +255,41 @@ export function mesuUlt(fx: FxLayer, from: Pos): void {
   fx.host.shake(0.07);
 }
 
-/** ตีปกติตอนติด Ult: หัวงูพุ่งไปงับ */
-export function snakeBite(fx: FxLayer, from: THREE.Vector3, to: THREE.Vector3, dur: number, delay: number): void {
-  const m = snakeMats(true);
+/** ตีปกติ: งูบนหัวตัวที่ i พุ่งไปงับ แล้วหดกลับ · red = ติด Ult */
+export function snakeBite(
+  fx: FxLayer,
+  held: Held,
+  i: number,
+  chest: THREE.Vector3,
+  to: THREE.Vector3,
+  dur: number,
+  delay: number,
+  red: boolean,
+): void {
+  const from = held.at(i) ?? chest.clone();
+  const m = snakeMats(red);
   const g = new THREE.Group();
   const head = snakeHead(m, 1.5);
   g.add(head.g);
-  const segs = Array.from({ length: 6 }, (_, i) => {
-    const sg = outlined(cubeGeo, i % 2 ? m.dark : m.body, m.ink, 1.2);
-    sg.scale.setScalar(0.15);
+  const segs = Array.from({ length: 10 }, (_, j) => {
+    const sg = outlined(cubeGeo, j % 2 ? m.dark : m.body, m.ink, 1.2);
+    sg.scale.setScalar(0.15 - j * 0.006);
     g.add(sg);
     return sg;
   });
   head.g.quaternion.setFromUnitVectors(X_AXIS, to.clone().sub(from).normalize());
   const BACK = 0.18;
+  held.use(i, dur + BACK, delay);
   fx.add(
     g,
     dur + BACK,
     (_, sec) => {
-      const reach = sec < dur ? ease(sec / dur) : 1 - 0.8 * ease((sec - dur) / BACK);
+      const reach = sec < dur ? ease(sec / dur) : 1 - ease((sec - dur) / BACK);
+      from.copy(held.at(i) ?? from); // ตัวเมซูพุ่งเข้าไปด้วย โคนงูตามหัว
       head.g.position.copy(from).lerp(to, reach);
       head.g.position.y += Math.sin(reach * Math.PI) * 0.25;
-      segs.forEach((sg, i) => {
-        const k = reach * (1 - (i + 1) / 7);
+      segs.forEach((sg, j) => {
+        const k = reach * (1 - (j + 1) / 11);
         sg.position.copy(from).lerp(to, k);
         sg.position.y += Math.sin(k * Math.PI) * 0.25 + Math.sin(k * 10 - sec * 20) * 0.04;
       });
@@ -309,7 +328,7 @@ export function snakeEye(h: number): Deco {
   );
 }
 
-/** บัฟ Ult เมซู: งูตาแดง 5 หัวงอกจากผม ส่ายไปมา + ประกายเขียว */
+/** บัฟ Ult เมซู: งูบนหัวเดิม 5 ตัวโตเป็นงูตาแดง (ตัวเล็กของโมเดลซ่อนไว้) ส่ายไปมา + ประกายเขียว */
 export function hairSnakes(h: number): Deco {
   const m = snakeMats(true);
   const spark = toon("#d9ff8a");
@@ -323,15 +342,20 @@ export function hairSnakes(h: number): Deco {
   ];
   const snakes = bases.map(([x, z], i) => {
     const out = new THREE.Vector3(x, 0, z).normalize();
+    const one = new THREE.Group(); // งู 1 ตัว: ซ่อนทั้งตัวตอนมันพุ่งออกไป
+    const root = new THREE.Object3D();
+    root.position.set(x, 0.05, z);
+    one.add(root);
+    g.add(one);
     const segs = Array.from({ length: 5 }, (_, j) => {
       const sg = outlined(cubeGeo, j % 2 ? m.dark : m.body, m.ink, 1.2);
       sg.scale.setScalar(0.1 - j * 0.008);
-      g.add(sg);
+      one.add(sg);
       return sg;
     });
     const head = snakeHead(m, 0.85);
-    g.add(head.g);
-    return { x, z, out, segs, head, ph: i * 1.3, tall: 0.5 + (i % 3) * 0.08 };
+    one.add(head.g);
+    return { one, root, x, z, out, segs, head, ph: i * 1.3, tall: 0.5 + (i % 3) * 0.08 };
   });
   const sparks = Array.from({ length: 6 }, (_, i) => {
     const sp = new THREE.Mesh(cubeGeo, spark);
@@ -339,6 +363,7 @@ export function hairSnakes(h: number): Deco {
     return { sp, a: (i / 6) * TAU, ph: i * 0.37 };
   });
   g.position.y = h - 0.2;
+  g.userData.props = snakes.map((s): Prop => ({ parts: [s.one], tip: s.root }));
   let t0 = -1;
   const pos = (s: (typeof snakes)[number], k: number, sec: number) => {
     const sway = Math.sin(sec * 2.6 + s.ph) * 0.06 * k;

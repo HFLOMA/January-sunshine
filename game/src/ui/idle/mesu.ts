@@ -1,7 +1,7 @@
-import { hold, now1, sin, type B, type Idle, type Rig } from "./rig";
+import { hold, now1, sin, strike, type B, type Idle, type Rig } from "./rig";
 
 /** งูบนหัวเลื้อยคนละจังหวะ · เปียแกว่ง · นาน ๆ ทีงูชูคอพร้อมกัน */
-export function mesu({ joint, head, armBob, nod }: Rig): Idle {
+export function mesu({ joint, head, armBob, nod, prop }: Rig): Idle {
   const at: [number, number][] = [
     [-2.6, -1.0],
     [-0.4, -2.2],
@@ -18,7 +18,7 @@ export function mesu({ joint, head, armBob, nod }: Rig): Idle {
   const mask = joint(3.8, 3.2, 1.4, (b) => b.x >= 3.3 && b.z >= 1.1 && b.y < 7);
   const h = head(7.5);
   for (const j of [...snakes, ...braids]) h.inner.add(j.o);
-  return (t, free) => {
+  const stand: Idle = (t, free) => {
     const k = hold(now1(t, 6.5, 1.8));
     snakes.forEach((s, i) => {
       s.o.rotation.set(0.2 * sin(t * 2.3 + i * 1.9) + 0.25 * k, 0.5 * sin(t * 1.4 + i), 0.24 * sin(t * 1.8 + i * 2.4));
@@ -31,4 +31,18 @@ export function mesu({ joint, head, armBob, nod }: Rig): Idle {
     nod(h, free, 0.03 * sin(t * 2), 0.07 * sin(t * 1.1));
     armBob(t);
   };
+  // งูแต่ละตัว: เอฟเฟกต์เริ่มที่โคนงูบนหัว
+  const weapon = snakes.map((s, i) => prop([s.o], s.inner, at[i][0] + 0.4, 14.2, at[i][1] + 0.4));
+  return Object.assign(stand, {
+    props: { weapon },
+    acts: {
+      attack: (k: number) => {
+        h.o.rotation.x += 0.4 * strike(k);
+      },
+      cast: (k: number) => {
+        h.o.rotation.x += 0.35 * hold(k);
+        return { lean: 0.15 * hold(k) };
+      },
+    },
+  });
 }

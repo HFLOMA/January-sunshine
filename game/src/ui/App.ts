@@ -38,6 +38,7 @@ import type { HitStyle } from "./fx/basicAttack";
 /** ท่าตีปกติของแต่ละตัว (ไม่มี = กระสุน/ฟันสีประจำตัว) */
 const HIT_STYLE: Record<string, HitStyle> = {
   hiiro: "panty",
+  mesu: "snake",
   pangko: "coin",
   titanKay: "whip",
   yellowscape: "beer",

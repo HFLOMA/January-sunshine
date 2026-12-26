@@ -7,6 +7,7 @@ import { LOTUS, LOTUS_LIGHT } from "./godGenerator";
 import { SAW } from "./harmChainsaw";
 import { STRETCH, stretchPunch } from "./harmStretch";
 import { pantyThrow } from "./hiiro";
+import type { Held } from "./held";
 import type { FxLayer } from "./layer";
 import { SNAKE, snakeBite } from "./mesu";
 import { coinBurst } from "./pangko";
@@ -16,7 +17,19 @@ import { BEER, beerMug, mugMats } from "./yellowscape";
 
 /** แบบตีปกติ: ไกล = กระสุน · ใกล้ = ฟัน (ตามตัวละคร) */
 export type HitStyle =
-  "bolt" | "panty" | "bite" | "ice" | "claw" | "petal" | "beer" | "coin" | "saw" | "stretch" | "whip" | "firewhip";
+  | "bolt"
+  | "panty"
+  | "snake"
+  | "bite"
+  | "ice"
+  | "claw"
+  | "petal"
+  | "beer"
+  | "coin"
+  | "saw"
+  | "stretch"
+  | "whip"
+  | "firewhip";
 
 export function basicHit(
   fx: FxLayer,
@@ -26,17 +39,19 @@ export function basicHit(
   hits: number,
   onTower: boolean,
   ranged: boolean,
-  style: HitStyle = "bolt",
+  style: HitStyle,
+  held: Held,
 ): number {
   const a = fx.host.world(from, CHEST);
   const b = fx.host.world(to, onTower ? TOP + 0.9 : CHEST);
   const dir = b.clone().sub(a).setY(0).normalize();
   const gap = 0.2;
-  if (style === "bite") {
-    // บัฟ Ult เมซู: หัวงูพุ่งไปงับแทนฟัน
+  if (style !== "whip" && style !== "firewhip") held.act("attack", (hits - 1) * gap + 0.42, dir, hits);
+  if (style === "snake" || style === "bite") {
+    // เมซู: งูบนหัวพุ่งไปงับทีละตัว (ติด Ult = งูตาแดง)
     const t = 0.16;
     for (let i = 0; i < hits; i++) {
-      snakeBite(fx, a.clone().addScaledVector(dir, 0.2), b, t, i * gap);
+      snakeBite(fx, held, i, a, b, t, i * gap, style === "bite");
       fx.hitSpark(b, SNAKE, i * gap + t, onTower);
     }
     setTimeout(() => fx.host.shake(onTower ? 0.05 : 0.03), t * 1000);
@@ -53,10 +68,10 @@ export function basicHit(
     return KAY_WHIP * 0.5;
   }
   if (style === "stretch") {
-    // Harm ยืดหด: แขนยืดเป็นท่อขาวพุ่งไปชกแล้วหดกลับ
+    // Harm ยืดหด: แขนตัวเองยืดไปชกแล้วหดกลับ สลับข้าง
     const t = 0.14;
     for (let i = 0; i < hits; i++) {
-      stretchPunch(fx, a.clone().addScaledVector(dir, 0.15), b, t * 2.2, i * gap);
+      stretchPunch(fx, held, i, a, b, t * 2.2, i * gap);
       fx.hitSpark(b, STRETCH, i * gap + t, onTower);
     }
     setTimeout(() => fx.host.shake(onTower ? 0.05 : 0.03), t * 1000);
@@ -78,11 +93,12 @@ export function basicHit(
               : color;
   for (let i = 0; i < hits; i++) {
     const d = i * gap;
-    const start = a.clone().addScaledVector(dir, 0.3);
-    if (ranged && style === "panty") pantyThrow(fx, start, b, travel, d, i);
-    else if (ranged && (style === "ice" || style === "petal" || style === "beer"))
+    const start = (ranged && held.at(i)) || a.clone().addScaledVector(dir, 0.3); // ของในมือ
+    if (ranged && style === "panty") pantyThrow(fx, held, i, start, b, travel, d);
+    else if (ranged && (style === "ice" || style === "petal" || style === "beer")) {
+      if (style === "beer") held.use(i, travel + 0.25, d); // แก้วในมือถูกปาไปแล้ว
       missile(fx, start, b, style, travel, d);
-    else if (ranged) fx.bolt(start, b, color, travel, d);
+    } else if (ranged) fx.bolt(start, b, color, travel, d);
     else if (style === "saw") {
       // เลื่อยยนต์: ฟันถี่ 3 ที สะเก็ดแดง/เหลือง
       for (let k = 0; k < 3; k++) {

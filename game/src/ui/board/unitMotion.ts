@@ -4,6 +4,7 @@ import { blueHands, rocketDeco, type HandPose } from "../fx/bluescape";
 import { SKILL_MOVES, type SkillMove } from "../fx/skills";
 import { KAY_WHIP } from "../fx/titanKay";
 import { MODEL_SCALE, TOP, world } from "./layout";
+import { stepAct, stepAway } from "./unitHeld";
 import { HOP, type UnitObj } from "./unitModel";
 
 /** สภาพกระดานตอนนี้ */
@@ -143,23 +144,15 @@ function stepBeast(u: UnitObj, beast: NonNullable<UnitObj["beast"]>, { now, yaw,
   }
 }
 
-/** ท่ายืน + หายใจ + เงยหน้ากระดกเบียร์ */
+/** ท่ายืน + หายใจ + ท่าขยับตอนตี/ใช้สกิล */
 function stepStance(
   u: UnitObj,
   model: NonNullable<UnitObj["model"]>,
   squash: number,
   { now, dt, yaw, lively }: MotionEnv,
 ): boolean {
-  let moving = false;
-  let lean = -0.5; // เอนหลัง: หน้าเงยขึ้นหากล้องที่อยู่สูง
-  if (u.chug !== undefined) {
-    const sec = (now - u.chug) / 1000;
-    if (sec >= 1) u.chug = undefined;
-    else lean -= 0.4 * Math.sin(Math.min(1, Math.max(0, (sec - 0.15) / 0.75)) * Math.PI);
-    moving = true;
-  }
-  // หันหน้าเข้ากล้อง (เอียง 3/4 นิดนึงให้เห็นความหนา)
-  model.rotation.set(lean, yaw + 0.35, model.rotation.z);
+  // หันหน้าเข้ากล้อง (เอียง 3/4 นิดนึงให้เห็นความหนา) · เอนหลังให้หน้าเงยขึ้นหากล้องที่อยู่สูง
+  model.rotation.set(-0.5, yaw + 0.35, model.rotation.z);
   // ท่ายืน: ตามปุ่ม "ฉากมีชีวิต" · โดนคุมจนขยับไม่ได้ = ค้างท่าเดิม
   const held = u.stone || u.decos.has("frozen") || u.decos.has("stun");
   if (lively && !held) {
@@ -168,11 +161,12 @@ function stepStance(
     u.idle?.(u.idleT, !u.decos.has("pangkoArmor") && !u.decos.has("kayRage"));
     // ตัวที่เลือกอยู่: เด้งให้รู้ว่าถึงตา
     if (u.selected && !u.hops.length && !u.pose) u.group.position.y += 0.07 * Math.abs(Math.sin(u.idleT * 3.6));
-  }
+  } else if (u.act) u.idle?.(u.idleT, true); // ท่าขยับบวกเพิ่มจากท่ายืน: ต้องตั้งท่ายืนใหม่ทุกเฟรม
+  const acting = stepAct(u, model, now);
   const sy = 1 - squash + (lively ? 0.02 * Math.sin(u.idleT * 2.1) : 0);
   const sx = 1 / Math.sqrt(sy); // ปริมาตรเท่าเดิม: เตี้ยลงก็อ้วนขึ้น
   model.scale.set(MODEL_SCALE * sx, MODEL_SCALE * sy, MODEL_SCALE * sx);
-  return moving;
+  return stepAway(u, now) || acting;
 }
 
 /** Titan Kay ฟาดแส้: ซ่อนสายแส้ในมือระหว่างที่แส้หมุนรอบตัว */

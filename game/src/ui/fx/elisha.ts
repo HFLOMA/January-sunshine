@@ -1,6 +1,7 @@
 // Elisia: หิมะและน้ำแข็ง
 import * as THREE from "three";
 import type { Pos } from "../../core/types";
+import type { Held } from "./held";
 import type { FxLayer } from "./layer";
 import { CHEST, clamp01, cubeGeo, deco, type Deco, ease, flat, inkMat, outlined, TAU, toon, TOP } from "./shared";
 
@@ -42,9 +43,10 @@ export function snowflake(m: SnowMats): THREE.Group {
 }
 
 /** S1 Elisia: ลูกน้ำแข็งพุ่งไปกลางวง → เกล็ดหิมะยักษ์หมุนลงมา → ช่องฟ้าเด้ง + ผลึกแตก */
-export function elishaSnow(fx: FxLayer, from: Pos, center: Pos, tiles: Pos[], layers = 1): void {
-  const a = fx.host.world(from, CHEST);
+export function elishaSnow(fx: FxLayer, from: Pos, center: Pos, tiles: Pos[], layers: number, held: Held): void {
+  const a = held.at() ?? fx.host.world(from, CHEST); // ผลึกบนคทา
   const c = fx.host.world(center, TOP);
+  held.act("attack", 0.5, c.clone().sub(fx.host.world(from, TOP)));
   const T = 0.25;
   fx.bolt(a, c.clone().setY(TOP + 1.2), ICE, T);
   const big = 1 + Math.min(1.5, (layers - 1) * 0.25);
@@ -73,7 +75,8 @@ export function elishaSnow(fx: FxLayer, from: Pos, center: Pos, tiles: Pos[], la
 }
 
 /** S2 Elisia (rough): หนามน้ำแข็งโผล่จากพื้นทุกช่องในพื้นที่ ทีละวงจากกลาง + วงน้ำแข็งที่ตัวเอง */
-export function elishaRough(fx: FxLayer, from: Pos, center: Pos, tiles: Pos[]): void {
+export function elishaRough(fx: FxLayer, from: Pos, center: Pos, tiles: Pos[], held: Held): void {
+  held.act("slam", 0.7);
   const m = toon(ICE);
   const tip = toon("#ffffff");
   const ink = inkMat();
@@ -106,7 +109,8 @@ export function elishaRough(fx: FxLayer, from: Pos, center: Pos, tiles: Pos[]): 
 }
 
 /** Ult Elisia: เสาน้ำแข็งพุ่งขึ้นรอบตัว + เกล็ดหิมะหมุนวนขึ้น + แสงฟ้า */
-export function elishaUlt(fx: FxLayer, from: Pos): void {
+export function elishaUlt(fx: FxLayer, from: Pos, held: Held): void {
+  held.act("cast", 1.1);
   const c = fx.host.world(from, TOP);
   const m = toon(ICE, 0.85);
   const ink = inkMat();

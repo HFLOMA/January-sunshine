@@ -1,6 +1,7 @@
 // God:Generator: ดอกบัวชมพู + มังกรเขียว (ตามม็อกอัปของเพื่อน)
 import * as THREE from "three";
 import type { Pos } from "../../core/types";
+import type { Held } from "./held";
 import type { FxLayer } from "./layer";
 import { snakeHead, snakeMats } from "./mesu";
 import {
@@ -137,10 +138,11 @@ export function petals(fx: FxLayer, at: THREE.Vector3, n: number, spread: number
   );
 }
 
-/** S1: โยนเมล็ดโค้งไปช่องเป้า → ตกพื้น ดอกบัวบาน + กลีบปลิว */
-export function ggS1(fx: FxLayer, from: Pos, to: Pos): void {
-  const a = fx.host.world(from, TOP + 0.9);
+/** S1: มังกรพ่นเมล็ดโค้งไปช่องเป้า → ตกพื้น ดอกบัวบาน + กลีบปลิว */
+export function ggS1(fx: FxLayer, from: Pos, to: Pos, held: Held): void {
+  const a = held.at() ?? fx.host.world(from, TOP + 0.9);
   const b = fx.host.world(to, TOP + 0.08);
+  held.act("attack", 0.55);
   const seedM = toon("#7a5230"),
     sprout = toon(LEAF),
     ink = inkMat();
@@ -168,8 +170,9 @@ export function ggS1(fx: FxLayer, from: Pos, to: Pos): void {
   petals(fx, b.clone().setY(TOP + 0.3), 10, 0.5, 1.3, FLY + 0.25);
 }
 
-/** S2: มังกรเขียวพุ่งออกจากหลัง เลื้อยนำหน้าไปตามทางพุ่ง ทิ้งกลีบบัวไว้ตามทาง แล้วม้วนกลับ */
-export function ggS2(fx: FxLayer, from: Pos, land: Pos): void {
+/** S2: มังกรที่พันตัวเธอพุ่งออกไป เลื้อยนำหน้าตามทางพุ่ง ทิ้งกลีบบัวไว้ตามทาง แล้วกลับมาพันตัวเหมือนเดิม */
+export function ggS2(fx: FxLayer, from: Pos, land: Pos, held: Held): void {
+  const start = held.at() ?? fx.host.world(from, TOP + 1);
   const a = fx.host.world(from, TOP + 0.55);
   const b = fx.host.world(land, TOP + 0.55);
   const len = a.distanceTo(b);
@@ -204,36 +207,44 @@ export function ggS2(fx: FxLayer, from: Pos, land: Pos): void {
   g.add(head.g);
   const RUN = DASH.time * 1.4,
     HOLD = 0.3,
-    CURL = 0.4;
+    CURL = 0.35;
+  held.use(0, RUN + HOLD + CURL - 0.08);
   const LEAD = 1.2;
   const total = len + LEAD;
-  const at = (d: number, sec: number, taper: number) =>
-    a
+  const at = (d: number, sec: number, taper: number) => {
+    const p = a
       .clone()
       .addScaledVector(dir, d)
       .addScaledVector(side, Math.sin(d * 3.2 - sec * 10) * 0.28 * taper)
       .add(new THREE.Vector3(0, Math.sin(d * 2.4 - sec * 8) * 0.18 * taper, 0));
+    // ต้นทาง: ออกจากหัวมังกรที่อยู่เหนือไหล่ แล้วโฉบลงมา
+    return p.lerp(start, (1 - clamp01(d / 0.9)) ** 2);
+  };
   fx.add(
     g,
     RUN + HOLD + CURL,
     (_, sec) => {
       const dh = total * clamp01(sec / RUN) + Math.max(0, sec - RUN) * 0.8;
-      const fade = clamp01((sec - RUN - HOLD) / CURL); // ม้วนหายเป็นกลีบบัว
+      const fade = clamp01((sec - RUN - HOLD) / CURL); // ม้วนกลับไปหาตัวเธอ
+      const home = fade > 0 ? (held.at() ?? b) : b;
       for (let i = 0; i < N; i++) {
         const d = dh - (i + 1) * GAP;
         const q = segs[i];
         q.sg.visible = d > -0.1;
-        q.sg.position.copy(at(d, sec, i / N + 0.4));
-        q.sg.scale.setScalar(q.s * (1 - fade));
+        q.sg.position.copy(at(d, sec, i / N + 0.4)).lerp(home, ease(fade));
+        q.sg.scale.setScalar(q.s * (1 - fade * 0.7));
         q.sg.rotation.y = Math.atan2(-dir.z, dir.x);
       }
       const hp = at(dh, sec, 0.3);
       const look = at(dh + 0.05, sec, 0.3)
         .sub(at(dh - 0.05, sec, 0.3))
         .normalize();
-      head.g.position.copy(hp).setY(hp.y + 0.1);
+      head.g.position
+        .copy(hp)
+        .setY(hp.y + 0.1)
+        .lerp(home, ease(fade));
       head.g.quaternion.setFromUnitVectors(X_AXIS, look);
-      head.g.scale.setScalar(3.0 * (1 - fade));
+      head.g.scale.setScalar(3.0 - 1.6 * fade);
       head.jaw(sec < RUN ? 0.6 + 0.4 * Math.sin(sec * 24) : Math.max(0, 1 - (sec - RUN) * 4));
     },
     [...m.all, horn, mane],
@@ -253,7 +264,8 @@ export function ggS2(fx: FxLayer, from: Pos, land: Pos): void {
 }
 
 /** Ult: ดอกบัวยักษ์ที่จุดกลาง + ทุกเมล็ด/ดอกไม้ในพื้นที่บานแล้วระเบิดเป็นกลีบ */
-export function ggUlt(fx: FxLayer, center: Pos, sites: Pos[]): void {
+export function ggUlt(fx: FxLayer, center: Pos, sites: Pos[], held: Held): void {
+  held.act("cast", 0.9);
   const c = fx.host.world(center, TOP);
   fx.ring(c, 0.5, 3.6, 0.7, 0, LOTUS);
   lotusBloom(fx, c.clone(), 0, 2.2, 0.6, true);

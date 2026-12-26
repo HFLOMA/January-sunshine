@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { hold, info, isBox, now1, sin, type Idle, type Rig } from "./rig";
+import { hold, info, isBox, now1, sin, strike, type Idle, type Rig } from "./rig";
 
 /** โยกหัวตามเพลง โค้ดขึ้นทีละบรรทัด · นาน ๆ ทีก้มมองจอจนแว่นไหล แล้วดันกลับ แว่นวาบ */
-export function bluescape({ joint, move, head, arms, armBob, nod }: Rig): Idle {
+export function bluescape({ joint, move, head, arms, armBob, nod, prop }: Rig): Idle {
   const code: THREE.Object3D[] = [];
   for (const g of arms) for (const c of g.children) if (isBox(c) && info(c).color === "#1e4f7a") code.push(c);
   const held = arms.find((g) => code.some((c) => c.parent === g)) as THREE.Group;
@@ -12,7 +12,7 @@ export function bluescape({ joint, move, head, arms, armBob, nod }: Rig): Idle {
   const [dim, flash] = [lens[0].material, new THREE.MeshBasicMaterial({ color: "#ffffff" })];
   const h = head(7.5);
   h.inner.add(glasses.o);
-  return (t, free) => {
+  const stand: Idle = (t, free) => {
     const p = now1(t, 7, 2.4),
       k = hold(p);
     const slip = p < 0.7 ? Math.min(1, p / 0.45) : Math.max(0, 1 - (p - 0.7) / 0.08); // ไหลลงช้า ๆ → ดันกลับเร็ว
@@ -25,4 +25,8 @@ export function bluescape({ joint, move, head, arms, armBob, nod }: Rig): Idle {
     });
     armBob(t, 0.2);
   };
+  return Object.assign(stand, {
+    props: { weapon: [prop([], laptop.inner, -8, 5.8, 1.4)] }, // จอโน้ตบุ๊ก
+    acts: { attack: (k: number) => ({ lean: 0.2 * strike(k), spin: 0.2 * strike(k) }) },
+  });
 }

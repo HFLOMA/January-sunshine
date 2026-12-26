@@ -1,23 +1,9 @@
 // Yellowscape: แก้วเบียร์
 import * as THREE from "three";
 import type { Pos } from "../../core/types";
+import type { Held, Prop } from "./held";
 import type { FxLayer } from "./layer";
-import {
-  clamp01,
-  cubeGeo,
-  deco,
-  type Deco,
-  ease,
-  GOLD,
-  HEAL,
-  inkMat,
-  outlined,
-  plusSign,
-  TAU,
-  toon,
-  TOP,
-  UP,
-} from "./shared";
+import { cubeGeo, deco, type Deco, ease, GOLD, HEAL, inkMat, outlined, plusSign, TAU, toon, TOP } from "./shared";
 
 export const BEER = "#f2a93b";
 const FOAM = "#fffdf2";
@@ -46,36 +32,12 @@ export function beerMug(m: ReturnType<typeof mugMats>): THREE.Group {
   return g;
 }
 
-/** S1 drink / S2 ฮีล: แก้วเบียร์ใหญ่ลอยมาที่ปาก กระดก ฟองกระเด็น · heal = กากบาทเขียวลอยขึ้นด้วย */
-export function yellowDrink(fx: FxLayer, from: Pos, heal: boolean): void {
-  const f = fx.host.facing?.() ?? new THREE.Vector3(0, 0, 1);
-  const axis = new THREE.Vector3().crossVectors(f, UP).normalize(); // หมุนรอบแกนนี้ = ปากแก้วเอียงเข้าหน้า
-  const mouth = fx.host.world(from, TOP + 1.0).addScaledVector(f, 0.42);
-  const hand = mouth
-    .clone()
-    .addScaledVector(axis, 0.45)
-    .add(new THREE.Vector3(0, -0.45, 0));
-  const mm = mugMats();
-  const mug = beerMug(mm);
-  const g = new THREE.Group();
-  g.add(mug);
+/** S1 drink / S2 ฮีล: ยกแก้วในมือขึ้นมากระดก (ท่า drink ใน idle/yellowscape) ฟองกระเด็น · heal = กากบาทเขียวลอยขึ้นด้วย */
+export function yellowDrink(fx: FxLayer, from: Pos, heal: boolean, held: Held): void {
   const UPT = 0.22,
-    DRINK = 0.6,
-    DOWN = 0.25;
-  fx.add(
-    g,
-    UPT + DRINK + DOWN,
-    (_, sec) => {
-      const up = ease(clamp01(sec / UPT));
-      const down = ease(clamp01((sec - UPT - DRINK) / DOWN));
-      g.position.copy(hand).lerp(mouth, up).lerp(hand, down);
-      const tilt = sec < UPT ? 0.3 * up : sec < UPT + DRINK ? 0.3 + 1.0 * ease((sec - UPT) / DRINK) : 1.3 * (1 - down);
-      g.quaternion.setFromAxisAngle(axis, tilt);
-      g.position.y += Math.sin(sec * 40) * 0.01 * (sec > UPT && sec < UPT + DRINK ? 1 : 0); // ซดอึก ๆ
-      g.scale.setScalar(1.5 * (sec < 0.08 ? sec / 0.08 : 1) * (1 - down * 0.6));
-    },
-    mm.all,
-  );
+    DRINK = 0.6;
+  held.act("drink", UPT + DRINK + 0.25);
+  const mouth = held.mouth() ?? fx.host.world(from, TOP + 1.0);
   // ฟองเบียร์กระเซ็นจากปากแก้ว
   const foam = [toon(FOAM), toon(BEER)];
   const fg = new THREE.Group();
@@ -163,6 +125,7 @@ export function mugOrbit(): Deco {
     return mg;
   });
   g.position.y = 0.6;
+  g.userData.props = mugs.map((mg): Prop => ({ parts: [mg], tip: mg }));
   return deco(
     g,
     (sec) => {

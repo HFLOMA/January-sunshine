@@ -17,6 +17,7 @@ import { buildTerrain } from "./board/terrain";
 import { LabelTextures, unitTexture } from "./board/textures";
 import { TowerModels } from "./board/towers";
 import { isStone, syncDecos } from "./board/unitDecos";
+import { heldBy } from "./board/unitHeld";
 import { makeUnit, setStone, type UnitObj } from "./board/unitModel";
 import { setPose, startMove, stepUnit } from "./board/unitMotion";
 import { ZoneModels } from "./board/zones";
@@ -234,9 +235,7 @@ export class BoardView3D {
         pose: (kind, dur, yaw) => {
           if (unit) setPose(unit, kind, dur, yaw);
         },
-        chug: () => {
-          if (unit) unit.chug = performance.now();
-        },
+        held: heldBy(unit),
         bloomsNear: (c) => this.zones.bloomsNear(e.uid, c),
       },
     );
@@ -257,6 +256,7 @@ export class BoardView3D {
     const dist = dir.length();
     dir.normalize();
     const now = performance.now();
+    const held = heldBy(atk);
     // ประชิด: พุ่งเข้าไปเกือบถึงเป้า (ระยะ 2 ก็พุ่งไกลขึ้น) · ยิง: ถอยนิดนึงเหมือนแรงสะท้อน
     if (atk) atk.jolt = { dir, t0: now, hits: e.hits, amp: ranged ? -0.1 : Math.max(0.32, dist - 0.7), delay: 0 };
     if (style === "whip" || style === "firewhip") {
@@ -264,12 +264,13 @@ export class BoardView3D {
       if (atk) {
         atk.jolt = undefined;
         const fire = style === "firewhip";
+        if (!atk.whipT0) held.act("attack", 0.5);
         if (!atk.whipT0 || now - atk.whipT0 > 100)
-          kayWhip(this.fxl, e.from, Math.max(range + 0.15, e.towerTeam ? dist : 0), fire);
+          kayWhip(this.fxl, e.from, Math.max(range + 0.15, e.towerTeam ? dist : 0), fire, held);
         atk.whipT0 = now;
       }
     }
-    const travel = basicHit(this.fxl, e.from, e.to, color, e.hits, !!e.towerTeam, ranged, style);
+    const travel = basicHit(this.fxl, e.from, e.to, color, e.hits, !!e.towerTeam, ranged, style, held);
     if (!e.towerTeam) {
       const victim = this.unitAt(e.to);
       if (victim) victim.jolt = { dir, t0: now, hits: e.hits, amp: 0.14, delay: travel * 1000 };

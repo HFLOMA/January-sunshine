@@ -7,6 +7,7 @@ import { ggS1, ggS2, ggUlt } from "./godGenerator";
 import { chainsawLove, chainsawSlide, chainsawUlt } from "./harmChainsaw";
 import { LING_COLORS, stretchFree, stretchLove, stretchUlt } from "./harmStretch";
 import { hiiroS1, hiiroS2, hiiroUlt, stormMove } from "./hiiro";
+import type { Held } from "./held";
 import type { FxLayer } from "./layer";
 import { mesuS1, mesuS2, mesuUlt } from "./mesu";
 import { pangkoS1, pangkoS2, pangkoUlt } from "./pangko";
@@ -38,8 +39,8 @@ export interface CastInfo {
 export interface CastStage {
   /** ท่าใช้สกิลของ Bluescape */
   pose(kind: HandPose, dur: number, yaw?: number): void;
-  /** เงยหน้ากระดกเบียร์ */
-  chug(): void;
+  /** ของบนตัวคนร่าย + ท่าขยับ */
+  held: Held;
   /** เมล็ด/ดอกไม้ของตัวนี้ที่อยู่ในระยะ 7×7 รอบจุด */
   bloomsNear(center: Pos): Pos[];
 }
@@ -53,49 +54,45 @@ interface SkillFx {
 }
 
 /** เกล็ดหิมะที่รวมกัน: กลางวง = กลางพื้นที่ที่โดน (ไม่ใช่จุดที่กด) */
-function playSnow(fx: FxLayer, c: CastInfo): void {
+function playSnow(fx: FxLayer, c: CastInfo, { held }: CastStage): void {
   const xs = c.tiles.map((p) => p.x);
   const ys = c.tiles.map((p) => p.y);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const center = { x: Math.round((x0 + x1) / 2), y: Math.round((y0 + y1) / 2) };
   const layers = Math.max(1, Math.round((x1 - x0 + y1 - y0) / 2) - 1);
-  elishaSnow(fx, c.from, c.tiles.length ? center : c.at, c.tiles, layers);
+  elishaSnow(fx, c.from, c.tiles.length ? center : c.at, c.tiles, layers, held);
 }
 
 /** Ult ยืดหด 4 แบบ: ต่างกันแค่สี */
-const ling = (status: string): SkillFx => ({ play: (fx, c) => stretchUlt(fx, c.from, c.tiles, LING_COLORS[status]) });
+const ling = (status: string): SkillFx => ({
+  play: (fx, c, { held }) => stretchUlt(fx, c.from, c.tiles, LING_COLORS[status], held),
+});
 
 const SKILL_FX: Record<string, SkillFx> = {
-  "pangko.s1": { move: "jump", play: (fx, c) => pangkoS1(fx, c.from, c.land!) },
-  "pangko.s2": { play: (fx, c) => pangkoS2(fx, c.from, c.at) },
+  "pangko.s1": { move: "jump", play: (fx, c, { held }) => pangkoS1(fx, c.from, c.land!, held) },
+  "pangko.s2": { play: (fx, c, { held }) => pangkoS2(fx, c.from, c.at, held) },
   "pangko.ult": { play: (fx, c) => pangkoUlt(fx, c.from, c.tiles) },
 
   "hiiro.s1": { play: (fx, c) => hiiroS1(fx, c.from) },
   "hiiro.s2": { move: "jump", play: (fx, c) => hiiroS2(fx, c.from, c.land!, c.tiles) },
-  "hiiro.ult": { play: (fx, c) => hiiroUlt(fx, c.at, c.tiles) },
+  "hiiro.ult": { play: (fx, c, { held }) => hiiroUlt(fx, c.at, c.tiles, held) },
   "hiiro.move": { play: (fx, c) => stormMove(fx, c.at) },
 
-  "mesu.s1": { move: "dash", play: (fx, c) => mesuS1(fx, c.from, c.land!, c.hits, c.frenzy) },
-  "mesu.s2": { play: (fx, c) => mesuS2(fx, c.from, c.at, c.frenzy) },
+  "mesu.s1": { move: "dash", play: (fx, c, { held }) => mesuS1(fx, c.from, c.land!, c.hits, c.frenzy, held) },
+  "mesu.s2": { play: (fx, c, { held }) => mesuS2(fx, c.from, c.at, c.frenzy, held) },
   "mesu.ult": { play: (fx, c) => mesuUlt(fx, c.from) },
 
   "yellowscape.s1": {
-    play: (fx, c, stage) => {
-      yellowDrink(fx, c.from, false);
-      stage.chug();
-    },
+    play: (fx, c, { held }) => yellowDrink(fx, c.from, false, held),
   },
   "yellowscape.s2": {
-    play: (fx, c, stage) => {
-      yellowDrink(fx, c.from, true);
-      stage.chug();
-    },
+    play: (fx, c, { held }) => yellowDrink(fx, c.from, true, held),
   },
   "yellowscape.ult": { play: (fx, c) => yellowUlt(fx, c.from) },
 
-  "godGenerator.s1": { play: (fx, c) => ggS1(fx, c.from, c.at) },
-  "godGenerator.s2": { move: "dash", play: (fx, c) => ggS2(fx, c.from, c.land!) },
-  "godGenerator.ult": { play: (fx, c, stage) => ggUlt(fx, c.at, stage.bloomsNear(c.at)) },
+  "godGenerator.s1": { play: (fx, c, { held }) => ggS1(fx, c.from, c.at, held) },
+  "godGenerator.s2": { move: "dash", play: (fx, c, { held }) => ggS2(fx, c.from, c.land!, held) },
+  "godGenerator.ult": { play: (fx, c, stage) => ggUlt(fx, c.at, stage.bloomsNear(c.at), stage.held) },
 
   "bluescape.s1": {
     play: (fx, c, stage) => {
@@ -118,36 +115,36 @@ const SKILL_FX: Record<string, SkillFx> = {
     },
   },
 
-  "titanKay.s1": { play: (fx, c) => kayS1(fx, c.from, c.tiles) },
-  "titanKay.s2": { play: (fx, c) => kayS2(fx, c.from) },
-  "titanKay.ult": { play: (fx, c) => kayUlt(fx, c.from) },
+  "titanKay.s1": { play: (fx, c, { held }) => kayS1(fx, c.from, c.tiles, held) },
+  "titanKay.s2": { play: (fx, c, { held }) => kayS2(fx, c.from, held) },
+  "titanKay.ult": { play: (fx, c, { held }) => kayUlt(fx, c.from, held) },
 
   "elisha.s1": { play: playSnow },
   "elisha.free": { play: playSnow },
-  "elisha.s2": { play: (fx, c) => elishaRough(fx, c.from, c.at, c.tiles) },
-  "elisha.ult": { play: (fx, c) => elishaUlt(fx, c.from) },
+  "elisha.s2": { play: (fx, c, { held }) => elishaRough(fx, c.from, c.at, c.tiles, held) },
+  "elisha.ult": { play: (fx, c, { held }) => elishaUlt(fx, c.from, held) },
   "elisha.cancel": { play: (fx, c) => elishaCancel(fx, c.from) },
 
-  "ariana.s1": { play: (fx, c) => arianaDoll(fx, c.from, c.at, c.tiles) },
+  "ariana.s1": { play: (fx, c, { held }) => arianaDoll(fx, c.from, c.at, c.tiles, held) },
   "ariana.doll": { play: (fx, c) => dollMove(fx, c.at) },
-  "ariana.s2": { move: "dash", play: (fx, c) => arianaShadow(fx, c.from, c.land!, c.tiles) },
+  "ariana.s2": { move: "dash", play: (fx, c, { held }) => arianaShadow(fx, c.from, c.land!, c.tiles, held) },
   "ariana.return": { move: "dash", play: (fx, c) => arianaReturn(fx, c.from, c.land!) },
-  "ariana.ult": { play: (fx, c) => arianaUlt(fx, c.from, c.at) },
+  "ariana.ult": { play: (fx, c, { held }) => arianaUlt(fx, c.from, c.at, held) },
 
-  "harmChainsaw.s1": { play: (fx, c) => chainsawLove(fx, c.from, c.tiles) },
+  "harmChainsaw.s1": { play: (fx, c, { held }) => chainsawLove(fx, c.from, c.tiles, held) },
   "harmChainsaw.s2": {
     move: "dash",
     mayStay: true,
-    play: (fx, c) => chainsawSlide(fx, c.from, c.land ?? c.from, c.hits[0]),
+    play: (fx, c, { held }) => chainsawSlide(fx, c.from, c.land ?? c.from, c.hits[0], held),
   },
-  "harmChainsaw.ult": { play: (fx, c) => chainsawUlt(fx, c.from, c.at) },
+  "harmChainsaw.ult": { play: (fx, c, { held }) => chainsawUlt(fx, c.from, c.at, held) },
 
-  "harmStretch.s1": { play: (fx, c) => stretchFree(fx, c.from) },
+  "harmStretch.s1": { play: (fx, c, { held }) => stretchFree(fx, c.from, held) },
   "harmStretch.s2": {
     move: "dash",
     mayStay: true,
     // ไม่ได้พุ่งไปและไม่มีใครโดน = ใช้กับพวกเดียวกัน (ฮีล)
-    play: (fx, c) => stretchLove(fx, c.from, c.at, !c.land && !c.hits.length),
+    play: (fx, c, { held }) => stretchLove(fx, c.from, c.at, !c.land && !c.hits.length, held),
   },
   "harmStretch.ult": ling("lingSpd"),
   "harmStretch.ult2": ling("lingAtk"),
