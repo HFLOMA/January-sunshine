@@ -199,6 +199,9 @@ const LING_OF: Record<string, string> = {
 /** เวลากระโดด 1 ช่อง (วินาที) / ความสูง (หน่วยช่อง) */
 const HOP_TIME = 0.2;
 const HOP_HEIGHT = 0.32;
+/** หน้ามอนป่าแต่ละตัวไม่ซ้ำกัน: ลำดับที่ในบรรดาชนิดเดียวกันบนแผนที่ (จุดเกิดเดิม = หน้าเดิมเสมอ) */
+const monsterFace = (u: Unit) =>
+  Math.max(0, MONSTER_SPAWNS.filter((m) => m.defId === u.defId).findIndex((m) => m.pos.x === u.home?.x && m.pos.y === u.home?.y)) % 4;
 const MODEL_SCALE = 1.1;
 
 /** ช่องที่เดินผ่านจาก prev ไป now (ดูจาก unit.walked) · ไม่รู้ทาง = กระโดดตรงไปทีเดียว */
@@ -1382,7 +1385,7 @@ export class BoardView3D {
       shadow.scale.set(2.8, 1, 1.4);
       ring.scale.set(2.2, 1, 1.2);
     }
-    const beast = def.monster ? buildModel(u.defId) : null; // ปูหิน / เห็ด / zuse เทพสายฟ้า
+    const beast = def.monster ? buildModel(u.defId, monsterFace(u)) : null; // ปูหิน / เห็ด / zuse เทพสายฟ้า
     if (beast) {
       beast.rotation.order = "YXZ";
       group.add(beast);

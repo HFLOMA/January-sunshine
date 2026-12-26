@@ -774,7 +774,7 @@ function part(g: THREE.Group, name: string, x: number, y: number, z: number): TH
 }
 
 // ---------- มอนกลาง: ปูหิน กระดองแดงมีหินกับมอสเกาะ ก้ามใหญ่ 2 ข้าง ตาก้านคิ้วขมวด ----------
-function monsterMid(): THREE.Group {
+function monsterMid(v = 0): THREE.Group {
   const g = new THREE.Group();
   const shell = "#d9535a", light = "#ee8a82", dark = "#a5363f", belly = "#f6d3b0", rock = "#8d9296", rockD = "#6d7276", moss = "#6fa556";
   // ขาข้างละ 3 กางออก
@@ -789,24 +789,68 @@ function monsterMid(): THREE.Group {
   box(g, -3.4, 3.7, -3.0, 6.8, 1.0, 5.2, shell);
   box(g, -2.6, 4.7, -2.7, 5.2, 0.6, 3.8, light);
   box(g, -4.2, 2.0, 2.8, 8.4, 0.5, 0.4, dark);
-  // หินบนหลัง + มอส
-  box(g, -2.0, 5.2, -2.6, 2.7, 1.5, 2.4, rock);
-  box(g, 0.5, 5.2, -2.2, 1.8, 0.9, 1.8, rockD);
-  box(g, -1.8, 6.7, -2.4, 1.6, 0.4, 1.6, moss);
-  box(g, 1.0, 6.1, -2.0, 0.9, 0.35, 0.9, moss);
-  // ตาก้าน + คิ้วขมวด (คิ้วด้านในต่ำกว่า)
+  // ของบนหลัง: 0 หิน+มอส · 1 ปลาดาวส้ม · 2 ปะการังชมพู · 3 หอยทากม่วง
+  if (v === 0) {
+    box(g, -2.0, 5.2, -2.6, 2.7, 1.5, 2.4, rock);
+    box(g, 0.5, 5.2, -2.2, 1.8, 0.9, 1.8, rockD);
+    box(g, -1.8, 6.7, -2.4, 1.6, 0.4, 1.6, moss);
+    box(g, 1.0, 6.1, -2.0, 0.9, 0.35, 0.9, moss);
+  } else if (v === 1) {
+    const st = "#ffb03a";
+    box(g, -0.7, 5.3, -2.6, 1.4, 0.6, 4.0, st);
+    box(g, -2.4, 5.3, -1.6, 4.8, 0.6, 1.3, st);
+    box(g, -0.6, 5.9, -1.5, 1.2, 0.3, 1.2, "#ffd98a");
+  } else if (v === 2) {
+    const co = "#ff8fc0";
+    box(g, -1.9, 5.2, -2.2, 0.9, 2.8, 0.9, co);
+    box(g, -2.7, 6.4, -2.2, 0.9, 1.5, 0.9, "#ffb6d6");
+    box(g, 0.2, 5.2, -2.6, 0.9, 3.4, 0.9, co);
+    box(g, 1.0, 6.4, -2.6, 1.3, 0.8, 0.9, "#ffb6d6");
+    box(g, 1.7, 7.0, -2.6, 0.8, 1.4, 0.9, co);
+  } else {
+    box(g, -1.7, 5.2, -2.7, 3.4, 1.4, 2.8, "#8f6fc0");
+    box(g, -1.1, 6.6, -2.3, 2.2, 1.1, 2.0, "#ab8ad8");
+    box(g, -0.5, 7.7, -1.8, 1.0, 0.8, 1.0, "#c9b0ea");
+  }
+  // ตาก้าน + ปาก: 0 โมโห · 1 ง่วง · 2 ตาโตข้างเล็กข้าง แลบลิ้น · 3 โจรสลัดปิดตา ยิ้มฟันทอง
+  const ink = "#1d1d1f", mouth = "#4a1519";
   for (const s of [-1, 1]) {
     const x = s * 1.6;
-    box(g, x - 0.35, 4.6, 1.6, 0.7, 1.3, 0.7, dark);
-    box(g, x - 0.9, 5.6, 1.2, 1.8, 1.7, 1.5, "#ffffff");
-    box(g, x - 0.45 - s * 0.2, 5.8, 2.6, 0.9, 1.0, 0.25, "#1d1d1f");
-    box(g, x + (s > 0 ? 0 : -1.0), 7.1, 1.5, 1.0, 0.6, 1.5, dark);
-    box(g, x + (s > 0 ? -1.0 : 0), 6.7, 1.5, 1.0, 0.6, 1.5, dark);
+    const up = v === 2 && s < 0 ? 1.1 : 0; // ตาซ้ายจอโปนสูงกว่า
+    const w = v === 2 ? (s < 0 ? 2.4 : 1.5) : 1.8;
+    box(g, x - 0.35, 4.6, 1.6, 0.7, 1.3 + up, 0.7, dark);
+    box(g, x - w / 2, 5.6 + up, 1.2, w, w - 0.1, 1.5, "#ffffff");
+    if (v === 0) {
+      box(g, x - 0.45 - s * 0.2, 5.8, 2.6, 0.9, 1.0, 0.25, ink);
+      box(g, x + (s > 0 ? 0 : -1.0), 7.1, 1.5, 1.0, 0.6, 1.5, dark);
+      box(g, x + (s > 0 ? -1.0 : 0), 6.7, 1.5, 1.0, 0.6, 1.5, dark);
+    } else if (v === 1) {
+      box(g, x - 1.0, 6.3, 1.1, 2.0, 1.2, 1.8, light); // เปลือกตาปิดครึ่ง
+      box(g, x - 0.5, 5.6, 2.6, 1.0, 0.6, 0.25, ink);
+    } else if (v === 2) {
+      box(g, x - 0.4 - s * 0.3, 6.0 + up, 2.6, 0.8, 0.8, 0.25, ink);
+    } else if (s < 0) {
+      box(g, x - 0.45, 5.9, 2.6, 0.9, 1.1, 0.25, ink);
+    } else {
+      box(g, x - 1.0, 5.5, 1.6, 2.0, 1.7, 1.4, ink); // ผ้าปิดตา
+    }
   }
-  // ปาก
-  box(g, -1.2, 2.5, 3.0, 2.4, 0.6, 0.3, "#4a1519");
-  box(g, -0.9, 2.7, 3.2, 0.5, 0.5, 0.2, "#ffffff");
-  box(g, 0.4, 2.7, 3.2, 0.5, 0.5, 0.2, "#ffffff");
+  if (v === 3) box(g, -2.7, 7.2, 1.3, 5.4, 0.5, 1.6, ink); // สายคาด
+  if (v === 0) {
+    box(g, -1.2, 2.5, 3.0, 2.4, 0.6, 0.3, mouth);
+    box(g, -0.9, 2.7, 3.2, 0.5, 0.5, 0.2, "#ffffff");
+    box(g, 0.4, 2.7, 3.2, 0.5, 0.5, 0.2, "#ffffff");
+  } else if (v === 1) {
+    box(g, -0.5, 2.5, 3.0, 1.0, 0.8, 0.3, mouth);
+    box(g, 0.5, 1.5, 3.0, 0.5, 1.2, 0.3, "#bfe6f7"); // น้ำลายยืด
+  } else if (v === 2) {
+    box(g, -1.4, 2.5, 3.0, 2.8, 0.9, 0.3, mouth);
+    box(g, 0, 1.4, 3.1, 1.1, 1.5, 0.4, "#ff7fa0");
+  } else {
+    box(g, -1.7, 2.6, 3.0, 3.4, 0.9, 0.3, mouth);
+    box(g, -1.5, 2.8, 3.2, 2.9, 0.6, 0.2, "#ffffff");
+    box(g, 0.4, 2.8, 3.3, 0.7, 0.6, 0.2, "#ffc533");
+  }
   // ก้ามใหญ่ยกขึ้น (ซ้ายจอใหญ่กว่า) · ขยับได้: clawL / clawR
   for (const s of [-1, 1]) {
     const c = part(g, s < 0 ? "clawL" : "clawR", s * 4.2, 2.6, 2.0);
@@ -820,25 +864,44 @@ function monsterMid(): THREE.Group {
 }
 
 // ---------- มอนข้าง: เห็ดเดินได้ หมวกฟ้าจุดขาว หน้าบึ้ง แขนเท้าสั้น ----------
-function monsterSide(): THREE.Group {
+function monsterSide(v = 0): THREE.Group {
   const g = new THREE.Group();
   const cap = "#4fb9e3", capL = "#86d6f2", capD = "#2f8fbd", stem = "#f7ead0", stemD = "#dcc7a0", foot = "#8a5a3a";
   box(g, -2.3, 0, -0.6, 1.9, 1.0, 2.7, foot);
   box(g, 0.4, 0, -0.6, 1.9, 1.0, 2.7, foot);
   box(g, -2.6, 0.9, -1.9, 5.2, 4.6, 4.4, stem);
   box(g, -2.8, 0.9, -2.1, 5.6, 0.9, 4.8, stemD);
-  // หน้าบึ้ง: ตา คิ้วเฉียง ปากคว่ำ แก้มชมพู
+  // หน้า: 0 บึ้ง · 1 ยิ้มแฉ่ง · 2 หลับ มีฟองน้ำมูก · 3 ตกใจ น้ำตาคลอ
+  const ink = "#1d1d1f", lip = "#6b2b2b";
   for (const s of [-1, 1]) {
     const x = s * 1.25;
-    box(g, x - 0.45, 2.9, 2.5, 0.9, 1.3, 0.25, "#1d1d1f");
-    box(g, x - 0.35, 3.7, 2.7, 0.35, 0.35, 0.15, "#ffffff");
-    box(g, x + (s > 0 ? 0 : -0.9), 4.7, 2.5, 0.9, 0.45, 0.4, foot);
-    box(g, x + (s > 0 ? -0.8 : -0.1), 4.35, 2.5, 0.9, 0.45, 0.4, foot);
-    box(g, x + s * 0.65 - 0.35, 2.4, 2.5, 0.7, 0.45, 0.12, "#f2a0a0");
+    if (v === 2) box(g, x - 0.6, 3.2, 2.5, 1.2, 0.4, 0.25, ink);
+    else if (v === 3) {
+      box(g, x - 0.75, 2.8, 2.5, 1.5, 1.7, 0.2, "#ffffff");
+      box(g, x - 0.3, 3.3, 2.7, 0.6, 0.7, 0.15, ink);
+      box(g, x + s * 0.55 - 0.25, 1.9, 2.6, 0.5, 1.0, 0.2, "#7fd0f5");
+    } else {
+      box(g, x - 0.45, 2.9, 2.5, 0.9, 1.3, 0.25, ink);
+      box(g, x - 0.35, 3.7, 2.7, 0.35, 0.35, 0.15, "#ffffff");
+    }
+    if (v === 0) {
+      box(g, x + (s > 0 ? 0 : -0.9), 4.7, 2.5, 0.9, 0.45, 0.4, foot);
+      box(g, x + (s > 0 ? -0.8 : -0.1), 4.35, 2.5, 0.9, 0.45, 0.4, foot);
+    }
+    if (v < 3) box(g, x + s * 0.65 - 0.35, 2.4, 2.5, 0.7, 0.45, 0.12, "#f2a0a0");
   }
-  box(g, -0.6, 2.2, 2.5, 1.2, 0.4, 0.25, "#6b2b2b");
-  box(g, -1.0, 1.9, 2.5, 0.45, 0.4, 0.25, "#6b2b2b");
-  box(g, 0.55, 1.9, 2.5, 0.45, 0.4, 0.25, "#6b2b2b");
+  if (v === 0) {
+    box(g, -0.6, 2.2, 2.5, 1.2, 0.4, 0.25, lip);
+    box(g, -1.0, 1.9, 2.5, 0.45, 0.4, 0.25, lip);
+    box(g, 0.55, 1.9, 2.5, 0.45, 0.4, 0.25, lip);
+  } else if (v === 1) {
+    box(g, -1.0, 1.7, 2.5, 2.0, 0.9, 0.25, lip);
+    box(g, -0.8, 2.3, 2.6, 1.6, 0.35, 0.25, "#ffffff");
+    box(g, -0.5, 1.7, 2.6, 1.0, 0.35, 0.25, "#ff7f8f");
+  } else if (v === 2) {
+    box(g, -0.4, 1.9, 2.5, 0.8, 0.4, 0.25, lip);
+    box(g, 0.2, 2.2, 2.6, 1.3, 1.3, 1.0, "#bfe6f7");
+  } else box(g, -0.6, 1.3, 2.5, 1.2, 1.3, 0.25, lip);
   // แขนกำหมัด
   for (const s of [-1, 1]) {
     const a = part(g, s < 0 ? "clawL" : "clawR", s * 2.6, 2.9, 0.4);
@@ -861,6 +924,22 @@ function monsterSide(): THREE.Group {
   box(c, 3.0, 3.3, -2.4, 0.9, 0.25, 1.6, "#ffffff");
   box(c, 4.7, 0.9, -1.4, 0.25, 0.9, 1.6, "#ffffff");
   box(c, -4.95, 0.8, -0.8, 0.25, 1.0, 1.7, "#ffffff");
+  // ของบนหมวก: 1 ดอกไม้ · 2 ใบไม้ · 3 เต่าทอง
+  if (v === 1) {
+    box(c, 0.2, 4.4, -0.2, 2.7, 0.5, 0.9, "#ff8fc0");
+    box(c, 1.1, 4.4, -1.1, 0.9, 0.5, 2.7, "#ff8fc0");
+    box(c, 1.1, 4.8, -0.2, 0.9, 0.5, 0.9, "#ffd60a");
+  } else if (v === 2) {
+    box(c, -0.3, 4.4, -0.4, 0.6, 1.4, 0.6, "#4f8a3a");
+    box(c, 0.2, 5.4, -0.7, 2.3, 0.5, 1.3, "#79bf55");
+    box(c, -2.2, 5.0, -0.7, 2.0, 0.5, 1.2, "#6fb04c");
+  } else if (v === 3) {
+    box(c, 0.2, 4.4, -0.8, 2.2, 1.2, 2.0, "#e63946");
+    box(c, 0.6, 4.4, 1.2, 1.4, 0.9, 0.8, ink);
+    box(c, 1.15, 5.5, -0.8, 0.3, 0.2, 2.0, ink);
+    box(c, 0.5, 5.5, -0.3, 0.45, 0.2, 0.5, ink);
+    box(c, 1.7, 5.5, 0.3, 0.45, 0.2, 0.5, ink);
+  }
   return g;
 }
 
@@ -941,9 +1020,9 @@ function zuse(): THREE.Group {
   return g;
 }
 
-const BUILDERS: Record<string, () => THREE.Group> = { monsterMid, monsterSide, zuse,  hiiro, pangko, mesu, bluescape, yellowscape, titanKay, godGenerator, elisha, ariana, harmStretch, harmChainsaw };
+const BUILDERS: Record<string, (variant?: number) => THREE.Group> = { monsterMid, monsterSide, zuse,  hiiro, pangko, mesu, bluescape, yellowscape, titanKay, godGenerator, elisha, ariana, harmStretch, harmChainsaw };
 
-/** โมเดล 3D ของตัวละครนี้ (ยังไม่มี = null → ใช้รูปวงกลมแบบเดิม) */
-export function buildModel(defId: string): THREE.Group | null {
-  return BUILDERS[defId]?.() ?? null;
+/** โมเดล 3D ของตัวละครนี้ · variant = หน้าแบบที่เท่าไหร่ 0-3 (มอนป่าเท่านั้น) (ยังไม่มี = null → ใช้รูปวงกลมแบบเดิม) */
+export function buildModel(defId: string, variant = 0): THREE.Group | null {
+  return BUILDERS[defId]?.(variant) ?? null;
 }
