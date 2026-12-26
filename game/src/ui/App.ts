@@ -1033,6 +1033,11 @@ export class App {
     const chip = (label: string, n: number, max: number) =>
       `<span class="status stack">${label} <b>${n}/${max}</b> stack</span>`;
     if (u.defId === "bluescape") return chip("aura farming", u.stacks.aura ?? 0, 10);
+    if (u.defId === "elisha") {
+      // เกล็ดหิมะแต่ละวง: กี่ชั้น เหลือกี่เทิร์นก่อนหาย (ร่ายซ้ำ = นับใหม่)
+      return this.state().zones.filter((z) => z.kind === "snow" && z.ownerUid === u.uid)
+        .map((z) => `<span class="status stack${z.turnsLeft <= 2 ? " low" : ""}">${ico("snow")} เกล็ดหิมะ ${z.layers ?? 1}/8 ชั้น · เหลือ <b>${z.turnsLeft}</b> เทิร์น</span>`).join("");
+    }
     if (u.defId === "titanKay") return chip("warmonger", u.stacks.war ?? 0, MAX_WAR);
     return "";
   }

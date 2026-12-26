@@ -1026,6 +1026,38 @@ export class BoardView3D {
     this.dynamic.add(line);
   }
 
+  /** ป้ายนับถอยหลังกลางวง: ไอคอน + เหลืออีกกี่เทิร์น · 2 ลงไป = แดง (ใกล้หาย) */
+  private turnBadge(p: Pos, icon: "snow", left: number): void {
+    const key = `badge|${icon}|${left}`;
+    let tex = this.texCache.get(key);
+    if (!tex) {
+      const c = document.createElement("canvas");
+      c.width = 176; c.height = 96;
+      const ctx = c.getContext("2d")!;
+      ctx.fillStyle = left <= 2 ? "#c1121f" : "#12486b";
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.roundRect(6, 6, 164, 84, 20);
+      ctx.fill();
+      ctx.stroke();
+      drawIcon(ctx, icon, 54, 48, 56, "#fff");
+      ctx.font = "bold 66px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#fff";
+      ctx.fillText(String(left), 118, 52);
+      tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      this.texCache.set(key, tex);
+    }
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    s.position.copy(this.world(p, TOP + 0.12));
+    s.scale.set(0.62, 0.34, 1);
+    s.renderOrder = 5; // ใต้รูปหน้า/เลือด (6)
+    this.dynamic.add(s);
+  }
+
   /** ป้ายลอยบนช่อง: ชื่อไอคอน (icons.ts) หรือข้อความ */
   private icon(p: Pos, text: string, h = TOP + 0.45, scale = 0.45): void {
     const map = hasIcon(text) ? this.iconTex(text) : this.textTex(text, "#1d1d1f", 64, false);
@@ -1111,6 +1143,7 @@ export class BoardView3D {
       }
       rec.d.userData.to = to;
       rec.d.userData.armed = !!z.armed;
+      if (z.kind === "snow") this.turnBadge(z.center, "snow", z.turnsLeft);
     }
     for (const [id, r] of this.zoneDecos) if (!zAlive.has(id)) { this.scene.remove(r.d); r.d.userData.dispose(); this.zoneDecos.delete(id); }
     for (const [id, d] of this.lotuses) if (!flowers.has(id)) { this.scene.remove(d); d.userData.dispose(); this.lotuses.delete(id); }
