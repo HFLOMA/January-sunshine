@@ -745,6 +745,11 @@ export function timeoutTurn(state: GameState): CommandResult {
   return { ok: true, state: r.state, events: [...events, ...r.events] };
 }
 
+/** ใครคุมตัวนี้อยู่: ปกติคือตัวเอง · โดน Ult ของ Ariana ยึด = คนที่คุม Ariana ตัวนั้น */
+export function controllerUid(unit: Unit): string {
+  return getStatus(unit, "charmed")?.source ?? unit.uid;
+}
+
 /** ตัวบอกว่า "ตา" เปลี่ยนแล้วหรือยัง (ใช้เริ่มนับเวลาใหม่) */
 export function turnKey(state: GameState): string {
   return `${state.turn}:${state.activeTeam}:${state.acted.length}`;

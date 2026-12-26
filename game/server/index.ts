@@ -7,11 +7,11 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer, type WebSocket } from "ws";
-import { applyCommand, createGame, isCounterUse, timeoutTurn, turnKey } from "../src/core/game";
+import { applyCommand, controllerUid, createGame, isCounterUse, timeoutTurn, turnKey } from "../src/core/game";
 import { findSkill } from "../src/data/skills";
 import { RULES } from "../src/core/rules";
 import { PLAYABLE } from "../src/data/characters";
-import type { Command, GameEvent, GameState, TeamId } from "../src/core/types";
+import type { Command, GameEvent, GameState, TeamId, Unit } from "../src/core/types";
 import {
   MAX_PER_PLAYER_2V2, MAX_TEAM_SIZE, SEATS, teamOfSeat, viewFor,
   type ClientMsg, type RoomInfo, type RoomMode, type SeatId, type ServerMsg,
@@ -93,6 +93,11 @@ function broadcastRoom(room: Room): void {
   eachSocket(room, (ws, s) => send(ws, { t: "room", room: roomInfo(room, s) }));
 }
 
+/** ที่นั่งที่คุมตัวนี้อยู่ตอนนี้ (ตัวที่โดน Ariana ยึด = คนเล่น Ariana) */
+function seatOfUnit(room: Room, unit: Unit): SeatId | undefined {
+  return room.owner[controllerUid(unit)];
+}
+
 function sendState(room: Room, events: GameEvent[], only?: SeatId): void {
   if (!room.state) return;
   const state = room.state;
@@ -100,7 +105,7 @@ function sendState(room: Room, events: GameEvent[], only?: SeatId): void {
   eachSocket(room, (ws, seat) => {
     if (only && seat !== only) return;
     const team = teamOfSeat(seat);
-    const mine = state.units.filter((u) => room.owner[u.uid] === seat).map((u) => u.uid);
+    const mine = state.units.filter((u) => seatOfUnit(room, u) === seat).map((u) => u.uid);
     send(ws, { t: "state", state: viewFor(state, team), events, seq: room.seq, mine, msLeft });
   });
 }
@@ -159,7 +164,7 @@ function commandAllowed(room: Room, cmd: Command, seatId: SeatId): string | null
     const unit = state.units.find((u) => u.uid === cmd.uid);
     const skill = unit && findSkill(unit.defId, cmd.skillId);
     if (unit && skill && isCounterUse(state, unit, skill)) {
-      return room.owner[unit.uid] === seatId ? null : "สั่งได้เฉพาะตัวละครของตัวเอง";
+      return seatOfUnit(room, unit) === seatId ? null : "สั่งได้เฉพาะตัวละครของตัวเอง";
     }
   }
   if (state.activeTeam !== teamOfSeat(seatId)) return "ยังไม่ถึงตาของคุณ";
@@ -167,7 +172,7 @@ function commandAllowed(room: Room, cmd: Command, seatId: SeatId): string | null
   if (uid !== undefined) {
     const unit = state.units.find((u) => u.uid === uid);
     if (!unit || unit.team !== teamOfSeat(seatId)) return "สั่งได้เฉพาะตัวละครของตัวเอง";
-    if (room.owner[uid] !== seatId) return "ตัวนี้เพื่อนร่วมทีมเป็นคนคุม";
+    if (seatOfUnit(room, unit) !== seatId) return "ตัวนี้เพื่อนร่วมทีมเป็นคนคุม";
   }
   return null;
 }

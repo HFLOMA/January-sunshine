@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import WebSocket from "ws";
-import { freeSpawnTiles } from "../src/core/game";
+import { freeSpawnTiles, reachableTiles } from "../src/core/game";
 import type { ClientMsg, ServerMsg } from "../src/net/protocol";
 
 const PORT = 8799;
@@ -153,6 +153,7 @@ async function main(): Promise<void> {
   }
 
   await twoVsTwo();
+  await charm();
   console.log(failed ? `\n❌ ไม่ผ่าน ${failed} ข้อ` : "\n✅ ผ่านทุกข้อ");
   process.exit(failed ? 1 : 0);
 }
@@ -213,6 +214,67 @@ async function twoVsTwo(): Promise<void> {
     check(timedOut.state.log.some((l) => l.includes("หมดเวลา")), "ไม่ทำอะไรจนหมดเวลา → จบตาให้อัตโนมัติ ถึงตาฝั่ง B");
 
     for (const x of [a, b, a2, b2]) x.ws.close();
+  } finally {
+    server.kill();
+  }
+}
+
+/** บัค 27/12: Ariana Ult ยึดศัตรูมาแล้วสั่งไม่ได้ (เซิร์ฟเวอร์ยังถือว่าเป็นตัวของเจ้าของเดิม) · เล่นจริงจนมานาครบ 10 */
+async function charm(): Promise<void> {
+  const port = 8801;
+  URL_WS = `ws://localhost:${port}/ws`;
+  const server = spawn(process.execPath, ["--import", "tsx", fileURLToPath(new URL("./index.ts", import.meta.url))], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  await new Promise<void>((res) => server.stdout!.on("data", (d) => { if (String(d).includes("server")) res(); }));
+  try {
+    console.log("\n--- Ariana ยึดตัว ---");
+    const a = await new Bot().open();
+    a.send({ t: "create", size: 1 });
+    const code = (await a.wait("session")).code;
+    const b = await new Bot().open();
+    b.send({ t: "join", code });
+    await b.wait("session");
+    a.send({ t: "pick", defIds: ["ariana"] });
+    b.send({ t: "pick", defIds: ["pangko"] });
+    const ariana = "A-ariana-0", pangko = "B-pangko-0";
+    let sa = await a.wait("state");
+    let sb = await b.wait("state");
+    const cmd = async (bot: Bot, c: Extract<ClientMsg, { t: "cmd" }>["cmd"]) => {
+      bot.send({ t: "cmd", cmd: c });
+      sa = await a.wait("state");
+      sb = await b.wait("state");
+    };
+    const at = (uid: string) => sa.state.units.find((u) => u.uid === uid)!;
+    const gap = (p: { x: number; y: number }) => Math.abs(p.x - 7) + Math.abs(p.y - 9);
+    for (let i = 0; i < 40; i++) {
+      const isA = sa.state.activeTeam === "A";
+      const [bot, uid] = isA ? [a, ariana] as const : [b, pangko] as const;
+      const u = at(uid);
+      if (u.awaitingDeploy) {
+        const tile = freeSpawnTiles(sa.state, isA ? "A" : "B").sort((p, q) => gap(p) - gap(q))[0];
+        await cmd(bot, { type: "deploy", uid, at: tile });
+      } else {
+        const foe = at(isA ? pangko : ariana).pos;
+        const near = foe && Math.abs(foe.x - u.pos!.x) + Math.abs(foe.y - u.pos!.y) <= 4;
+        if (isA && near && u.mana >= 10) break;
+        const to = reachableTiles(sa.state, u).sort((p, q) => gap(p) - gap(q))[0];
+        if (!near && to && gap(to) < gap(u.pos!)) await cmd(bot, { type: "move", uid, to });
+      }
+      await cmd(bot, { type: "endTurn", uid });
+    }
+    await cmd(a, { type: "skill", uid: ariana, skillId: "ariana.ult", target: at(pangko).pos! });
+    check(at(pangko).team === "A" && sa.mine.includes(pangko), "ใช้ Ult แล้ว ปังโกะอยู่ในรายชื่อตัวที่ A คุม");
+    check(!sb.mine.includes(pangko), "B คุมปังโกะไม่ได้ระหว่างโดนยึด");
+    await cmd(a, { type: "endTurn", uid: ariana });
+    const to = reachableTiles(sa.state, at(pangko))[0];
+    await cmd(a, { type: "move", uid: pangko, to });
+    check(at(pangko).pos!.x === to.x && at(pangko).pos!.y === to.y, "A สั่งปังโกะเดินได้");
+    await cmd(a, { type: "endTurn", uid: pangko });
+    for (let i = 0; i < 6 && at(pangko).team === "A"; i++) await cmd(a, { type: "endTurn" , uid: sa.state.acted.includes(ariana) ? pangko : ariana });
+    check(at(pangko).team === "B" && sb.mine.includes(pangko) && !sa.mine.includes(pangko), "ครบ 2 เทิร์น → กลับไปให้ B คุม");
+    for (const x of [a, b]) x.ws.close();
   } finally {
     server.kill();
   }
