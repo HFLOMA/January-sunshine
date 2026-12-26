@@ -22,7 +22,7 @@ import type { GameEvent, Pos, Status, TeamId, Unit } from "../core/types";
 import { BoardView, type Highlights } from "./BoardView";
 import { ico, withIcons } from "./icons";
 import type { BoardView3D } from "./BoardView3D";
-import type { HitStyle } from "./skillFx";
+import type { HitStyle } from "./fx/basicAttack";
 
 /** ท่าตีปกติของแต่ละตัว (ไม่มี = กระสุน/ฟันสีประจำตัว) */
 const HIT_STYLE: Record<string, HitStyle> = {

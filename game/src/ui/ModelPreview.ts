@@ -1,6 +1,6 @@
 // หน้าดูโมเดลตัวละครตอนพัฒนา: /?model=hiiro → โมเดลใหญ่ 3 มุม + ขนาดจริงบนช่อง
 import * as THREE from "three";
-import { buildModel } from "./voxelModels";
+import { buildModel } from "./models";
 import { makeIdle } from "./idle";
 
 export function previewModel(id: string): void {

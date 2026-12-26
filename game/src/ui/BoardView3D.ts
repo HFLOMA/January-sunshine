@@ -7,15 +7,28 @@ import * as THREE from "three";
 import { CHARACTERS } from "../data/characters";
 import { spawnTiles } from "../core/game";
 import { hasStatus, shieldOf } from "../core/effects";
-import { buildModel } from "./voxelModels";
+import { buildModel } from "./models";
 import { makeIdle, type Idle } from "./idle";
 import { BOARD_STATUS, drawIcon, fillIconText, hasIcon } from "./icons";
 import { MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, isWalkable, laneOf } from "../data/map";
 import type { GameState, Pos, Side, TeamId, Unit } from "../core/types";
 import type { Highlights } from "./BoardView";
 import { Ambient, WIND, windMaterial, type AmbientSpots } from "./ambient";
-import { FxLayer, pantyOrbit, stormDeco, lotusDeco, PANGKO_JUMP, goldArmor, KAY_WHIP, darkFlames, footSparks, BLUE_ROCKET, blueHands, rocketDeco, goldAura, rootChains, stunStars, type Deco, MESU_DASH, snakeEye, hairSnakes, mugOrbit, healMotes, boozeSwirl,
-  type HitStyle, lotusBudDeco, snowFieldDeco, goldRingDeco, dollDeco, shadowDeco, iceBlock, frostAura, charmHalo, buffAura, LING_COLORS } from "./skillFx";
+import { charmHalo, dollDeco, shadowDeco } from "./fx/ariana";
+import { basicHit, type HitStyle } from "./fx/basicAttack";
+import { blueHands, rocketDeco, type HandPose } from "./fx/bluescape";
+import { frostAura, iceBlock, snowFieldDeco } from "./fx/elisha";
+import { lotusBudDeco, lotusDeco } from "./fx/godGenerator";
+import { LING_COLORS } from "./fx/harmStretch";
+import { pantyOrbit, stormDeco } from "./fx/hiiro";
+import { FxLayer } from "./fx/layer";
+import { hairSnakes, petrify, snakeEye } from "./fx/mesu";
+import { goldArmor, goldAura, goldRingDeco, pangkoRingHit } from "./fx/pangko";
+import type { Deco } from "./fx/shared";
+import { SKILL_MOVES, skillFxOf, type SkillMove } from "./fx/skills";
+import { buffAura, rootChains, stunStars } from "./fx/status";
+import { darkFlames, footSparks, KAY_WHIP, kayWhip } from "./fx/titanKay";
+import { boozeSwirl, healMotes, mugOrbit } from "./fx/yellowscape";
 
 /** ความสูงผิวช่องที่เดินได้ */
 const TOP = 0.5;
@@ -166,7 +179,7 @@ interface UnitObj {
   /** Titan Kay ฟาดแส้: เวลาเริ่ม (ซ่อนสายแส้ในมือระหว่างหมุน) */
   whipT0?: number;
   /** ท่าใช้สกิลของ Bluescape: พิมพ์โน้ตบุ๊ก / หันจอยิง / ขี่จรวด */
-  pose?: { kind: "type" | "blast" | "ride"; t0: number; dur: number; yaw?: number };
+  pose?: { kind: HandPose; t0: number; dur: number; yaw?: number };
   /** ความสูงหัวของโมเดล (หน่วยของโมเดล ก่อนย่อขยาย) */
   headY: number;
 }
@@ -196,10 +209,6 @@ const DECOS: [status: string, make: (head: number) => Deco][] = [
 ];
 /** ของที่ติดกับโมเดลตรงหัว (ที่เหลืออยู่ที่เท้า) */
 const HEAD_DECOS = new Set(["stun", "mesuMark", "mesuFrenzy", "charmed"]);
-/** Ult Harm ยืดหด: ปุ่มไหนให้บัฟอะไร */
-const LING_OF: Record<string, string> = {
-  "harmStretch.ult": "lingSpd", "harmStretch.ult2": "lingAtk", "harmStretch.ult3": "lingHeal", "harmStretch.ult4": "lingPen",
-};
 
 /** เวลากระโดด 1 ช่อง (วินาที) / ความสูง (หน่วยช่อง) */
 const HOP_TIME = 0.2;
@@ -245,12 +254,8 @@ export class BoardView3D {
   private raycaster = new THREE.Raycaster();
   private towerKey = "";
   private fxl: FxLayer;
-  /** ตัวที่จะกระโดดไกลรอบหน้า (สกิลกระโดด) */
-  private bigJumps = new Set<string>();
-  /** ตัวที่กำลังพุ่งตรง (S1 เมซู) */
-  private dashes = new Set<string>();
-  /** ขี่จรวด (Bluescape S2) */
-  private rockets = new Set<string>();
+  /** ตัวที่กำลังย้ายที่ด้วยสกิล → ใช้ท่ากระโดด/พุ่ง/จรวด แทนเดินทีละช่อง */
+  private skillMoves = new Map<string, SkillMove>();
   /** พายุฮิอิโระที่ค้างบนกระดาน (zone id → โมเดล) · ขยับพายุ = เลื่อนไปช้า ๆ */
   private storms = new Map<number, Deco>();
   /** ดอกไม้ God:Generator บนกระดาน (ตาม zone id) */
@@ -774,131 +779,46 @@ export class BoardView3D {
 
   /** ศัตรูแตะขอบวงของปังโกะ */
   ringHitFx(at: Pos): void {
-    this.fxl.pangkoRingHit(at);
+    pangkoRingHit(this.fxl, at);
     this.loop();
   }
 
-  /** เอฟเฟกต์เฉพาะสกิล · คืน false ถ้าสกิลนี้ยังไม่มี (ให้ใช้ช่องกะพริบแทน) */
-  skillFx(e: { uid: string; skillId: string; tiles: Pos[]; from?: Pos; target?: Pos }, land?: Pos, opts: { hits?: Pos[]; frenzy?: boolean } = {}): boolean {
+  /** เอฟเฟกต์ของสกิล (ตารางใน fx/skills.ts) · คืน false = ไม่มีของเฉพาะ ให้ App วาดแบบธรรมดา */
+  skillFx(
+    e: { uid: string; skillId: string; tiles: Pos[]; from?: Pos; target?: Pos },
+    land?: Pos,
+    opts: { hits?: Pos[]; frenzy?: boolean } = {},
+  ): boolean {
     const from = e.from;
-    if (!from) return false;
-    switch (e.skillId) {
-      case "pangko.s1":
-        if (!land) return false;
-        this.bigJumps.add(e.uid);
-        this.fxl.pangkoS1(from, land);
-        break;
-      case "pangko.s2": this.fxl.pangkoS2(from, e.target ?? from); break;
-      case "pangko.ult": this.fxl.pangkoUlt(from, e.tiles); break;
-      case "hiiro.s1": this.fxl.hiiroS1(from); break;
-      case "hiiro.s2":
-        if (!land) return false;
-        this.bigJumps.add(e.uid);
-        this.fxl.hiiroS2(from, land, e.tiles);
-        break;
-      case "hiiro.ult": this.fxl.hiiroUlt(e.target ?? from, e.tiles); break;
-      case "mesu.s1":
-        if (!land) return false;
-        this.dashes.add(e.uid);
-        this.fxl.mesuS1(from, land, opts.hits ?? [], !!opts.frenzy);
-        break;
-      case "mesu.s2": this.fxl.mesuS2(from, e.target ?? from, !!opts.frenzy); break;
-      case "mesu.ult": this.fxl.mesuUlt(from); break;
-      case "yellowscape.s1":
-      case "yellowscape.s2": {
-        this.fxl.yellowDrink(from, e.skillId === "yellowscape.s2");
-        const u = this.units.get(e.uid);
-        if (u) u.chug = performance.now();
-        break;
-      }
-      case "yellowscape.ult": this.fxl.yellowUlt(from); break;
-      case "godGenerator.s1": this.fxl.ggS1(from, e.target ?? from); break;
-      case "godGenerator.s2":
-        if (!land) return false;
-        this.dashes.add(e.uid);
-        this.fxl.ggS2(from, land);
-        break;
-      case "godGenerator.ult": {
-        // จุดระเบิด = เมล็ด/ดอกไม้ของตัวนี้ในระยะ 7×7 (ดูจากที่วาดอยู่ หรือรอบก่อนถ้า state ใหม่ลบไปแล้ว)
-        const c = e.target ?? from;
-        const near = (list: { center: Pos; owner: string }[]) =>
-          list.filter((z) => z.owner === e.uid && Math.max(Math.abs(z.center.x - c.x), Math.abs(z.center.y - c.y)) <= 3).map((z) => z.center);
-        let sites = near(this.bloomSites);
-        if (!sites.length) sites = near(this.lastSites);
-        this.fxl.ggUlt(c, sites);
-        break;
-      }
-      case "bluescape.s1":
-        this.setPose(e.uid, "type", 1.15);
-        this.fxl.blueS1(from);
-        break;
-      case "bluescape.s2":
-        if (!land) return false;
-        this.rockets.add(e.uid);
-        this.setPose(e.uid, "ride", BLUE_ROCKET.time);
-        this.fxl.blueS2(from, land);
-        break;
-      case "bluescape.ult": {
-        const to = e.target ?? e.tiles[0] ?? from;
-        this.setPose(e.uid, "blast", 1.25, Math.atan2(to.x - from.x, to.y - from.y));
-        this.fxl.blueUlt(from, e.tiles);
-        break;
-      }
-      case "titanKay.s1": this.fxl.kayS1(from, e.tiles); break;
-      case "titanKay.s2": this.fxl.kayS2(from); break;
-      case "titanKay.ult": this.fxl.kayUlt(from); break;
-      case "hiiro.move": this.fxl.stormMove(e.target ?? from); break;
-      case "ariana.doll": this.fxl.dollMove(e.target ?? from); break;
-      case "elisha.s1":
-      case "elisha.free": {
-        // เกล็ดรวมกัน: กลางวง = กลางพื้นที่ที่โดน (ไม่ใช่จุดที่กด)
-        const xs = e.tiles.map((p) => p.x);
-        const ys = e.tiles.map((p) => p.y);
-        const c = { x: Math.round((Math.min(...xs) + Math.max(...xs)) / 2), y: Math.round((Math.min(...ys) + Math.max(...ys)) / 2) };
-        const layers = Math.max(1, Math.round((Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys)) / 2) - 1);
-        this.fxl.elishaSnow(from, e.tiles.length ? c : e.target ?? from, e.tiles, layers);
-        break;
-      }
-      case "elisha.s2": this.fxl.elishaRough(from, e.target ?? from, e.tiles); break;
-      case "elisha.ult": this.fxl.elishaUlt(from); break;
-      case "elisha.cancel": this.fxl.elishaCancel(from); break;
-      case "ariana.s1": this.fxl.arianaDoll(from, e.target ?? from, e.tiles); break;
-      case "ariana.s2":
-        if (!land) return false;
-        this.dashes.add(e.uid);
-        this.fxl.arianaShadow(from, land, e.tiles);
-        break;
-      case "ariana.return":
-        if (!land) return false;
-        this.dashes.add(e.uid);
-        this.fxl.arianaReturn(from, land);
-        break;
-      case "ariana.ult": this.fxl.arianaUlt(from, e.target ?? from); break;
-      case "harmChainsaw.s1": this.fxl.chainsawLove(from, e.tiles); break;
-      case "harmChainsaw.s2":
-        if (land) this.dashes.add(e.uid);
-        this.fxl.chainsawSlide(from, land ?? from, opts.hits?.[0]);
-        break;
-      case "harmChainsaw.ult": this.fxl.chainsawUlt(from, e.target ?? from); break;
-      case "harmStretch.s1": this.fxl.stretchFree(from); break;
-      case "harmStretch.s2":
-        if (land) this.dashes.add(e.uid);
-        this.fxl.stretchLove(from, e.target ?? from, !land && !opts.hits?.length);
-        break;
-      case "harmStretch.ult":
-      case "harmStretch.ult2":
-      case "harmStretch.ult3":
-      case "harmStretch.ult4":
-        this.fxl.stretchUlt(from, e.tiles, LING_COLORS[LING_OF[e.skillId]]);
-        break;
-      default: return false;
-    }
+    const skill = skillFxOf(e.skillId, land);
+    if (!from || !skill) return false;
+    if (skill.move && land) this.skillMoves.set(e.uid, skill.move);
+    skill.play(
+      this.fxl,
+      { from, target: e.target, at: e.target ?? from, tiles: e.tiles, land, hits: opts.hits ?? [], frenzy: !!opts.frenzy },
+      {
+        pose: (kind, dur, yaw) => this.setPose(e.uid, kind, dur, yaw),
+        chug: () => {
+          const u = this.units.get(e.uid);
+          if (u) u.chug = performance.now();
+        },
+        bloomsNear: (c) => this.bloomsNear(e.uid, c),
+      },
+    );
     this.loop();
     return true;
   }
 
+  /** เมล็ด/ดอกไม้ของตัวนี้ในระยะ 7×7 (ดูจากที่วาดอยู่ หรือรอบก่อนถ้า state ใหม่ลบไปแล้ว) */
+  private bloomsNear(owner: string, c: Pos): Pos[] {
+    const near = (list: { center: Pos; owner: string }[]) =>
+      list.filter((z) => z.owner === owner && Math.max(Math.abs(z.center.x - c.x), Math.abs(z.center.y - c.y)) <= 3).map((z) => z.center);
+    const sites = near(this.bloomSites);
+    return sites.length ? sites : near(this.lastSites);
+  }
+
   /** เริ่มท่าใช้สกิล: ซ่อนแขน/ของท่ายืน แล้วใส่แขน + ของของท่านั้น */
-  private setPose(uid: string, kind: "type" | "blast" | "ride", dur: number, yaw?: number): void {
+  private setPose(uid: string, kind: HandPose, dur: number, yaw?: number): void {
     const u = this.units.get(uid);
     if (!u?.model) return;
     this.endPose(u);
@@ -943,11 +863,11 @@ export class BoardView3D {
       if (atk) {
         atk.jolt = undefined;
         const fire = style === "firewhip";
-        if (!atk.whipT0 || now - atk.whipT0 > 100) this.fxl.kayWhip(e.from, Math.max(range + 0.15, e.towerTeam ? dist : 0), fire);
+        if (!atk.whipT0 || now - atk.whipT0 > 100) kayWhip(this.fxl, e.from, Math.max(range + 0.15, e.towerTeam ? dist : 0), fire);
         atk.whipT0 = now;
       }
     }
-    const travel = this.fxl.basicHit(e.from, e.to, color, e.hits, !!e.towerTeam, ranged, style);
+    const travel = basicHit(this.fxl, e.from, e.to, color, e.hits, !!e.towerTeam, ranged, style);
     if (!e.towerTeam) {
       const victim = [...this.units.values()].find((u) => u.sprite.userData.pos?.x === e.to.x && u.sprite.userData.pos?.y === e.to.y);
       if (victim) victim.jolt = { dir, t0: now, hits: e.hits, amp: 0.14, delay: travel * 1000 };
@@ -1315,19 +1235,19 @@ export class BoardView3D {
         const lift = target.clone().sub(this.world(u.pos, TOP));
         obj.hopFrom.copy(obj.shown);
         obj.hopT = 0;
-        const big = this.bigJumps.delete(u.uid);
-        const dash = this.dashes.delete(u.uid);
-        const rocket = this.rockets.delete(u.uid);
-        obj.hopTime = rocket ? BLUE_ROCKET.time : big ? PANGKO_JUMP.time : dash ? MESU_DASH.time : HOP_TIME;
-        obj.hopHeight = rocket ? BLUE_ROCKET.height : big ? PANGKO_JUMP.height : dash ? MESU_DASH.height : HOP_HEIGHT;
-        obj.hops = big || dash || rocket ? [target.clone()] : hopPath(u.walked, prev, u.pos).map((p) => this.world(p, TOP).add(lift));
+        const skillMove = this.skillMoves.get(u.uid);
+        this.skillMoves.delete(u.uid);
+        const move = skillMove ? SKILL_MOVES[skillMove] : { time: HOP_TIME, height: HOP_HEIGHT };
+        obj.hopTime = move.time;
+        obj.hopHeight = move.height;
+        obj.hops = skillMove ? [target.clone()] : hopPath(u.walked, prev, u.pos).map((p) => this.world(p, TOP).add(lift));
       }
       // ของติดตัวตามสถานะ
       // พาสซีฟเมซู: stun แบบ "กลายเป็นหิน" = ทั้งตัวเป็นสีหิน (ไม่มีดาว)
       const stone = !!obj.model && u.statuses.some((x) => x.kind === "stun" && x.source === "mesu.passive");
       if (stone !== !!obj.stone) {
         this.setStone(obj, stone);
-        this.fxl.petrify(u.pos, !stone);
+        petrify(this.fxl, u.pos, !stone);
       }
       // พาสซีฟ Elisia: stun แบบ "แช่แข็ง" = ก้อนน้ำแข็งครอบ (ไม่มีดาว)
       const frozen = u.statuses.some((x) => x.kind === "stun" && x.source === "elisha.freeze");
