@@ -3,8 +3,14 @@ import { body, box, V } from "./voxel";
 
 export function ariana(): THREE.Group {
   const g = new THREE.Group();
-  const armor = "#2a1f33", plate = "#3d2c4f", spike = "#4a3260", glow = "#c58cff";
-  const hair = "#4a5451", cape = "#a3202a", capeDark = "#7d1820", cloth = "#2c4a9a";
+  const armor = "#2a1f33",
+    plate = "#3d2c4f",
+    spike = "#4a3260",
+    glow = "#c58cff";
+  const hair = "#4a5451",
+    cape = "#a3202a",
+    capeDark = "#7d1820",
+    cloth = "#2c4a9a";
   body(g, { skin: "#efd2c8", top: armor, pants: armor, shoe: "#1a1222" });
   // ผ้าคลุมแดงด้านหลัง + พาดไหล่ซ้าย
   box(g, -3.5, 0.8, -2.3, 7.0, 6.8, 0.6, cape);
@@ -36,7 +42,8 @@ export function ariana(): THREE.Group {
   box(g, -3.2, 11.0, 2.9, 6.4, 1.6, 0.5, hair);
   box(g, -1.6, 10.7, 2.95, 1.2, 0.4, 0.45, hair); // ปลายหน้าม้าแหลมลงมานิดหนึ่ง (เหนือตา)
   box(g, 0.6, 10.7, 2.95, 1.0, 0.4, 0.45, hair);
-  for (const x of [-4.3, 3.0]) for (let i = 0; i < 4; i++) box(g, x, 8.4 - i * 1.5, 0.4, 1.3, 1.4, 1.3, i % 2 ? "#3a4340" : hair);
+  for (const x of [-4.3, 3.0])
+    for (let i = 0; i < 4; i++) box(g, x, 8.4 - i * 1.5, 0.4, 1.3, 1.4, 1.3, i % 2 ? "#3a4340" : hair);
   // หน้า: ตาม่วงแดงหรี่ทั้งสองข้าง + ยิ้มมุมปาก
   box(g, -2.1, 9.7, 3.0, 1.3, 0.8, 0.2, "#8a2a6a");
   box(g, -1.8, 10.0, 3.1, 0.4, 0.3, 0.1, "#ffffff");
@@ -47,14 +54,23 @@ export function ariana(): THREE.Group {
   // หมวกเกราะ + เขาโค้งสองข้าง + หนามกลาง
   box(g, -3.4, 12.6, -3.4, 6.8, 1.5, 6.8, "#1f1628");
   box(g, -0.4, 13.9, 2.4, 0.8, 1.4, 0.8, spike);
-  const horn: [number, number, number][] = [[-3.0, 14.0, 1.0], [-3.5, 15.1, 0.9], [-3.4, 16.2, 0.8], [-2.8, 17.1, 0.7], [-2.0, 17.6, 0.6]];
+  const horn: [number, number, number][] = [
+    [-3.0, 14.0, 1.0],
+    [-3.5, 15.1, 0.9],
+    [-3.4, 16.2, 0.8],
+    [-2.8, 17.1, 0.7],
+    [-2.0, 17.6, 0.6],
+  ];
   for (const [x, y, s] of horn) {
     box(g, x, y, -0.6, s, 1.2, s, "#140e1b");
     box(g, -x - s, y, -0.6, s, 1.2, s, "#140e1b");
   }
   // ใบเสี้ยวจันทร์สีม่วง (ดัดแปลงจากมีดเขากวาง) 2 มือ ถือแบบหิ้วกระเป๋า: มือกำด้ามด้านบน
   // ใบโค้งห้อยใต้ด้าม ปลายหน้า/หลังงอนขึ้นเป็นเสี้ยวจันทร์ · วางขนานลำตัว (แกน z = หน้า-หลัง)
-  const STEEL = "#6d4aa3", EDGE = "#d4b6ff", TEAL = "#241a2e", RUST = "#2f2340";
+  const STEEL = "#6d4aa3",
+    EDGE = "#d4b6ff",
+    TEAL = "#241a2e",
+    RUST = "#2f2340";
   for (const side of [-1, 1]) {
     const w = new THREE.Group();
     // ด้ามพันผ้า: ครึ่งหลังเขียวอมฟ้า ครึ่งหน้าส้ม + สายไขว้
@@ -78,7 +94,13 @@ export function ariana(): THREE.Group {
     box(w, -0.3, -0.6, -4.6, 0.6, 0.9, 1.6, STEEL);
     // ปลายเสี้ยวจันทร์: โค้งต่อจากใบขึ้นไป แล้วงอเข้าหากันนิดหนึ่ง ปลายแหลม (หน้าและหลัง)
     for (const f of [-1, 1]) {
-      const tip: [number, number, number][] = [[4.6, 0.4, 0.8], [5.0, 1.5, 0.7], [5.0, 2.6, 0.6], [4.6, 3.6, 0.5], [4.0, 4.3, 0.4]];
+      const tip: [number, number, number][] = [
+        [4.6, 0.4, 0.8],
+        [5.0, 1.5, 0.7],
+        [5.0, 2.6, 0.6],
+        [4.6, 3.6, 0.5],
+        [4.0, 4.3, 0.4],
+      ];
       for (const [z, y, s2] of tip) {
         box(w, -s2 / 2, y, f * z - s2 / 2, s2, 1.1, s2, STEEL);
         box(w, -s2 / 2 + 0.05, y, f * (z + s2 / 2) - (f > 0 ? 0.2 : 0), s2 - 0.1, 1.0, 0.2, EDGE);

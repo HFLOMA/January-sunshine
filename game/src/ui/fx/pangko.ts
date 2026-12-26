@@ -4,7 +4,25 @@ import type { Pos } from "../../core/types";
 import { isWalkable, MAP_HEIGHT, MAP_WIDTH } from "../../data/map";
 import { pangkoArmor } from "../models/pangko";
 import type { FxLayer } from "./layer";
-import { BIG_JUMP, CHEST, clamp01, cubeGeo, deco, type Deco, ease, flat, GOLD, GOLD_DARK, GOLD_LIGHT, INK, inkMat, outlined, tileGeo, toon, TOP } from "./shared";
+import {
+  BIG_JUMP,
+  CHEST,
+  clamp01,
+  cubeGeo,
+  deco,
+  type Deco,
+  ease,
+  flat,
+  GOLD,
+  GOLD_DARK,
+  GOLD_LIGHT,
+  INK,
+  inkMat,
+  outlined,
+  tileGeo,
+  toon,
+  TOP,
+} from "./shared";
 import { crackTexture, curtainTexture } from "./textures";
 
 const coinGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.04, 12);
@@ -18,28 +36,44 @@ export function coinBurst(fx: FxLayer, at: THREE.Vector3, n: number, delay = 0):
     const c = outlined(coinGeo, mat, ink, 1.22);
     const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
     const sp = 1.4 + Math.random() * 1.2;
-    const st = { c, p: at.clone().setY(TOP + 0.15), v: new THREE.Vector3(Math.cos(a) * sp, 2.6 + Math.random() * 1.2, Math.sin(a) * sp), spin: 8 + Math.random() * 8, bounced: false };
+    const st = {
+      c,
+      p: at.clone().setY(TOP + 0.15),
+      v: new THREE.Vector3(Math.cos(a) * sp, 2.6 + Math.random() * 1.2, Math.sin(a) * sp),
+      spin: 8 + Math.random() * 8,
+      bounced: false,
+    };
     g.add(c);
     return st;
   });
   let last = 0;
-  fx.add(g, 1.0, (t, sec) => {
-    const dt = sec - last;
-    last = sec;
-    for (const s of coins) {
-      s.v.y -= 9 * dt;
-      s.p.addScaledVector(s.v, dt);
-      if (s.p.y < TOP + 0.03) {
-        s.p.y = TOP + 0.03;
-        if (!s.bounced) { s.v.y *= -0.35; s.bounced = true; } else s.v.y = 0;
-        s.v.x *= 0.6; s.v.z *= 0.6;
+  fx.add(
+    g,
+    1.0,
+    (t, sec) => {
+      const dt = sec - last;
+      last = sec;
+      for (const s of coins) {
+        s.v.y -= 9 * dt;
+        s.p.addScaledVector(s.v, dt);
+        if (s.p.y < TOP + 0.03) {
+          s.p.y = TOP + 0.03;
+          if (!s.bounced) {
+            s.v.y *= -0.35;
+            s.bounced = true;
+          } else s.v.y = 0;
+          s.v.x *= 0.6;
+          s.v.z *= 0.6;
+        }
+        s.c.position.copy(s.p);
+        s.c.rotation.x += s.spin * dt;
+        s.c.rotation.z += s.spin * 0.5 * dt;
+        s.c.scale.setScalar(t > 0.7 ? 1 - (t - 0.7) / 0.3 : 1);
       }
-      s.c.position.copy(s.p);
-      s.c.rotation.x += s.spin * dt;
-      s.c.rotation.z += s.spin * 0.5 * dt;
-      s.c.scale.setScalar(t > 0.7 ? 1 - (t - 0.7) / 0.3 : 1);
-    }
-  }, [mat, ink], delay);
+    },
+    [mat, ink],
+    delay,
+  );
 }
 
 /** S1 deluxe: เหรียญบินตามทางกระโดด → ลงพื้น: พื้น 3×3 แตก เหรียญกระจาย จอสั่น */
@@ -58,36 +92,48 @@ export function pangkoS1(fx: FxLayer, from: Pos, land: Pos): void {
     trail.add(c);
     return { c, lag: 0.05 + i * 0.045, off: (i % 2 ? 1 : -1) * (0.12 + 0.05 * i) };
   });
-  fx.add(trail, T + 0.35, (_, sec) => {
-    for (const k of coins) {
-      const u = clamp01((sec - k.lag) / T);
-      k.c.visible = sec > k.lag * 0.5 && u < 1;
-      k.c.position.lerpVectors(a, b, u);
-      k.c.position.y += BIG_JUMP.height * 4 * u * (1 - u);
-      k.c.position.addScaledVector(side, k.off * Math.sin(u * Math.PI));
-      k.c.rotation.set(sec * 14, 0, sec * 6);
-    }
-  }, [mat, ink]);
+  fx.add(
+    trail,
+    T + 0.35,
+    (_, sec) => {
+      for (const k of coins) {
+        const u = clamp01((sec - k.lag) / T);
+        k.c.visible = sec > k.lag * 0.5 && u < 1;
+        k.c.position.lerpVectors(a, b, u);
+        k.c.position.y += BIG_JUMP.height * 4 * u * (1 - u);
+        k.c.position.addScaledVector(side, k.off * Math.sin(u * Math.PI));
+        k.c.rotation.set(sec * 14, 0, sec * 6);
+      }
+    },
+    [mat, ink],
+  );
 
   // ลงพื้น
   const hit = fx.host.world(land, TOP);
   // รอยแตกเฉพาะช่องที่เดินได้ใน 3×3 (ไม่ลามไปบนน้ำ) · แต่ละช่องใช้ส่วนของรูปรอยแตกตรงตำแหน่งนั้น
   const cmat = new THREE.MeshBasicMaterial({ map: crackTexture(), transparent: true, depthWrite: false, opacity: 0 });
   const crack = new THREE.Group();
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-    if (!isWalkable({ x: land.x + dx, y: land.y + dy })) continue;
-    const geo = new THREE.PlaneGeometry(0.96, 0.96);
-    const uv = geo.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + dx + 1) / 3, (uv.getY(i) - dy + 1) / 3);
-    geo.rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(geo, cmat);
-    m.position.set(dx, 0, dy);
-    crack.add(m);
-  }
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      if (!isWalkable({ x: land.x + dx, y: land.y + dy })) continue;
+      const geo = new THREE.PlaneGeometry(0.96, 0.96);
+      const uv = geo.attributes.uv as THREE.BufferAttribute;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + dx + 1) / 3, (uv.getY(i) - dy + 1) / 3);
+      geo.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(geo, cmat);
+      m.position.set(dx, 0, dy);
+      crack.add(m);
+    }
   crack.position.copy(hit).setY(TOP + 0.035);
-  fx.add(crack, 1.3, (t) => {
-    cmat.opacity = t < 0.6 ? 0.85 : 0.85 * (1 - (t - 0.6) / 0.4);
-  }, [cmat], T);
+  fx.add(
+    crack,
+    1.3,
+    (t) => {
+      cmat.opacity = t < 0.6 ? 0.85 : 0.85 * (1 - (t - 0.6) / 0.4);
+    },
+    [cmat],
+    T,
+  );
   coinBurst(fx, hit, 12, T);
   fx.ring(hit, 0.3, 1.6, 0.4, T);
   fx.glow(hit.clone().setY(TOP + 0.3), 2.2, 0.3, T);
@@ -97,7 +143,10 @@ export function pangkoS1(fx: FxLayer, from: Pos, land: Pos): void {
 /** S2 dominant: แท่งแสงทองพุ่งไปชนเป้า + วงล็อคหดเข้ารัดเป้า (โซ่ค้างอยู่จากสถานะ rooted) · เป้าเป็นตัวเอง = เสาแสงบัฟ */
 export function pangkoS2(fx: FxLayer, from: Pos, target: Pos): void {
   const self = from.x === target.x && from.y === target.y;
-  if (self) { goldPillar(fx, from); return; }
+  if (self) {
+    goldPillar(fx, from);
+    return;
+  }
   const a = fx.host.world(from, CHEST);
   const b = fx.host.world(target, CHEST);
   const len = a.distanceTo(b);
@@ -117,11 +166,16 @@ export function pangkoS2(fx: FxLayer, from: Pos, target: Pos): void {
   g.add(edge, out, core);
   g.position.copy(a);
   g.lookAt(b);
-  fx.add(g, 0.7, (t, sec) => {
-    g.scale.z = len * ease(clamp01(sec / 0.15));
-    const thin = t < 0.55 ? 1 + 0.25 * Math.sin(sec * 40) : 1 - (t - 0.55) / 0.45;
-    g.scale.x = g.scale.y = Math.max(0.001, thin);
-  }, [coreM, outM, inkM]);
+  fx.add(
+    g,
+    0.7,
+    (t, sec) => {
+      g.scale.z = len * ease(clamp01(sec / 0.15));
+      const thin = t < 0.55 ? 1 + 0.25 * Math.sin(sec * 40) : 1 - (t - 0.55) / 0.45;
+      g.scale.x = g.scale.y = Math.max(0.001, thin);
+    },
+    [coreM, outM, inkM],
+  );
 
   // วงล็อคหดเข้าหาเป้า
   const lockM = flat(GOLD, 0.95);
@@ -132,14 +186,20 @@ export function pangkoS2(fx: FxLayer, from: Pos, target: Pos): void {
     new THREE.Mesh(new THREE.RingGeometry(0.92, 1.02, 6).rotateX(-Math.PI / 2), lockM),
   );
   lock.position.copy(fx.host.world(target, TOP + 0.06));
-  fx.add(lock, 0.75, (t) => {
-    const k = ease(clamp01(t / 0.5));
-    lock.scale.setScalar(1.3 - 0.85 * k);
-    lock.rotation.y = k * Math.PI;
-    const fade = t > 0.6 ? 1 - (t - 0.6) / 0.4 : 1;
-    lockM.opacity = 0.95 * fade;
-    lockInk.opacity = 0.7 * fade;
-  }, [lockM, lockInk], 0.1);
+  fx.add(
+    lock,
+    0.75,
+    (t) => {
+      const k = ease(clamp01(t / 0.5));
+      lock.scale.setScalar(1.3 - 0.85 * k);
+      lock.rotation.y = k * Math.PI;
+      const fade = t > 0.6 ? 1 - (t - 0.6) / 0.4 : 1;
+      lockM.opacity = 0.95 * fade;
+      lockInk.opacity = 0.7 * fade;
+    },
+    [lockM, lockInk],
+    0.1,
+  );
   fx.glow(b, 1.4, 0.35, 0.12);
   setTimeout(() => fx.host.shake(0.05), 120);
 }
@@ -150,10 +210,15 @@ export function goldPillar(fx: FxLayer, at: Pos): void {
   const m = flat(GOLD, 0.55);
   const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 1, 8, 1, true).translate(0, 0.5, 0), m);
   pillar.position.copy(p);
-  fx.add(pillar, 0.7, (t) => {
-    pillar.scale.set(1 - 0.3 * t, 2.2 * ease(Math.min(1, t * 3)), 1 - 0.3 * t);
-    m.opacity = 0.55 * (1 - t);
-  }, [m]);
+  fx.add(
+    pillar,
+    0.7,
+    (t) => {
+      pillar.scale.set(1 - 0.3 * t, 2.2 * ease(Math.min(1, t * 3)), 1 - 0.3 * t);
+      m.opacity = 0.55 * (1 - t);
+    },
+    [m],
+  );
   fx.ring(p, 0.3, 0.9, 0.45);
   fx.dust(p, 10, 0.2, 0.8);
 }
@@ -172,11 +237,17 @@ export function pangkoUlt(fx: FxLayer, center: Pos, _edge: Pos[]): void {
     const q = new THREE.Mesh(tileGeo, m);
     const base = fx.host.world(p, TOP + 0.03);
     q.position.copy(base);
-    fx.add(q, 0.65, (t) => {
-      q.scale.setScalar(0.6 + 0.4 * ease(Math.min(1, t * 4)));
-      q.position.y = base.y + 0.12 * Math.sin(Math.min(1, t * 2) * Math.PI);
-      m.opacity = 0.75 * (t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8);
-    }, [m], d * STEP);
+    fx.add(
+      q,
+      0.65,
+      (t) => {
+        q.scale.setScalar(0.6 + 0.4 * ease(Math.min(1, t * 4)));
+        q.position.y = base.y + 0.12 * Math.sin(Math.min(1, t * 2) * Math.PI);
+        m.opacity = 0.75 * (t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8);
+      },
+      [m],
+      d * STEP,
+    );
   }
   // กรอบสี่เหลี่ยมขยายจากตัวไปถึงขอบ 7×7
   const fM = flat(GOLD, 1);
@@ -191,19 +262,24 @@ export function pangkoUlt(fx: FxLayer, center: Pos, _edge: Pos[]): void {
   }
   frame.position.copy(c).setY(TOP + 0.08);
   const edgeT = STEP * 3 + 0.08;
-  fx.add(frame, 0.6, (_, sec) => {
-    const h = 0.5 + 3 * ease(clamp01(sec / edgeT));
-    bars.forEach((m, i) => {
-      const side = i >> 1;
-      const w = i % 2 ? 0.09 : 0.15;
-      const horiz = side % 2 === 0;
-      m.scale.set(horiz ? h * 2 + w : w, w, horiz ? w : h * 2 + w);
-      m.position.set(horiz ? 0 : (side === 1 ? h : -h), 0, horiz ? (side === 0 ? -h : h) : 0);
-    });
-    const fade = sec > edgeT ? 1 - (sec - edgeT) / (0.6 - edgeT) : 1;
-    fM.opacity = fade;
-    fInk.opacity = 0.8 * fade;
-  }, [fM, fInk]);
+  fx.add(
+    frame,
+    0.6,
+    (_, sec) => {
+      const h = 0.5 + 3 * ease(clamp01(sec / edgeT));
+      bars.forEach((m, i) => {
+        const side = i >> 1;
+        const w = i % 2 ? 0.09 : 0.15;
+        const horiz = side % 2 === 0;
+        m.scale.set(horiz ? h * 2 + w : w, w, horiz ? w : h * 2 + w);
+        m.position.set(horiz ? 0 : side === 1 ? h : -h, 0, horiz ? (side === 0 ? -h : h) : 0);
+      });
+      const fade = sec > edgeT ? 1 - (sec - edgeT) / (0.6 - edgeT) : 1;
+      fM.opacity = fade;
+      fInk.opacity = 0.8 * fade;
+    },
+    [fM, fInk],
+  );
   // ตราทองหมุนใต้เท้า: ดาว 8 แฉก (สี่เหลี่ยมซ้อน) + วงแหวน
   const sM = flat(GOLD_DARK, 0);
   const sL = flat(GOLD_LIGHT, 0);
@@ -213,16 +289,24 @@ export function pangkoUlt(fx: FxLayer, center: Pos, _edge: Pos[]): void {
     q.rotation.y = rot;
     seal.add(q);
   };
-  sq(1, sM, 0); sq(1, sM, Math.PI / 4); sq(0.62, sL, 0); sq(0.62, sL, Math.PI / 4);
+  sq(1, sM, 0);
+  sq(1, sM, Math.PI / 4);
+  sq(0.62, sL, 0);
+  sq(0.62, sL, Math.PI / 4);
   seal.add(new THREE.Mesh(new THREE.RingGeometry(1.0, 1.07, 48).rotateX(-Math.PI / 2), sM));
   seal.position.copy(c).setY(TOP + 0.06);
-  fx.add(seal, 1.1, (t) => {
-    seal.scale.setScalar(0.4 + 2 * ease(clamp01(t * 1.8)));
-    seal.rotation.y = t * 2.4;
-    const o = t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85;
-    sM.opacity = 0.9 * o;
-    sL.opacity = o;
-  }, [sM, sL]);
+  fx.add(
+    seal,
+    1.1,
+    (t) => {
+      seal.scale.setScalar(0.4 + 2 * ease(clamp01(t * 1.8)));
+      seal.rotation.y = t * 2.4;
+      const o = t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85;
+      sM.opacity = 0.9 * o;
+      sL.opacity = o;
+    },
+    [sM, sL],
+  );
   goldBeam(fx, c, 0.42, 2.8, 0.75);
   fx.glow(c.clone().setY(TOP + 0.5), 3.5, 0.4);
   fx.dust(c, 36, 2.6, 1.1);
@@ -231,7 +315,13 @@ export function pangkoUlt(fx: FxLayer, center: Pos, _edge: Pos[]): void {
 
 /** เสาแสงทองพุ่งขึ้นจากพื้น */
 export function goldBeam(fx: FxLayer, at: THREE.Vector3, r: number, h: number, dur: number): void {
-  const out = new THREE.MeshBasicMaterial({ map: curtainTexture(), color: GOLD, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const out = new THREE.MeshBasicMaterial({
+    map: curtainTexture(),
+    color: GOLD,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
   const core = flat(GOLD_LIGHT, 0.8);
   const g = new THREE.Group();
   const shell = new THREE.Mesh(beamGeo, out);
@@ -239,13 +329,18 @@ export function goldBeam(fx: FxLayer, at: THREE.Vector3, r: number, h: number, d
   inner.scale.set(0.35, 1, 0.35);
   g.add(shell, inner);
   g.position.copy(at).setY(TOP);
-  fx.add(g, dur, (t) => {
-    const w = r * (t < 0.2 ? ease(t / 0.2) : 1 - 0.75 * ((t - 0.2) / 0.8));
-    g.scale.set(w, h * ease(clamp01(t * 3)), w);
-    g.rotation.y = t * 5;
-    out.opacity = 1 - t * t;
-    core.opacity = 0.8 * (1 - t);
-  }, [out, core]);
+  fx.add(
+    g,
+    dur,
+    (t) => {
+      const w = r * (t < 0.2 ? ease(t / 0.2) : 1 - 0.75 * ((t - 0.2) / 0.8));
+      g.scale.set(w, h * ease(clamp01(t * 3)), w);
+      g.rotation.y = t * 5;
+      out.opacity = 1 - t * t;
+      core.opacity = 0.8 * (1 - t);
+    },
+    [out, core],
+  );
 }
 
 /** ศัตรูแตะขอบวง: เสาแสงทองพุ่ง + คลื่นวง + เศษทองกระเด็น */
@@ -272,33 +367,44 @@ export function goldAura(): Deco {
     g.add(m);
     return { m, ph: i / 6, a: (i / 6) * Math.PI * 2 };
   });
-  return deco(g, (sec) => {
-    const pulse = 0.5 + 0.5 * Math.sin(sec * 4);
-    ring.scale.setScalar(1 + 0.08 * pulse);
-    ringM.opacity = 0.45 + 0.35 * pulse;
-    for (const b of bits) {
-      const u = (sec * 0.6 + b.ph) % 1;
-      b.m.position.set(Math.cos(b.a + sec) * 0.36, 0.05 + u * 1.1, Math.sin(b.a + sec) * 0.36);
-      b.m.scale.setScalar(0.07 * (1 - u));
-      b.m.rotation.set(sec * 3, sec * 2, 0);
-    }
-  }, [ringM, bitM]);
+  return deco(
+    g,
+    (sec) => {
+      const pulse = 0.5 + 0.5 * Math.sin(sec * 4);
+      ring.scale.setScalar(1 + 0.08 * pulse);
+      ringM.opacity = 0.45 + 0.35 * pulse;
+      for (const b of bits) {
+        const u = (sec * 0.6 + b.ph) % 1;
+        b.m.position.set(Math.cos(b.a + sec) * 0.36, 0.05 + u * 1.1, Math.sin(b.a + sec) * 0.36);
+        b.m.scale.setScalar(0.07 * (1 - u));
+        b.m.rotation.set(sec * 3, sec * 2, 0);
+      }
+    },
+    [ringM, bitM],
+  );
 }
 
 /** เกราะทองปังโกะ (Ult): ชิ้นเกราะลอยเข้ามาสวมทีละชิ้น แล้วค้างไว้จนบัฟหมด */
 export function goldArmor(): Deco {
   const g = new THREE.Group();
   const parts = pangkoArmor();
-  for (const p of parts) { p.g.visible = false; g.add(p.g); }
+  for (const p of parts) {
+    p.g.visible = false;
+    g.add(p.g);
+  }
   let t0 = 0;
-  return deco(g, (now) => {
-    t0 ||= now;
-    parts.forEach((p, i) => {
-      const t = clamp01((now - t0 - 0.1 - i * 0.09) / 0.22);
-      p.g.visible = t > 0;
-      p.g.position.copy(p.from).multiplyScalar(1 - ease(t));
-    });
-  }, []);
+  return deco(
+    g,
+    (now) => {
+      t0 ||= now;
+      parts.forEach((p, i) => {
+        const t = clamp01((now - t0 - 0.1 - i * 0.09) / 0.22);
+        p.g.visible = t > 0;
+        p.g.position.copy(p.from).multiplyScalar(1 - ease(t));
+      });
+    },
+    [],
+  );
 }
 
 const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).translate(0, 0.5, 0);
@@ -317,7 +423,13 @@ export function goldRingDeco(center: Pos, r: number): Deco {
   const lightM = toon(GOLD_LIGHT);
   const ink = inkMat();
   const tex = curtainTexture().clone();
-  const wallM = new THREE.MeshBasicMaterial({ map: tex, color: "#ffae00", transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const wallM = new THREE.MeshBasicMaterial({
+    map: tex,
+    color: "#ffae00",
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
   const g = new THREE.Group();
 
   // ช่องขอบเรียงตามเข็ม → ลายเพชรสว่างไล่กันเป็นวง
@@ -325,7 +437,12 @@ export function goldRingDeco(center: Pos, r: number): Deco {
   const side = r * 2;
   for (let i = 0; i < side * 4; i++) {
     const k = i % side;
-    const [dx, dz] = [[-r + k, -r], [r, -r + k], [r - k, r], [-r, r - k]][Math.floor(i / side)];
+    const [dx, dz] = [
+      [-r + k, -r],
+      [r, -r + k],
+      [r - k, r],
+      [-r, r - k],
+    ][Math.floor(i / side)];
     if (!isWalkable({ x: center.x + dx, y: center.y + dz })) continue;
     const t = new THREE.Mesh(tileGeo, tileM);
     t.position.set(dx, 0.01, dz);
@@ -339,8 +456,10 @@ export function goldRingDeco(center: Pos, r: number): Deco {
 
   // ขอบนอก: ราง + ม่านแสง ตัดที่ขอบกระดาน
   const e = r + 0.5;
-  const x0 = Math.max(-e, -0.5 - center.x), x1 = Math.min(e, MAP_WIDTH - 0.5 - center.x);
-  const z0 = Math.max(-e, -0.5 - center.y), z1 = Math.min(e, MAP_HEIGHT - 0.5 - center.y);
+  const x0 = Math.max(-e, -0.5 - center.x),
+    x1 = Math.min(e, MAP_WIDTH - 0.5 - center.x);
+  const z0 = Math.max(-e, -0.5 - center.y),
+    z1 = Math.min(e, MAP_HEIGHT - 0.5 - center.y);
   const walls: THREE.Mesh[] = [];
   const edge = (ax: number, az: number, bx: number, bz: number) => {
     const len = Math.abs(bx - ax) + Math.abs(bz - az);
@@ -348,10 +467,9 @@ export function goldRingDeco(center: Pos, r: number): Deco {
     const bar = outlined(cubeGeo, railM, ink, 1);
     bar.children[0].scale.set(1 + 0.05 / len, 1.5, 1.5);
     bar.scale.set(len, 0.07, 0.08);
-    const geo = new THREE.PlaneGeometry(len, 1).translate(0, 0.5, 0)
-      .rotateX((horiz ? az : ax) > 0 ? 1.25 : -1.25); // เอนออกนอกวง กล้องมองจากบนจะได้เห็นม่าน
+    const geo = new THREE.PlaneGeometry(len, 1).translate(0, 0.5, 0).rotateX((horiz ? az : ax) > 0 ? 1.25 : -1.25); // เอนออกนอกวง กล้องมองจากบนจะได้เห็นม่าน
     const uv = geo.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * len / 3.5);
+    for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) * len) / 3.5);
     const wall = new THREE.Mesh(geo, wallM);
     wall.renderOrder = 4;
     for (const o of [bar, wall]) {
@@ -368,7 +486,12 @@ export function goldRingDeco(center: Pos, r: number): Deco {
 
   // เสา 4 มุม + เพชรลอย
   const posts: { p: THREE.Group; gem: THREE.Group }[] = [];
-  for (const [x, z] of [[-e, -e], [e, -e], [e, e], [-e, e]]) {
+  for (const [x, z] of [
+    [-e, -e],
+    [e, -e],
+    [e, e],
+    [-e, e],
+  ]) {
     if (x < x0 || x > x1 || z < z0 || z > z1) continue;
     const p = new THREE.Group();
     const part = (w: number, h: number, y: number, m: THREE.Material) => {
@@ -390,41 +513,56 @@ export function goldRingDeco(center: Pos, r: number): Deco {
   const bits = Array.from({ length: 22 }, (_, i) => {
     const b = new THREE.Mesh(cubeGeo, i % 3 ? lightM : railM);
     const s = (Math.random() * 2 - 1) * e;
-    const [x, z] = [[s, -e], [e, s], [s, e], [-e, s]][i % 4];
+    const [x, z] = [
+      [s, -e],
+      [e, s],
+      [s, e],
+      [-e, s],
+    ][i % 4];
     b.visible = x >= x0 && x <= x1 && z >= z0 && z <= z1;
     g.add(b);
     return { b, x, z, ph: Math.random(), sp: 0.22 + Math.random() * 0.2 };
   });
 
   g.position.y = TOP + 0.02;
-  let born = 0, last = 0, power = 0;
-  return deco(g, (sec) => {
-    if (!born) born = last = sec;
-    const dt = Math.min(0.1, sec - last);
-    last = sec;
-    // โผล่ตามคลื่นทองของท่าร่าย (ถึงขอบราว 0.35 วิ)
-    const grow = ease(clamp01((sec - born - 0.3) / 0.45));
-    power += ((g.userData.armed ? 1 : 0) - power) * Math.min(1, dt * 4);
-    const breath = 0.5 + 0.5 * Math.sin(sec * 2.4);
-    tex.offset.x = sec * 0.07;
-    for (const w of walls) w.scale.y = Math.max(0.001, grow * (0.4 + 0.75 * power + 0.08 * breath));
-    wallM.opacity = grow * (0.5 + 0.5 * power);
-    tileM.opacity = grow * (0.22 + 0.2 * power + 0.06 * breath);
-    gemM.opacity = grow * (0.55 + 0.4 * power);
-    for (const q of gems) {
-      const wave = Math.max(0, Math.sin(sec * 3 - (q.i / (side * 4)) * Math.PI * 6)) ** 3;
-      q.m.scale.setScalar(0.7 + 0.55 * wave * (0.4 + 0.6 * power));
-    }
-    posts.forEach((q, i) => {
-      q.p.scale.setScalar(Math.max(0.001, grow));
-      q.gem.position.y = 1.02 + 0.06 * Math.sin(sec * 2 + i * 1.5);
-      q.gem.rotation.y = sec * (0.8 + power);
-    });
-    for (const q of bits) {
-      const u = (sec * q.sp + q.ph) % 1;
-      q.b.position.set(q.x + Math.sin(sec * 1.3 + q.ph * 9) * 0.14, 0.1 + u * 1.3, q.z + Math.cos(sec * 1.1 + q.ph * 7) * 0.14);
-      q.b.rotation.set(sec * 2 + q.ph * 6, sec + q.ph * 4, 0);
-      q.b.scale.setScalar(grow * (0.4 + 0.6 * power) * 0.075 * Math.sin(u * Math.PI));
-    }
-  }, [tileM, gemM, railM, darkM, lightM, ink, wallM]);
+  let born = 0,
+    last = 0,
+    power = 0;
+  return deco(
+    g,
+    (sec) => {
+      if (!born) born = last = sec;
+      const dt = Math.min(0.1, sec - last);
+      last = sec;
+      // โผล่ตามคลื่นทองของท่าร่าย (ถึงขอบราว 0.35 วิ)
+      const grow = ease(clamp01((sec - born - 0.3) / 0.45));
+      power += ((g.userData.armed ? 1 : 0) - power) * Math.min(1, dt * 4);
+      const breath = 0.5 + 0.5 * Math.sin(sec * 2.4);
+      tex.offset.x = sec * 0.07;
+      for (const w of walls) w.scale.y = Math.max(0.001, grow * (0.4 + 0.75 * power + 0.08 * breath));
+      wallM.opacity = grow * (0.5 + 0.5 * power);
+      tileM.opacity = grow * (0.22 + 0.2 * power + 0.06 * breath);
+      gemM.opacity = grow * (0.55 + 0.4 * power);
+      for (const q of gems) {
+        const wave = Math.max(0, Math.sin(sec * 3 - (q.i / (side * 4)) * Math.PI * 6)) ** 3;
+        q.m.scale.setScalar(0.7 + 0.55 * wave * (0.4 + 0.6 * power));
+      }
+      posts.forEach((q, i) => {
+        q.p.scale.setScalar(Math.max(0.001, grow));
+        q.gem.position.y = 1.02 + 0.06 * Math.sin(sec * 2 + i * 1.5);
+        q.gem.rotation.y = sec * (0.8 + power);
+      });
+      for (const q of bits) {
+        const u = (sec * q.sp + q.ph) % 1;
+        q.b.position.set(
+          q.x + Math.sin(sec * 1.3 + q.ph * 9) * 0.14,
+          0.1 + u * 1.3,
+          q.z + Math.cos(sec * 1.1 + q.ph * 7) * 0.14,
+        );
+        q.b.rotation.set(sec * 2 + q.ph * 6, sec + q.ph * 4, 0);
+        q.b.scale.setScalar(grow * (0.4 + 0.6 * power) * 0.075 * Math.sin(u * Math.PI));
+      }
+    },
+    [tileM, gemM, railM, darkM, lightM, ink, wallM],
+  );
 }

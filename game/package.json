@@ -11,12 +11,15 @@
     "server": "tsx watch server/index.ts",
     "start": "tsx server/index.ts",
     "test:online": "tsx server/smoke-test.ts",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts",
+    "format": "prettier --write src server tests",
+    "format:check": "prettier --check src server tests"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/three": "^0.187.0",
     "@types/ws": "^8.18.2",
+    "prettier": "3.10.3",
     "typescript": "^5.6.0",
     "vite": "^6.0.0"
   },

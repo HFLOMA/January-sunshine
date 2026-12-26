@@ -3,7 +3,8 @@ import { body, box, helmet } from "./voxel";
 
 export function bluescape(): THREE.Group {
   const g = new THREE.Group();
-  const blue = "#3a8dde", hair = "#1b1b22";
+  const blue = "#3a8dde",
+    hair = "#1b1b22";
   body(g, { skin: "#f0c8a0", top: blue, pants: "#5c6470", shoe: "#222" });
   // จอคอมบนอก
   box(g, -1.5, 4.6, 1.5, 3.0, 2.0, 0.3, "#1d1d1f");
@@ -42,7 +43,8 @@ export function bluescape(): THREE.Group {
  */
 export function bluePose(kind: "type" | "blast" | "ride"): { g: THREE.Group; hands: THREE.Group[] } {
   const g = new THREE.Group();
-  const blue = "#3a8dde", skin = "#f0c8a0";
+  const blue = "#3a8dde",
+    skin = "#f0c8a0";
   const hands = [-1, 1].map((s) => {
     const h = new THREE.Group();
     const x = (v: number, w: number) => (s > 0 ? v : -v - w);
@@ -70,13 +72,21 @@ export function bluePose(kind: "type" | "blast" | "ride"): { g: THREE.Group; han
 /** จรวดของ Bluescape S2: เทา หัวแดง ครีบแดง หน้าต่างฟ้า */
 export function blueRocket(): THREE.Group {
   const g = new THREE.Group();
-  const grey = "#c4c8cf", dark = "#8d939c", red = "#c0392b", red2 = "#96281b";
+  const grey = "#c4c8cf",
+    dark = "#8d939c",
+    red = "#c0392b",
+    red2 = "#96281b";
   box(g, -1.3, 1.6, -1.3, 2.6, 1.2, 2.6, "#3a3d44");
   box(g, -2.4, 2.6, -1.8, 4.8, 9.4, 3.6, grey);
   box(g, -1.8, 2.6, -2.4, 3.6, 9.4, 4.8, grey);
   box(g, -2.5, 6.2, -1.9, 5.0, 0.4, 3.8, dark);
   box(g, -1.9, 6.2, -2.5, 3.8, 0.4, 5.0, dark);
-  [[2.2, 1.2], [1.6, 1.2], [1.0, 1.1], [0.45, 1.3]].reduce((y, [r, h], i) => {
+  [
+    [2.2, 1.2],
+    [1.6, 1.2],
+    [1.0, 1.1],
+    [0.45, 1.3],
+  ].reduce((y, [r, h], i) => {
     box(g, -r, y, -r, r * 2, h, r * 2, i % 2 ? red2 : red);
     return y + h;
   }, 12);

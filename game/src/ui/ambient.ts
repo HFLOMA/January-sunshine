@@ -15,12 +15,17 @@ export function windMaterial(): { mat: THREE.MeshLambertMaterial; uTime: { value
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uTime;
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", `#include <common>
+      .replace(
+        "#include <common>",
+        `#include <common>
         uniform float uTime;
         attribute float aWind;
         varying float vWind;
-        varying vec3 vWorld;`)
-      .replace("#include <project_vertex>", `
+        varying vec3 vWorld;`,
+      )
+      .replace(
+        "#include <project_vertex>",
+        `
         vec4 mvPosition = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
           mvPosition = instanceMatrix * mvPosition;
@@ -51,13 +56,19 @@ export function windMaterial(): { mat: THREE.MeshLambertMaterial; uTime: { value
         vWind = aWind;
         vWorld = mvPosition.xyz;
         mvPosition = modelViewMatrix * mvPosition;
-        gl_Position = projectionMatrix * mvPosition;`);
+        gl_Position = projectionMatrix * mvPosition;`,
+      );
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", `#include <common>
+      .replace(
+        "#include <common>",
+        `#include <common>
         uniform float uTime;
         varying float vWind;
-        varying vec3 vWorld;`)
-      .replace("#include <color_fragment>", `#include <color_fragment>
+        varying vec3 vWorld;`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
         if (vWind > 2.5 && vWind < 3.5) {
           // น้ำไหล: แถบสว่างเลื่อนไปตามลำน้ำ + คดเคี้ยวนิด ๆ
           float w = sin(vWorld.z * 2.2 - uTime * 1.4 + sin(vWorld.x * 3.0 + uTime * 0.7) * 0.9);
@@ -73,17 +84,46 @@ export function windMaterial(): { mat: THREE.MeshLambertMaterial; uTime: { value
           float ph = fract(sin(lane * 12.9898) * 43758.5453);
           float f = fract(vWorld.y * 1.6 + uTime * (1.6 + ph) + ph * 7.0);
           diffuseColor.rgb += smoothstep(0.55, 0.95, f) * 0.22;
-        }`);
+        }`,
+      );
   };
   return { mat, uTime };
 }
 
 // ======================================================================
 
-interface Butterfly { g: THREE.Group; wings: THREE.Mesh[]; pos: THREE.Vector3; target: THREE.Vector3; speed: number; phase: number; base: number; zone: THREE.Vector3[] }
-interface Ripple { m: THREE.Mesh; mat: THREE.MeshBasicMaterial; t0: number; dur: number; size: number }
-interface Fish { g: THREE.Group; from: THREE.Vector3; t0: number; dur: number; dir: number }
-interface Flock { g: THREE.Group; birds: THREE.Group[]; from: THREE.Vector3; to: THREE.Vector3; t0: number; dur: number }
+interface Butterfly {
+  g: THREE.Group;
+  wings: THREE.Mesh[];
+  pos: THREE.Vector3;
+  target: THREE.Vector3;
+  speed: number;
+  phase: number;
+  base: number;
+  zone: THREE.Vector3[];
+}
+interface Ripple {
+  m: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+  t0: number;
+  dur: number;
+  size: number;
+}
+interface Fish {
+  g: THREE.Group;
+  from: THREE.Vector3;
+  t0: number;
+  dur: number;
+  dir: number;
+}
+interface Flock {
+  g: THREE.Group;
+  birds: THREE.Group[];
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  t0: number;
+  dur: number;
+}
 
 export interface AmbientSpots {
   /** จุดบนทุ่งหญ้าขอบแมพ (x, ความสูงพื้น, z) ที่ผีเสื้อบินได้ */
@@ -102,7 +142,7 @@ export interface AmbientSpots {
 
 const WATER_Y = 0.09;
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
-const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 
 export class Ambient {
   readonly group = new THREE.Group();
@@ -117,7 +157,12 @@ export class Ambient {
   private rippleGeo = new THREE.RingGeometry(0.8, 1, 24).rotateX(-Math.PI / 2);
   private smoke: { m: THREE.Mesh; t0: number; from: THREE.Vector3; drift: number }[] = [];
   private smokeGeo = new THREE.BoxGeometry(1, 1, 1);
-  private smokeMat = new THREE.MeshLambertMaterial({ color: "#d9d4cc", transparent: true, opacity: 0.55, depthWrite: false });
+  private smokeMat = new THREE.MeshLambertMaterial({
+    color: "#d9d4cc",
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+  });
   private nextSmoke = 0;
 
   constructor(private spots: AmbientSpots) {
@@ -134,12 +179,24 @@ export class Ambient {
         g.add(pivot);
         return w;
       });
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.09), new THREE.MeshLambertMaterial({ color: "#3b2a1a" }));
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.03, 0.03, 0.09),
+        new THREE.MeshLambertMaterial({ color: "#3b2a1a" }),
+      );
       g.add(body);
       // แต่ละตัวบินอยู่แค่ทุ่งฝั่งเดียว (ซ้าย/ขวา/หน้า/หลังแมพ) ไม่บินตัดข้ามเลน
       const start = pick(spots.meadow).clone();
       const zone = spots.meadow.filter((p) => this.side(p) === this.side(start));
-      const b: Butterfly = { g, wings, pos: start.clone(), target: this.near(zone, start), speed: rand(0.5, 0.8), phase: Math.random() * 10, base: start.y, zone };
+      const b: Butterfly = {
+        g,
+        wings,
+        pos: start.clone(),
+        target: this.near(zone, start),
+        speed: rand(0.5, 0.8),
+        phase: Math.random() * 10,
+        base: start.y,
+        zone,
+      };
       g.position.copy(start);
       g.scale.setScalar(1.5);
       this.group.add(g);
@@ -179,8 +236,15 @@ export class Ambient {
     const DUR = 2.6;
     this.smoke = this.smoke.filter((p) => {
       const k = (t - p.t0) / DUR;
-      if (k >= 1) { this.group.remove(p.m); return false; }
-      p.m.position.set(p.from.x + p.drift * k + Math.sin(t * 2 + p.t0) * 0.08, p.from.y + 0.4 + k * 1.6, p.from.z + p.drift * 0.5 * k);
+      if (k >= 1) {
+        this.group.remove(p.m);
+        return false;
+      }
+      p.m.position.set(
+        p.from.x + p.drift * k + Math.sin(t * 2 + p.t0) * 0.08,
+        p.from.y + 0.4 + k * 1.6,
+        p.from.z + p.drift * 0.5 * k,
+      );
       p.m.scale.setScalar(0.08 + k * 0.22 * (1 - k * 0.5));
       p.m.rotation.set(k * 2, p.t0, 0);
       return true;
@@ -190,7 +254,10 @@ export class Ambient {
   private updateButterflies(t: number, dt: number): void {
     for (const b of this.butterflies) {
       const to = b.target.clone().sub(b.pos).setY(0);
-      if (to.length() < 0.3) { b.target.copy(this.near(b.zone, b.pos)); continue; }
+      if (to.length() < 0.3) {
+        b.target.copy(this.near(b.zone, b.pos));
+        continue;
+      }
       // บินเป็นวงเล็ก ๆ ส่าย ๆ ไม่ตรงเป๊ะ
       const wobble = new THREE.Vector3(Math.sin(t * 2.3 + b.phase), 0, Math.cos(t * 1.9 + b.phase)).multiplyScalar(0.6);
       const dir = to.normalize().add(wobble).normalize();
@@ -221,13 +288,19 @@ export class Ambient {
       this.nextPostRipple = t + rand(0.5, 1.2);
     }
     if (t > this.nextRipple && this.spots.river.length) {
-      const p = pick(this.spots.river).clone().add(new THREE.Vector3(rand(-0.35, 0.35), 0, rand(-0.35, 0.35)));
+      const p = pick(this.spots.river)
+        .clone()
+        .add(new THREE.Vector3(rand(-0.35, 0.35), 0, rand(-0.35, 0.35)));
       this.ripple(p, t, 0.3, 1.4);
       this.nextRipple = t + rand(1.5, 3.5);
     }
     this.ripples = this.ripples.filter((r) => {
       const k = (t - r.t0) / r.dur;
-      if (k >= 1) { this.group.remove(r.m); r.mat.dispose(); return false; }
+      if (k >= 1) {
+        this.group.remove(r.m);
+        r.mat.dispose();
+        return false;
+      }
       r.m.scale.setScalar(0.08 + r.size * k);
       r.mat.opacity = 0.75 * (1 - k);
       return true;
@@ -236,11 +309,19 @@ export class Ambient {
     // ปลากระโดด: โค้งขึ้นจากน้ำแล้วดำลง มีระลอกตอนขึ้นและลง
     if (!this.fish && t > this.nextFish && this.spots.river.length) {
       const g = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.18), new THREE.MeshLambertMaterial({ color: "#f4a259" }));
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.08, 0.06), new THREE.MeshLambertMaterial({ color: "#e76f51" }));
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.07, 0.07, 0.18),
+        new THREE.MeshLambertMaterial({ color: "#f4a259" }),
+      );
+      const tail = new THREE.Mesh(
+        new THREE.BoxGeometry(0.02, 0.08, 0.06),
+        new THREE.MeshLambertMaterial({ color: "#e76f51" }),
+      );
       tail.position.z = -0.11;
       g.add(body, tail);
-      const from = pick(this.spots.river).clone().add(new THREE.Vector3(rand(-0.2, 0.2), 0, rand(-0.3, 0.3)));
+      const from = pick(this.spots.river)
+        .clone()
+        .add(new THREE.Vector3(rand(-0.2, 0.2), 0, rand(-0.3, 0.3)));
       const dir = Math.random() < 0.5 ? 1 : -1;
       this.fish = { g, from, t0: t, dur: 0.75, dir };
       this.group.add(g);
@@ -252,7 +333,12 @@ export class Ambient {
       if (k >= 1) {
         this.ripple(f.from.clone().add(new THREE.Vector3(0, 0, 0.55 * f.dir)), t, 0.35, 1.1);
         this.group.remove(f.g);
-        f.g.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
+        f.g.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            o.geometry.dispose();
+            (o.material as THREE.Material).dispose();
+          }
+        });
         this.fish = null;
         this.nextFish = t + rand(3, 6);
       } else {
@@ -274,7 +360,11 @@ export class Ambient {
       const g = new THREE.Group();
       const mat = new THREE.MeshLambertMaterial({ color: "#3b3b46" });
       const wing = new THREE.BoxGeometry(0.16, 0.02, 0.06).translate(0.08, 0, 0);
-      const birds = [[0, 0], [-0.5, -0.35], [-0.5, 0.35]].map(([bx, bz]) => {
+      const birds = [
+        [0, 0],
+        [-0.5, -0.35],
+        [-0.5, 0.35],
+      ].map(([bx, bz]) => {
         const b = new THREE.Group();
         const l = new THREE.Mesh(wing, mat);
         const r = new THREE.Mesh(wing, mat);
@@ -292,7 +382,9 @@ export class Ambient {
       const k = (t - f.t0) / f.dur;
       if (k >= 1) {
         this.group.remove(f.g);
-        f.g.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+        f.g.traverse((o) => {
+          if (o instanceof THREE.Mesh) o.geometry.dispose();
+        });
         this.flock = null;
         this.nextFlock = t + rand(25, 45);
         return;

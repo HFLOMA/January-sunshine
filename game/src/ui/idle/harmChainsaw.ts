@@ -4,7 +4,9 @@ import { hold, info, isBox, now1, sin, type Idle, type Rig } from "./rig";
 /** เอียงคอยิ้มหลอน ๆ · นาน ๆ ทีหัวเราะตัวสั่น โซ่เลื่อยวิ่ง */
 export function harmChainsaw({ root, move, head, nod }: Rig): Idle {
   const saw = root.children.find((c) => !isBox(c) && c.children.length > 5)!;
-  const teeth = saw.children.filter((c) => isBox(c) && info(c).color === "#c9ccd2" && info(c).h < 1).map((o) => ({ o, x: o.position.x, d: o.position.y > 0 ? 1 : -1 }));
+  const teeth = saw.children
+    .filter((c) => isBox(c) && info(c).color === "#c9ccd2" && info(c).h < 1)
+    .map((o) => ({ o, x: o.position.x, d: o.position.y > 0 ? 1 : -1 }));
   const h = head(8.2);
   return (t, free) => {
     const k = hold(now1(t, 6, 1.8));

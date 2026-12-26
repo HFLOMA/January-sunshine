@@ -6,14 +6,26 @@ const matCache = new Map<string, THREE.MeshLambertMaterial>();
 
 export const mat = (color: string) => {
   let m = matCache.get(color);
-  if (!m) { m = new THREE.MeshLambertMaterial({ color }); matCache.set(color, m); }
+  if (!m) {
+    m = new THREE.MeshLambertMaterial({ color });
+    matCache.set(color, m);
+  }
   return m;
 };
 
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
 
 /** วางกล่องจากมุม (x0,y0,z0) ขนาด w×h×d (หน่วย voxel) */
-export function box(g: THREE.Group, x0: number, y0: number, z0: number, w: number, h: number, d: number, color: string): void {
+export function box(
+  g: THREE.Group,
+  x0: number,
+  y0: number,
+  z0: number,
+  w: number,
+  h: number,
+  d: number,
+  color: string,
+): void {
   const m = new THREE.Mesh(unitBox, mat(color));
   m.scale.set(w * V, h * V, d * V);
   m.position.set((x0 + w / 2) * V, (y0 + h / 2) * V, (z0 + d / 2) * V);

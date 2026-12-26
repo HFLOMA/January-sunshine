@@ -31,8 +31,15 @@ export class PickScreen {
   /** เล่นกับบอต: เราเลือกฝั่ง A แล้วบอตสุ่มตัวฝั่ง B */
   vsBot = false;
 
-  constructor(private root: HTMLElement, private onDone: (teams: Teams) => void, private online?: OnlinePick) {
-    if (online) { this.size = online.size; this.step = online.team; }
+  constructor(
+    private root: HTMLElement,
+    private onDone: (teams: Teams) => void,
+    private online?: OnlinePick,
+  ) {
+    if (online) {
+      this.size = online.size;
+      this.step = online.team;
+    }
     this.render();
   }
 
@@ -67,9 +74,11 @@ export class PickScreen {
         <h1>เลือกตัวละคร · <span class="team-tag team-${team}">${this.online?.label ?? "ผู้เล่น"} ฝั่ง ${team}</span></h1>
         <p>${min < this.size ? `เลือก ${min}–${this.size} ตัว` : `เลือก ${this.size} ตัว`}</p>
         <div class="slots">
-          ${Array.from({ length: this.size }, (_, i) => mine[i]
-            ? `<button class="slot filled" data-remove="${i}" title="เอาออก">${this.portrait(mine[i], "portrait sm")}<small>${CHARACTERS[mine[i]].name} ${ico("close")}</small></button>`
-            : `<div class="slot empty">ว่าง</div>`).join("")}
+          ${Array.from({ length: this.size }, (_, i) =>
+            mine[i]
+              ? `<button class="slot filled" data-remove="${i}" title="เอาออก">${this.portrait(mine[i], "portrait sm")}<small>${CHARACTERS[mine[i]].name} ${ico("close")}</small></button>`
+              : `<div class="slot empty">ว่าง</div>`,
+          ).join("")}
         </div>
         ${team === "B" && !this.online ? `<p class="mini">ฝั่ง A เลือก: ${this.picks.A.map((id) => CHARACTERS[id].name).join(", ")}</p>` : ""}
         ${this.online?.unique ? `<p class="mini">เพื่อนร่วมทีมเลือก: ${this.taken.length ? this.taken.map((id) => CHARACTERS[id].name).join(", ") : "ยังไม่ได้ยืนยัน"}</p>` : ""}
@@ -112,8 +121,13 @@ export class PickScreen {
     });
     this.root.querySelector<HTMLButtonElement>("#back")!.onclick = () => {
       if (this.online) return this.online.onBack();
-      if (team === "B") { this.picks.B = []; this.step = "A"; }
-      else { this.picks.A = []; this.step = "size"; }
+      if (team === "B") {
+        this.picks.B = [];
+        this.step = "A";
+      } else {
+        this.picks.A = [];
+        this.step = "size";
+      }
       this.render();
     };
     this.root.querySelector<HTMLButtonElement>("#next")!.onclick = () => {
@@ -123,9 +137,10 @@ export class PickScreen {
         const pool = PLAYABLE.map((c) => c.id).sort(() => Math.random() - 0.5);
         this.picks.B = pool.slice(0, this.size);
         this.onDone(this.picks);
-      }
-      else if (team === "A") { this.step = "B"; this.render(); }
-      else this.onDone(this.picks);
+      } else if (team === "A") {
+        this.step = "B";
+        this.render();
+      } else this.onDone(this.picks);
     };
   }
 
@@ -144,7 +159,10 @@ export class PickScreen {
         </div>
       </div>`;
     this.root.querySelectorAll<HTMLButtonElement>(".size").forEach((btn) => {
-      btn.onclick = () => { this.size = Number(btn.dataset.n); this.render(); };
+      btn.onclick = () => {
+        this.size = Number(btn.dataset.n);
+        this.render();
+      };
     });
     this.root.querySelector<HTMLButtonElement>("#next")!.onclick = () => {
       this.step = "A";

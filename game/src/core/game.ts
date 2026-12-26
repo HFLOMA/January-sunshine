@@ -2,22 +2,58 @@
 // ไฟล์นี้จะย้ายไปรันบนเซิร์ฟเวอร์ได้ทั้งไฟล์ตอนทำออนไลน์
 import { CHARACTERS } from "../data/characters";
 import {
-  FLOWER_TURNS, KITS, MAX_WAR, cdKeyOf, cooldownFor, dollTick, findSkill, flowerTick, plantSeed, skillMana, snowArea, snowCast, statusExpired, stormTick,
-  type SkillCtx, type SkillDef,
+  FLOWER_TURNS,
+  KITS,
+  MAX_WAR,
+  cdKeyOf,
+  cooldownFor,
+  dollTick,
+  findSkill,
+  flowerTick,
+  plantSeed,
+  skillMana,
+  snowArea,
+  snowCast,
+  statusExpired,
+  stormTick,
+  type SkillCtx,
+  type SkillDef,
 } from "../data/skills";
 import {
-  addStatus, cheb, dealDamage, declareWinner, footprint, getStatus, hasStatus, hasUnique, heal, log, nameOf, occupies, random,
-  removeStatus, stats, type Ctx,
+  addStatus,
+  cheb,
+  dealDamage,
+  declareWinner,
+  footprint,
+  getStatus,
+  hasStatus,
+  hasUnique,
+  heal,
+  log,
+  nameOf,
+  occupies,
+  random,
+  removeStatus,
+  stats,
+  type Ctx,
 } from "./effects";
 import { RULES, calcDamage, distance, samePos } from "./rules";
 import { ITEMS, MAX_ITEM_SLOTS } from "../data/items";
 import {
-  LANE_NAMES, MAP_HEIGHT, MAP_WIDTH, MONSTER_SPAWNS, ZUSE_POS, isGuardTile, isWalkable, laneOf, spawnTiles, towerPos, towerTiles,
+  LANE_NAMES,
+  MAP_HEIGHT,
+  MAP_WIDTH,
+  MONSTER_SPAWNS,
+  ZUSE_POS,
+  isGuardTile,
+  isWalkable,
+  laneOf,
+  spawnTiles,
+  towerPos,
+  towerTiles,
   type Lane,
 } from "../data/map";
-import type {
-  ActionKind, Command, CommandResult, GameEvent, GameState, Pos, Side, TeamId, Tower, Unit,
-} from "./types";
+import type { ActionKind, Command, CommandResult, GameEvent, GameState, Pos, Side, TeamId, Tower, Unit } from "./types";
 
 export { spawnTiles, towerPos };
 export type Teams = Record<TeamId, string[]>;
@@ -31,10 +67,27 @@ function makeTower(team: TeamId): Tower {
 function makeUnit(uid: string, defId: string, team: Side, pos: Pos | null): Unit {
   const def = CHARACTERS[defId];
   return {
-    uid, defId, team, pos, home: pos ?? undefined, awaitingDeploy: pos === null,
-    hp: def.hp, maxHp: def.hp, atk: def.atk, def: def.def, spd: def.spd, range: def.range,
-    mana: RULES.startMana, gold: team === "N" ? 0 : RULES.startGold, respawnIn: 0, actionsUsed: [],
-    statuses: [], cooldowns: {}, stacks: {}, items: [], walked: [],
+    uid,
+    defId,
+    team,
+    pos,
+    home: pos ?? undefined,
+    awaitingDeploy: pos === null,
+    hp: def.hp,
+    maxHp: def.hp,
+    atk: def.atk,
+    def: def.def,
+    spd: def.spd,
+    range: def.range,
+    mana: RULES.startMana,
+    gold: team === "N" ? 0 : RULES.startGold,
+    respawnIn: 0,
+    actionsUsed: [],
+    statuses: [],
+    cooldowns: {},
+    stacks: {},
+    items: [],
+    walked: [],
   };
 }
 
@@ -56,9 +109,16 @@ export function createGame(teams: Teams, seed = Date.now()): GameState {
   units.push(zuse);
 
   return {
-    width, height, turn: 1, activeTeam: "A", activeUid: null, acted: [], units,
+    width,
+    height,
+    turn: 1,
+    activeTeam: "A",
+    activeUid: null,
+    acted: [],
+    units,
     towers: { A: makeTower("A"), B: makeTower("B") },
-    zones: [], nextZoneId: 1,
+    zones: [],
+    nextZoneId: 1,
     kills: { A: 0, B: 0 },
     rng: seed | 0,
     winner: null,
@@ -67,7 +127,6 @@ export function createGame(teams: Teams, seed = Date.now()): GameState {
     laneShield: { A: [0, 0, 0], B: [0, 0, 0] },
   };
 }
-
 
 // ---------- ตัวช่วยถามสถานะ (UI ใช้ไฮไลต์ช่อง) ----------
 
@@ -107,14 +166,17 @@ function canAct(state: GameState, unit: Unit): boolean {
 
 /** ตัวในฝั่งนี้ที่ยังไม่ได้เล่นรอบนี้ */
 function pendingOf(state: GameState, team: TeamId): Unit[] {
-  return state.units.filter((u) => u.team === team && !state.acted.includes(u.uid) && (u.pos !== null || u.awaitingDeploy));
+  return state.units.filter(
+    (u) => u.team === team && !state.acted.includes(u.uid) && (u.pos !== null || u.awaitingDeploy),
+  );
 }
 
 export function canDoAction(state: GameState, unit: Unit, kind: ActionKind): boolean {
   // Titan Kay ult: เดินหรือตีปกติซ้ำในเทิร์นเดียวได้
-  const repeatOk = (hasStatus(unit, "kayRage") && (kind === "move" || kind === "attack"))
+  const repeatOk =
+    (hasStatus(unit, "kayRage") && (kind === "move" || kind === "attack")) ||
     // Harm ยืดหด ult ลึงค์เร็วรวด: ตีปกติได้ 2 ครั้ง
-    || (kind === "attack" && hasStatus(unit, "lingSpd") && unit.actionsUsed.filter((a) => a === "attack").length < 2);
+    (kind === "attack" && hasStatus(unit, "lingSpd") && unit.actionsUsed.filter((a) => a === "attack").length < 2);
   if (kind === "move" && hasStatus(unit, "rooted")) return false;
   return (
     canAct(state, unit) &&
@@ -139,7 +201,12 @@ export function reachableTiles(state: GameState, unit: Unit): Pos[] {
   for (let step = 0; step < stats(unit).spd; step++) {
     const next: Pos[] = [];
     for (const p of frontier) {
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
         const q = { x: p.x + dx, y: p.y + dy };
         const key = `${q.x},${q.y}`;
         if (!isWalkable(q)) continue;
@@ -227,15 +294,23 @@ function basicAttack(ctx: Ctx, unit: Unit, target: Unit, free = false): void {
   let hits = 1;
   let mult = 1;
   let lifesteal = 0;
-  if (hasStatus(unit, "hiiroRapid")) { hits = 2; mult = 0.4; } // v0.3: ดาเมจลด 60%
-  if (hasStatus(unit, "mesuFrenzy")) { mult += 1; lifesteal = 1; }
+  if (hasStatus(unit, "hiiroRapid")) {
+    hits = 2;
+    mult = 0.4;
+  } // v0.3: ดาเมจลด 60%
+  if (hasStatus(unit, "mesuFrenzy")) {
+    mult += 1;
+    lifesteal = 1;
+  }
   const triple = getStatus(unit, "tripleNext");
-  if (triple && s.turn > (triple.value ?? 0)) { hits = 3; removeStatus(unit, "tripleNext"); }
+  if (triple && s.turn > (triple.value ?? 0)) {
+    hits = 3;
+    removeStatus(unit, "tripleNext");
+  }
 
   // Titan Kay: ตีปกติแบบ aoe = โดนทุกตัวในระยะ
-  const targets = unit.defId === "titanKay"
-    ? [target, ...attackableTargets(s, unit).filter((t) => t !== target)]
-    : [target];
+  const targets =
+    unit.defId === "titanKay" ? [target, ...attackableTargets(s, unit).filter((t) => t !== target)] : [target];
   const st = stats(unit);
   // Harm ยืดหด S1: ตีทะลุ = โดนทุกศัตรูในแนวตรงเดียวกับเป้า (ในระยะตี) · ดูดเลือด 100%
   const pierce = hasStatus(unit, "stretchFree");
@@ -253,7 +328,9 @@ function basicAttack(ctx: Ctx, unit: Unit, target: Unit, free = false): void {
   if (pierce) lifesteal += 1;
 
   log(ctx, `${nameOf(unit)} ตี ${targets.map(nameOf).join(", ")}${hits > 1 ? ` ×${hits}` : ""}`);
-  for (const t of targets) if (unit.pos && t.pos) ctx.events.push({ type: "attacked", uid: unit.uid, from: { ...unit.pos }, to: { ...t.pos }, hits });
+  for (const t of targets)
+    if (unit.pos && t.pos)
+      ctx.events.push({ type: "attacked", uid: unit.uid, from: { ...unit.pos }, to: { ...t.pos }, hits });
   for (const t of targets) {
     for (let i = 0; i < hits && t.pos; i++) {
       const crit = st.crit > 0 && random(s) < st.crit;
@@ -323,7 +400,14 @@ function doAttack(ctx: Ctx, cmd: Cmd<"attack">): Refusal {
     const sctx = skillCtx(ctx, unit);
     const at = { ...target.pos! };
     unit.actionsUsed.push("attack");
-    ctx.events.push({ type: "skillCast", uid: unit.uid, skillId: "elisha.s1", tiles: snowArea(sctx, at), from: { ...unit.pos! }, target: at });
+    ctx.events.push({
+      type: "skillCast",
+      uid: unit.uid,
+      skillId: "elisha.s1",
+      tiles: snowArea(sctx, at),
+      from: { ...unit.pos! },
+      target: at,
+    });
     log(ctx, `${nameOf(unit)} ตีปกติเป็น snowflakes ใส่ ${nameOf(target)}`);
     snowCast(sctx, at);
     return;
@@ -344,9 +428,19 @@ function doAttackTower(ctx: Ctx, cmd: Cmd<"attackTower">): Refusal {
   const dmg = Math.round(calcDamage(stats(unit).atk, 0) * mult * 10) / 10; // ⚠️ ป้อมมี def ไหม ยังไม่รู้
   tower.hp = Math.max(0, Math.round((tower.hp - dmg) * 10) / 10);
   unit.actionsUsed.push("attack");
-  ctx.events.push({ type: "attacked", uid: unit.uid, from: { ...unit.pos! }, to: { ...tower.pos }, hits: 1, towerTeam: tower.team });
+  ctx.events.push({
+    type: "attacked",
+    uid: unit.uid,
+    from: { ...unit.pos! },
+    to: { ...tower.pos },
+    hits: 1,
+    towerTeam: tower.team,
+  });
   ctx.events.push({ type: "towerDamaged", team: tower.team, amount: dmg, by: unit.uid });
-  log(ctx, `${nameOf(unit)} ตีป้อมฝั่ง ${tower.team} −${dmg} (เหลือ ${tower.hp})${why.length ? ` · ${why.join(", ")}` : ""}`);
+  log(
+    ctx,
+    `${nameOf(unit)} ตีป้อมฝั่ง ${tower.team} −${dmg} (เหลือ ${tower.hp})${why.length ? ` · ${why.join(", ")}` : ""}`,
+  );
   if (tower.hp <= 0) declareWinner(ctx, unit.team as TeamId, "ตีป้อมแตก");
 }
 
@@ -359,8 +453,7 @@ function doSkill(ctx: Ctx, cmd: Cmd<"skill">): Refusal {
   const blocked = skillBlocked(state, unit, skill);
   if (blocked) return blocked;
   if (skill.targets) {
-    if (!cmd.target || !skillTargets(state, unit, skill).some((p) => samePos(p, cmd.target!)))
-      return "เลือกเป้าไม่ถูกต้อง";
+    if (!cmd.target || !skillTargets(state, unit, skill).some((p) => samePos(p, cmd.target!))) return "เลือกเป้าไม่ถูกต้อง";
   }
   const counter = isCounterUse(state, unit, skill);
   if (!counter) state.activeUid = unit.uid;
@@ -373,7 +466,14 @@ function doSkill(ctx: Ctx, cmd: Cmd<"skill">): Refusal {
   if (skill.actions !== 0 && !counter) unit.actionsUsed.push(skill.actionFor?.(sctx) ?? "skill");
   if (skill.actions === 2 && !counter) unit.actionsUsed.push("move");
   const tiles = skillArea(state, unit, skill, cmd.target);
-  ctx.events.push({ type: "skillCast", uid: unit.uid, skillId: skill.id, tiles, from: unit.pos ? { ...unit.pos } : undefined, target: cmd.target });
+  ctx.events.push({
+    type: "skillCast",
+    uid: unit.uid,
+    skillId: skill.id,
+    tiles,
+    from: unit.pos ? { ...unit.pos } : undefined,
+    target: cmd.target,
+  });
   log(ctx, `{i:skill} ${nameOf(unit)} ใช้ ${skill.name}`);
   skill.cast(sctx, cmd.target);
   KITS[unit.defId]?.passive.afterSkill?.(sctx);
@@ -409,7 +509,10 @@ function doBuy(ctx: Ctx, cmd: Cmd<"buy">): Refusal {
   const hpBefore = itemMaxHp(unit);
   unit.items = [...plan.keep, cmd.itemId];
   applyMaxHp(unit, hpBefore);
-  log(ctx, `{i:shop} ${nameOf(unit)} ซื้อ ${item.name} −${plan.cost} เหรียญ${plan.used.length ? ` (ใช้ ${plan.used.map((id) => ITEMS[id].name).join(", ")} ประกอบ)` : ""}`);
+  log(
+    ctx,
+    `{i:shop} ${nameOf(unit)} ซื้อ ${item.name} −${plan.cost} เหรียญ${plan.used.length ? ` (ใช้ ${plan.used.map((id) => ITEMS[id].name).join(", ")} ประกอบ)` : ""}`,
+  );
 }
 
 /** ขายไอเทม (คืนครึ่งราคา) */
@@ -451,7 +554,10 @@ function doZuseShield(ctx: Ctx, cmd: Cmd<"zuseShield">): Refusal {
   state.zuseCharge[team] = null;
   // กัน "4 เทิร์น" = รอบนี้ + อีก 3 รอบ
   state.laneShield[team][cmd.lane] = state.turn + RULES.zuseShieldTurns - 1;
-  log(ctx, `{i:zuse} ฝั่ง ${team} ใช้พลัง zuse: ป้อม${LANE_NAMES[cmd.lane]}ไม่รับดาเมจถึงรอบ ${state.laneShield[team][cmd.lane]}`);
+  log(
+    ctx,
+    `{i:zuse} ฝั่ง ${team} ใช้พลัง zuse: ป้อม${LANE_NAMES[cmd.lane]}ไม่รับดาเมจถึงรอบ ${state.laneShield[team][cmd.lane]}`,
+  );
 }
 
 /** จบตาของตัวนี้ */
@@ -476,16 +582,26 @@ function doEndTurn(ctx: Ctx, cmd: Cmd<"endTurn">): Refusal {
 /** walked = เก็บทางที่เดินในคำสั่งนี้ */
 function runCommand(ctx: Ctx, cmd: Command, walked: Pos[]): Refusal {
   switch (cmd.type) {
-    case "move": return doMove(ctx, cmd, walked);
-    case "attack": return doAttack(ctx, cmd);
-    case "attackTower": return doAttackTower(ctx, cmd);
-    case "skill": return doSkill(ctx, cmd);
-    case "deploy": return doDeploy(ctx, cmd);
-    case "buy": return doBuy(ctx, cmd);
-    case "sell": return doSell(ctx, cmd);
-    case "plantSeed": return doPlantSeed(ctx, cmd);
-    case "zuseShield": return doZuseShield(ctx, cmd);
-    case "endTurn": return doEndTurn(ctx, cmd);
+    case "move":
+      return doMove(ctx, cmd, walked);
+    case "attack":
+      return doAttack(ctx, cmd);
+    case "attackTower":
+      return doAttackTower(ctx, cmd);
+    case "skill":
+      return doSkill(ctx, cmd);
+    case "deploy":
+      return doDeploy(ctx, cmd);
+    case "buy":
+      return doBuy(ctx, cmd);
+    case "sell":
+      return doSell(ctx, cmd);
+    case "plantSeed":
+      return doPlantSeed(ctx, cmd);
+    case "zuseShield":
+      return doZuseShield(ctx, cmd);
+    case "endTurn":
+      return doEndTurn(ctx, cmd);
   }
 }
 
@@ -514,9 +630,10 @@ function ringCheck(ctx: Ctx, walked: Pos[]): void {
     for (const u of state.units) {
       if (!u.pos || u.team === z.team || z.hit!.includes(u.uid)) continue;
       const mine = moves.filter((m) => m.uid === u.uid);
-      const touched = footprint(u).some(onEdge)
-        || mine.some((m) => onEdge(m.to) || inside(m.from) !== inside(m.to))
-        || (mine.length > 0 && u.uid === state.activeUid && walked.some(onEdge));
+      const touched =
+        footprint(u).some(onEdge) ||
+        mine.some((m) => onEdge(m.to) || inside(m.from) !== inside(m.to)) ||
+        (mine.length > 0 && u.uid === state.activeUid && walked.some(onEdge));
       if (!touched) continue;
       z.hit!.push(u.uid);
       log(ctx, `{i:pangkoAromatic} ${nameOf(u)} แตะขอบวงของ ${nameOf(owner)}`);
@@ -537,7 +654,9 @@ export function towerDamageMult(state: GameState, team: TeamId, from: Pos): { mu
     mult *= 1 - RULES.towerEarlyReduction;
     why.push(`ต้นเกมลด ${RULES.towerEarlyReduction * 100}%`);
   }
-  const guards = state.units.filter((u) => u.team === team && u.pos && isGuardTile(team, u.pos) && laneOf(u.pos.x) === lane).length;
+  const guards = state.units.filter(
+    (u) => u.team === team && u.pos && isGuardTile(team, u.pos) && laneOf(u.pos.x) === lane,
+  ).length;
   const guard = Math.min(RULES.towerGuardMax, guards * RULES.towerGuardReduction);
   if (guard > 0) {
     mult *= 1 - guard;
@@ -627,10 +746,11 @@ function refreshUnit(ctx: Ctx, u: Unit): void {
 /** ตัวที่ตายอยู่: นับถอยหลังเกิดใหม่ */
 function countRespawn(ctx: Ctx, u: Unit): void {
   // patch v0.4: ตายอยู่คูลดาวน์ก็นับถอยหลัง (รอบที่ได้เกิด นับตอนจบตาตามปกติ)
-  if (u.respawnIn > 1) for (const k of Object.keys(u.cooldowns)) {
-    if (k.endsWith("#fresh")) delete u.cooldowns[k];
-    else u.cooldowns[k] = Math.max(0, u.cooldowns[k] - 1);
-  }
+  if (u.respawnIn > 1)
+    for (const k of Object.keys(u.cooldowns)) {
+      if (k.endsWith("#fresh")) delete u.cooldowns[k];
+      else u.cooldowns[k] = Math.max(0, u.cooldowns[k] - 1);
+    }
   u.respawnIn -= 1;
   if (u.respawnIn === 0) {
     // กฎข้อ 7: ตอนเกิดเลือกช่องหน้าป้อมได้ทุกช่อง → รอผู้เล่นเลือก
@@ -650,7 +770,12 @@ function respawnMonsters(ctx: Ctx): void {
     if (m.respawnIn === 0 && m.home && need.every((p) => !unitAt(state, p))) {
       m.pos = { ...m.home };
       m.hp = m.maxHp;
-      log(ctx, m.defId === "zuse" ? `{i:zuse} zuse ปรากฏกลางแมพ! (เลือด ${m.maxHp}, def ${m.def})` : `{i:monster} ${nameOf(m)} เกิดใหม่`);
+      log(
+        ctx,
+        m.defId === "zuse"
+          ? `{i:zuse} zuse ปรากฏกลางแมพ! (เลือด ${m.maxHp}, def ${m.def})`
+          : `{i:monster} ${nameOf(m)} เกิดใหม่`,
+      );
     } else if (m.respawnIn === 0) m.respawnIn = 1;
   }
 }
@@ -714,7 +839,12 @@ function walkPath(state: GameState, unit: Unit, to: Pos): Pos[] {
   while (queue.length) {
     const p = queue.shift()!;
     if (samePos(p, to)) break;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
       const q = { x: p.x + dx, y: p.y + dy };
       if (!isWalkable(q) || prev.has(key(q)) || (unitAt(state, q) && !samePos(q, to)) || towerAt(state, q)) continue;
       prev.set(key(q), p);
@@ -750,7 +880,10 @@ export function shopBlocked(state: GameState, unit: Unit): string | null {
 }
 
 /** แผนการซื้อ: ใช้ส่วนประกอบที่มีอยู่ ส่วนที่ขาดซื้อรวมไปด้วย */
-export function buyPlan(unit: Unit, itemId: string): { cost: number; used: string[]; keep: string[]; slotsAfter: number } {
+export function buyPlan(
+  unit: Unit,
+  itemId: string,
+): { cost: number; used: string[]; keep: string[]; slotsAfter: number } {
   const keep = [...unit.items];
   const used: string[] = [];
   const costOf = (id: string): number => {
@@ -758,8 +891,10 @@ export function buyPlan(unit: Unit, itemId: string): { cost: number; used: strin
     let total = def.price;
     for (const comp of def.recipe) {
       const i = keep.indexOf(comp);
-      if (i >= 0) { keep.splice(i, 1); used.push(comp); }
-      else total += costOf(comp);
+      if (i >= 0) {
+        keep.splice(i, 1);
+        used.push(comp);
+      } else total += costOf(comp);
     }
     return total;
   };
@@ -796,7 +931,10 @@ export function timeoutTurn(state: GameState): CommandResult {
     const at = freeSpawnTiles(s, s.activeTeam)[0];
     if (at) {
       const r = applyCommand(s, { type: "deploy", uid: unit.uid, at });
-      if (r.ok) { s = r.state; events.push(...r.events); }
+      if (r.ok) {
+        s = r.state;
+        events.push(...r.events);
+      }
     }
   }
   const r = applyCommand(s, { type: "endTurn", uid: unit?.uid });

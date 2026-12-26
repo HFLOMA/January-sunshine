@@ -2,7 +2,12 @@ import { hold, now1, sin, type Idle, type Rig } from "./rig";
 
 /** ยืดอกถือดาบ · นาน ๆ ทีชูดาบขึ้น */
 export function pangko({ root, joint, move, head, armBob, nod }: Rig): Idle {
-  const sw = joint(-4.5, 2.6, 0.8, root.children.filter((c) => c.name === "sword"));
+  const sw = joint(
+    -4.5,
+    2.6,
+    0.8,
+    root.children.filter((c) => c.name === "sword"),
+  );
   const tuft = joint(0, 14, 0, (b) => b.y >= 13.95);
   const h = head(7.5);
   h.inner.add(tuft.o);

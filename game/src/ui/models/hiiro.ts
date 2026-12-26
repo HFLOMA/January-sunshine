@@ -3,7 +3,11 @@ import { box } from "./voxel";
 
 export function hiiro(): THREE.Group {
   const g = new THREE.Group();
-  const skin = "#f2c9a0", hair = "#1b1b22", sweater = "#3b3150", pants = "#2a2d3e", shoe = "#151515";
+  const skin = "#f2c9a0",
+    hair = "#1b1b22",
+    sweater = "#3b3150",
+    pants = "#2a2d3e",
+    shoe = "#151515";
 
   // ขา + รองเท้า
   box(g, -2.6, 0, -1.2, 2.2, 1, 2.8, shoe);

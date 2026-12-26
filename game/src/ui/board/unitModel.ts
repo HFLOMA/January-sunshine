@@ -60,7 +60,10 @@ export interface UnitObj {
 
 /** หน้ามอนป่าแต่ละตัวไม่ซ้ำกัน: ลำดับที่ในบรรดาชนิดเดียวกันบนแผนที่ (จุดเกิดเดิม = หน้าเดิมเสมอ) */
 const monsterFace = (u: Unit) =>
-  Math.max(0, MONSTER_SPAWNS.filter((m) => m.defId === u.defId).findIndex((m) => m.pos.x === u.home?.x && m.pos.y === u.home?.y)) % 4;
+  Math.max(
+    0,
+    MONSTER_SPAWNS.filter((m) => m.defId === u.defId).findIndex((m) => m.pos.x === u.home?.x && m.pos.y === u.home?.y),
+  ) % 4;
 
 export function makeUnit(u: Unit): UnitObj {
   const def = CHARACTERS[u.defId];
@@ -69,7 +72,10 @@ export function makeUnit(u: Unit): UnitObj {
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20).rotateX(-Math.PI / 2), clearMat("#000000", 0.22));
   shadow.position.y = 0.015;
   group.add(shadow);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.46, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ffd60a", transparent: true, opacity: 0.95 }));
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.36, 0.46, 28).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: "#ffd60a", transparent: true, opacity: 0.95 }),
+  );
   ring.position.y = 0.025;
   ring.name = "ring";
   ring.visible = false;
@@ -116,7 +122,9 @@ export function makeUnit(u: Unit): UnitObj {
   sprite.renderOrder = 6;
   group.add(sprite);
   return {
-    group, sprite, headY,
+    group,
+    sprite,
+    headY,
     model: model ?? undefined,
     beast: beast ?? undefined,
     wide: big > 1,
@@ -150,7 +158,10 @@ export function setStone(obj: UnitObj, on: boolean): void {
       const l = 0.32 + hsl.l * 0.45; // บีบช่วงสว่าง ไม่ให้ดำ/ขาวจัด
       const key = l.toFixed(2);
       let m = stoneMats.get(key);
-      if (!m) { m = new THREE.MeshLambertMaterial({ color: new THREE.Color().setHSL(0.11, 0.08, l) }); stoneMats.set(key, m); }
+      if (!m) {
+        m = new THREE.MeshLambertMaterial({ color: new THREE.Color().setHSL(0.11, 0.08, l) });
+        stoneMats.set(key, m);
+      }
       o.material = m;
     } else if (o.userData.origMat) {
       o.material = o.userData.origMat;

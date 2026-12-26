@@ -29,13 +29,17 @@ export function stunStars(head: number): Deco {
     return s;
   });
   g.position.y = head;
-  return deco(g, (sec) => {
-    stars.forEach((s, i) => {
-      const a = sec * 2.4 + (i / 3) * Math.PI * 2;
-      s.position.set(Math.cos(a) * 0.3, Math.sin(sec * 5 + i) * 0.03, Math.sin(a) * 0.26);
-      s.rotation.set(0, -a, sec * 3);
-    });
-  }, [mat, ink]);
+  return deco(
+    g,
+    (sec) => {
+      stars.forEach((s, i) => {
+        const a = sec * 2.4 + (i / 3) * Math.PI * 2;
+        s.position.set(Math.cos(a) * 0.3, Math.sin(sec * 5 + i) * 0.03, Math.sin(a) * 0.26);
+        s.rotation.set(0, -a, sec * 3);
+      });
+    },
+    [mat, ink],
+  );
 }
 
 /** rooted: วงโซ่ทองรอบเท้า */
@@ -52,10 +56,14 @@ export function rootChains(): Deco {
     g.add(l);
   }
   g.position.y = 0.14;
-  return deco(g, (sec) => {
-    g.rotation.y = sec * 0.7;
-    g.position.y = 0.14 + Math.sin(sec * 3) * 0.02;
-  }, [mat, ink]);
+  return deco(
+    g,
+    (sec) => {
+      g.rotation.y = sec * 0.7;
+      g.position.y = 0.14 + Math.sin(sec * 3) * 0.02;
+    },
+    [mat, ink],
+  );
 }
 
 /** บัฟทั่วไป (Harm ยืดหด ult / S1): วงสีที่เท้าเต้นช้า ๆ + ก้อนเล็กลอยขึ้น */
@@ -71,14 +79,18 @@ export function buffAura(color: string): Deco {
     g.add(b);
     return { b, a: (i / 4) * TAU, ph: i / 4 };
   });
-  return deco(g, (sec) => {
-    const p = 0.5 + 0.5 * Math.sin(sec * 3);
-    ring.scale.setScalar(1 + 0.08 * p);
-    ringM.opacity = 0.35 + 0.3 * p;
-    for (const q of bits) {
-      const u = (sec * 0.5 + q.ph) % 1;
-      q.b.position.set(Math.cos(q.a + sec * 0.8) * 0.34, 0.05 + u, Math.sin(q.a + sec * 0.8) * 0.34);
-      q.b.scale.setScalar(0.06 * (1 - u));
-    }
-  }, [ringM, bitM]);
+  return deco(
+    g,
+    (sec) => {
+      const p = 0.5 + 0.5 * Math.sin(sec * 3);
+      ring.scale.setScalar(1 + 0.08 * p);
+      ringM.opacity = 0.35 + 0.3 * p;
+      for (const q of bits) {
+        const u = (sec * 0.5 + q.ph) % 1;
+        q.b.position.set(Math.cos(q.a + sec * 0.8) * 0.34, 0.05 + u, Math.sin(q.a + sec * 0.8) * 0.34);
+        q.b.scale.setScalar(0.06 * (1 - u));
+      }
+    },
+    [ringM, bitM],
+  );
 }

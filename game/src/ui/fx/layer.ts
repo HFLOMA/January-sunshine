@@ -4,7 +4,25 @@
 // เอฟเฟกต์ของแต่ละตัวละครอยู่ไฟล์ของตัวเอง เป็นฟังก์ชันที่รับ FxLayer ตัวนี้
 import * as THREE from "three";
 import type { Pos } from "../../core/types";
-import { clamp01, cubeGeo, ease, flat, glowSprite, GOLD, GOLD_DARK, GOLD_LIGHT, HEAL, INK, inkMat, outlined, plusSign, TAU, tileGeo, toon, TOP } from "./shared";
+import {
+  clamp01,
+  cubeGeo,
+  ease,
+  flat,
+  glowSprite,
+  GOLD,
+  GOLD_DARK,
+  GOLD_LIGHT,
+  HEAL,
+  INK,
+  inkMat,
+  outlined,
+  plusSign,
+  TAU,
+  tileGeo,
+  toon,
+  TOP,
+} from "./shared";
 import { whiteGlow } from "./textures";
 
 export interface FxHost {
@@ -59,12 +77,21 @@ export class FxLayer {
   /** แสงวาบ */
   glow(at: THREE.Vector3, size: number, dur: number, delay = 0, tint?: string): void {
     const { sprite, mat } = glowSprite();
-    if (tint) { mat.map = whiteGlow(); mat.color.set(tint); }
+    if (tint) {
+      mat.map = whiteGlow();
+      mat.color.set(tint);
+    }
     sprite.position.copy(at);
-    this.add(sprite, dur, (t) => {
-      sprite.scale.setScalar(size * ease(Math.min(1, t * 2.5)));
-      mat.opacity = 1 - t;
-    }, [mat], delay);
+    this.add(
+      sprite,
+      dur,
+      (t) => {
+        sprite.scale.setScalar(size * ease(Math.min(1, t * 2.5)));
+        mat.opacity = 1 - t;
+      },
+      [mat],
+      delay,
+    );
   }
 
   /** วงคลื่นแบนบนพื้น ขยายออก */
@@ -77,15 +104,28 @@ export class FxLayer {
     g.add(edge, new THREE.Mesh(geo, mat));
     g.position.copy(at);
     g.position.y = TOP + 0.04;
-    this.add(g, dur, (t) => {
-      g.scale.setScalar(from + (to - from) * ease(t));
-      mat.opacity = 0.9 * (1 - t);
-      ink.opacity = 0.6 * (1 - t);
-    }, [mat, ink], delay);
+    this.add(
+      g,
+      dur,
+      (t) => {
+        g.scale.setScalar(from + (to - from) * ease(t));
+        mat.opacity = 0.9 * (1 - t);
+        ink.opacity = 0.6 * (1 - t);
+      },
+      [mat, ink],
+      delay,
+    );
   }
 
   /** ก้อนสี่เหลี่ยมเล็ก ๆ ลอยขึ้นหมุนวน (ฝุ่นทอง) */
-  dust(center: THREE.Vector3, n: number, spread: number, dur: number, delay = 0, colors = [GOLD, GOLD_LIGHT, GOLD_DARK]): void {
+  dust(
+    center: THREE.Vector3,
+    n: number,
+    spread: number,
+    dur: number,
+    delay = 0,
+    colors = [GOLD, GOLD_LIGHT, GOLD_DARK],
+  ): void {
     const mats = colors.map((c) => toon(c));
     const g = new THREE.Group();
     const bits = Array.from({ length: n }, (_, i) => {
@@ -93,18 +133,31 @@ export class FxLayer {
       const s = 0.05 + Math.random() * 0.07;
       m.scale.setScalar(s);
       g.add(m);
-      return { m, s, a: Math.random() * Math.PI * 2, r: Math.random() * 0.5, rise: 0.8 + Math.random() * 0.9, out: spread * (0.6 + Math.random() * 0.6) };
+      return {
+        m,
+        s,
+        a: Math.random() * Math.PI * 2,
+        r: Math.random() * 0.5,
+        rise: 0.8 + Math.random() * 0.9,
+        out: spread * (0.6 + Math.random() * 0.6),
+      };
     });
     g.position.copy(center).setY(TOP);
-    this.add(g, dur, (t, sec) => {
-      for (const b of bits) {
-        const a = b.a + sec * 2.6;
-        const r = b.r + b.out * ease(t);
-        b.m.position.set(Math.cos(a) * r, 0.1 + b.rise * t, Math.sin(a) * r);
-        b.m.rotation.set(sec * 4, sec * 3, 0);
-        b.m.scale.setScalar(b.s * (t > 0.6 ? 1 - (t - 0.6) / 0.4 : 1));
-      }
-    }, mats, delay);
+    this.add(
+      g,
+      dur,
+      (t, sec) => {
+        for (const b of bits) {
+          const a = b.a + sec * 2.6;
+          const r = b.r + b.out * ease(t);
+          b.m.position.set(Math.cos(a) * r, 0.1 + b.rise * t, Math.sin(a) * r);
+          b.m.rotation.set(sec * 4, sec * 3, 0);
+          b.m.scale.setScalar(b.s * (t > 0.6 ? 1 - (t - 0.6) / 0.4 : 1));
+        }
+      },
+      mats,
+      delay,
+    );
   }
 
   /** ควันจาง ๆ เตี้ย ๆ (ไม่บังตัวละคร) */
@@ -118,15 +171,21 @@ export class FxLayer {
       g.add(p);
       return { p, a: (i / n) * TAU + Math.random(), r: 0.35 + Math.random() * 0.3, s: 0.16 + Math.random() * 0.1 };
     });
-    this.add(g, 0.6, (t) => {
-      const e = ease(t);
-      for (const q of puffs) {
-        q.p.position.set(Math.cos(q.a) * q.r * e, 0.25 * e, Math.sin(q.a) * q.r * e);
-        q.p.scale.setScalar(q.s * (0.5 + e));
-        q.p.rotation.set(t * 2, q.a, 0);
-      }
-      m.opacity = 0.75 * (1 - t);
-    }, [m], delay);
+    this.add(
+      g,
+      0.6,
+      (t) => {
+        const e = ease(t);
+        for (const q of puffs) {
+          q.p.position.set(Math.cos(q.a) * q.r * e, 0.25 * e, Math.sin(q.a) * q.r * e);
+          q.p.scale.setScalar(q.s * (0.5 + e));
+          q.p.rotation.set(t * 2, q.a, 0);
+        }
+        m.opacity = 0.75 * (1 - t);
+      },
+      [m],
+      delay,
+    );
   }
 
   // ---------- ตีปกติ ----------
@@ -145,14 +204,20 @@ export class FxLayer {
       g.add(b);
       return { b, v: new THREE.Vector3(Math.cos(a), up, Math.sin(a)).normalize() };
     });
-    this.add(g, 0.32, (t) => {
-      const e = ease(t);
-      for (const q of bits) {
-        q.b.position.copy(q.v).multiplyScalar(0.6 * e * (big ? 1.3 : 1));
-        q.b.scale.setScalar(0.13 * (1 - t) + 0.02);
-        q.b.rotation.set(t * 6, t * 4, 0);
-      }
-    }, [...mats, ink], delay);
+    this.add(
+      g,
+      0.32,
+      (t) => {
+        const e = ease(t);
+        for (const q of bits) {
+          q.b.position.copy(q.v).multiplyScalar(0.6 * e * (big ? 1.3 : 1));
+          q.b.scale.setScalar(0.13 * (1 - t) + 0.02);
+          q.b.rotation.set(t * 6, t * 4, 0);
+        }
+      },
+      [...mats, ink],
+      delay,
+    );
     this.glow(at, big ? 1.4 : 0.9, 0.2, delay);
   }
 
@@ -181,12 +246,18 @@ export class FxLayer {
     const root = new THREE.Group();
     root.position.copy(at);
     root.add(tilt);
-    this.add(root, 0.22, (t) => {
-      g.rotation.y = face + (flip ? -1 : 1) * (0.9 - 1.8 * ease(t));
-      g.scale.setScalar(0.8 + 0.5 * ease(t));
-      core.opacity = 1 - t;
-      edge.opacity = 0.9 * (1 - t);
-    }, [core, edge], delay);
+    this.add(
+      root,
+      0.22,
+      (t) => {
+        g.rotation.y = face + (flip ? -1 : 1) * (0.9 - 1.8 * ease(t));
+        g.scale.setScalar(0.8 + 0.5 * ease(t));
+        core.opacity = 1 - t;
+        edge.opacity = 0.9 * (1 - t);
+      },
+      [core, edge],
+      delay,
+    );
   }
 
   /** กระสุน (ระยะไกล): ก้อนเรืองแสงสีตัวละครวิ่งโค้งนิด ๆ ไปหาเป้า */
@@ -201,12 +272,18 @@ export class FxLayer {
     sprite.scale.setScalar(0.9);
     g.add(sprite);
     const lift = Math.min(0.6, from.distanceTo(to) * 0.12);
-    this.add(g, dur, (t) => {
-      g.position.lerpVectors(from, to, t);
-      g.position.y += Math.sin(t * Math.PI) * lift;
-      g.rotation.set(t * 10, t * 14, 0);
-      mat.opacity = 0.8;
-    }, [m, inner, ink, mat], delay);
+    this.add(
+      g,
+      dur,
+      (t) => {
+        g.position.lerpVectors(from, to, t);
+        g.position.y += Math.sin(t * Math.PI) * lift;
+        g.rotation.set(t * 10, t * 14, 0);
+        mat.opacity = 0.8;
+      },
+      [m, inner, ink, mat],
+      delay,
+    );
   }
 
   /** กากบาทฮีลเขียวลอยขึ้นรอบตัว */
@@ -221,14 +298,20 @@ export class FxLayer {
       return { p, a, r: 0.35 + Math.random() * 0.2, t0: Math.random() * 0.3 };
     });
     g.position.copy(center);
-    this.add(g, dur, (_, sec) => {
-      for (const q of ps) {
-        const t = clamp01((sec - q.t0) / (dur - 0.3));
-        q.p.visible = sec > q.t0;
-        q.p.position.set(Math.cos(q.a) * q.r, 0.3 + t * 1.2, Math.sin(q.a) * q.r);
-        q.p.scale.setScalar(t < 0.2 ? t / 0.2 : 1 - Math.max(0, t - 0.7) / 0.3);
-      }
-    }, [m, ink], delay);
+    this.add(
+      g,
+      dur,
+      (_, sec) => {
+        for (const q of ps) {
+          const t = clamp01((sec - q.t0) / (dur - 0.3));
+          q.p.visible = sec > q.t0;
+          q.p.position.set(Math.cos(q.a) * q.r, 0.3 + t * 1.2, Math.sin(q.a) * q.r);
+          q.p.scale.setScalar(t < 0.2 ? t / 0.2 : 1 - Math.max(0, t - 0.7) / 0.3);
+        }
+      },
+      [m, ink],
+      delay,
+    );
   }
   // ======================================================================
   // 4 ตัวใหม่: Elisia · Ariana · Harm: chainsaw · Harm: ยืดหด
@@ -242,11 +325,17 @@ export class FxLayer {
       const q = new THREE.Mesh(tileGeo, m);
       const base = this.host.world(p, TOP + 0.03);
       q.position.copy(base);
-      this.add(q, dur, (t) => {
-        q.scale.setScalar(0.6 + 0.4 * ease(Math.min(1, t * 4)));
-        q.position.y = base.y + 0.08 * Math.sin(Math.min(1, t * 2) * Math.PI);
-        m.opacity = peak * (t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8);
-      }, [m], delay + d * 0.06);
+      this.add(
+        q,
+        dur,
+        (t) => {
+          q.scale.setScalar(0.6 + 0.4 * ease(Math.min(1, t * 4)));
+          q.position.y = base.y + 0.08 * Math.sin(Math.min(1, t * 2) * Math.PI);
+          m.opacity = peak * (t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8);
+        },
+        [m],
+        delay + d * 0.06,
+      );
     }
   }
 
@@ -261,16 +350,25 @@ export class FxLayer {
       const b = outlined(geo, mats[i % mats.length], ink, 1.25);
       const a = (i / n) * TAU + Math.random() * 0.5;
       g.add(b);
-      return { b, v: new THREE.Vector3(Math.cos(a), 0.6 + Math.random() * 0.8, Math.sin(a)), s: 0.06 + Math.random() * 0.05 };
+      return {
+        b,
+        v: new THREE.Vector3(Math.cos(a), 0.6 + Math.random() * 0.8, Math.sin(a)),
+        s: 0.06 + Math.random() * 0.05,
+      };
     });
-    this.add(g, dur, (t) => {
-      const e = ease(t);
-      for (const q of bits) {
-        q.b.position.set(q.v.x * e * power, q.v.y * Math.sin(t * Math.PI) * 0.6 * power, q.v.z * e * power);
-        q.b.scale.set(q.s, q.s * 1.8, q.s).multiplyScalar(1 - t * 0.8);
-        q.b.rotation.set(t * 5, t * 3, 0);
-      }
-    }, [...mats, ink], delay);
+    this.add(
+      g,
+      dur,
+      (t) => {
+        const e = ease(t);
+        for (const q of bits) {
+          q.b.position.set(q.v.x * e * power, q.v.y * Math.sin(t * Math.PI) * 0.6 * power, q.v.z * e * power);
+          q.b.scale.set(q.s, q.s * 1.8, q.s).multiplyScalar(1 - t * 0.8);
+          q.b.rotation.set(t * 5, t * 3, 0);
+        }
+      },
+      [...mats, ink],
+      delay,
+    );
   }
-
 }

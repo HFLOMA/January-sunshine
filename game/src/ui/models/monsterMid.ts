@@ -3,13 +3,20 @@ import { box, part } from "./voxel";
 
 export function monsterMid(v = 0): THREE.Group {
   const g = new THREE.Group();
-  const shell = "#d9535a", light = "#ee8a82", dark = "#a5363f", belly = "#f6d3b0", rock = "#8d9296", rockD = "#6d7276", moss = "#6fa556";
+  const shell = "#d9535a",
+    light = "#ee8a82",
+    dark = "#a5363f",
+    belly = "#f6d3b0",
+    rock = "#8d9296",
+    rockD = "#6d7276",
+    moss = "#6fa556";
   // ขาข้างละ 3 กางออก
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
-    const z = -2.6 + i * 1.9;
-    box(g, s > 0 ? 3.2 : -5.0, 1.2, z, 1.8, 0.9, 0.9, dark);
-    box(g, s > 0 ? 4.6 : -5.5, 0, z, 0.9, 1.6, 0.9, dark);
-  }
+  for (const s of [-1, 1])
+    for (let i = 0; i < 3; i++) {
+      const z = -2.6 + i * 1.9;
+      box(g, s > 0 ? 3.2 : -5.0, 1.2, z, 1.8, 0.9, 0.9, dark);
+      box(g, s > 0 ? 4.6 : -5.5, 0, z, 0.9, 1.6, 0.9, dark);
+    }
   // ท้อง + กระดองซ้อนชั้น
   box(g, -3.2, 0.9, -2.6, 6.4, 1.3, 5.2, belly);
   box(g, -4.1, 2.0, -3.3, 8.2, 1.7, 6.3, shell);
@@ -40,7 +47,8 @@ export function monsterMid(v = 0): THREE.Group {
     box(g, -0.5, 7.7, -1.8, 1.0, 0.8, 1.0, "#c9b0ea");
   }
   // ตาก้าน + ปาก: 0 โมโห · 1 ง่วง · 2 ตาโตข้างเล็กข้าง แลบลิ้น · 3 โจรสลัดปิดตา ยิ้มฟันทอง
-  const ink = "#1d1d1f", mouth = "#4a1519";
+  const ink = "#1d1d1f",
+    mouth = "#4a1519";
   for (const s of [-1, 1]) {
     const x = s * 1.6;
     const up = v === 2 && s < 0 ? 1.1 : 0; // ตาซ้ายจอโปนสูงกว่า

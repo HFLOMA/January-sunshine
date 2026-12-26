@@ -18,7 +18,17 @@ import { titanKay } from "./titanKay";
 import { yellowscape } from "./yellowscape";
 
 export const KITS: Record<string, Kit> = {
-  hiiro, pangko, mesu, bluescape, godGenerator, yellowscape, titanKay, elisha, ariana, harmChainsaw, harmStretch,
+  hiiro,
+  pangko,
+  mesu,
+  bluescape,
+  godGenerator,
+  yellowscape,
+  titanKay,
+  elisha,
+  ariana,
+  harmChainsaw,
+  harmStretch,
 };
 
 /** มานาที่สกิลนี้ใช้ตอนนี้ */
@@ -37,7 +47,10 @@ export function cooldownFor(state: GameState, u: Unit, sk: SkillDef): number {
   // Ariana: คำสาปครบ 10/25/35/40 ลด cd 10/20/30/35%
   if (u.defId === "ariana") cd = Math.round(cd * (1 - curseCdCut(u)));
   // Harm ยืดหด: อยู่กับ Harm ตัวอื่นในทีม ลด cd ทุกสกิล 1 (⚠️ "bbc" ยังไม่รู้ว่าตัวไหน)
-  if (u.defId === "harmStretch" && state.units.some((o) => o !== u && o.team === u.team && CHARACTERS[o.defId].species.includes("harm")))
+  if (
+    u.defId === "harmStretch" &&
+    state.units.some((o) => o !== u && o.team === u.team && CHARACTERS[o.defId].species.includes("harm"))
+  )
     cd = Math.max(0, cd - 1);
   return cd;
 }

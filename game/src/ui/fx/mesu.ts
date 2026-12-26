@@ -2,7 +2,21 @@
 import * as THREE from "three";
 import type { Pos } from "../../core/types";
 import type { FxLayer } from "./layer";
-import { CHEST, clamp01, cubeGeo, DASH, deco, type Deco, ease, inkMat, outlined, TAU, toon, TOP, X_AXIS } from "./shared";
+import {
+  CHEST,
+  clamp01,
+  cubeGeo,
+  DASH,
+  deco,
+  type Deco,
+  ease,
+  inkMat,
+  outlined,
+  TAU,
+  toon,
+  TOP,
+  X_AXIS,
+} from "./shared";
 
 export const SNAKE = "#3f9b3a";
 const SNAKE_DARK = "#2d6e29";
@@ -11,8 +25,12 @@ const SNAKE_BELLY = "#c8e88a";
 const SNAKE_RED = "#e63946";
 
 export function snakeMats(red: boolean) {
-  const body = toon(SNAKE), dark = toon(SNAKE_DARK), belly = toon(SNAKE_BELLY);
-  const eye = toon(red ? SNAKE_RED : "#111111"), tongue = toon("#ff6f91"), ink = inkMat();
+  const body = toon(SNAKE),
+    dark = toon(SNAKE_DARK),
+    belly = toon(SNAKE_BELLY);
+  const eye = toon(red ? SNAKE_RED : "#111111"),
+    tongue = toon("#ff6f91"),
+    ink = inkMat();
   return { body, dark, belly, eye, tongue, ink, all: [body, dark, belly, eye, tongue, ink] };
 }
 
@@ -43,7 +61,13 @@ export function snakeHead(m: SnakeMats, s = 1): { g: THREE.Group; jaw(open: numb
   lower.add(tg);
   g.add(upper, lower);
   g.scale.setScalar(s);
-  return { g, jaw(open) { upper.rotation.z = open * 0.55; lower.rotation.z = -open * 0.4; } };
+  return {
+    g,
+    jaw(open) {
+      upper.rotation.z = open * 0.55;
+      lower.rotation.z = -open * 0.4;
+    },
+  };
 }
 
 /** กลายเป็นหิน (พาสซีฟเมซู): ฝุ่นหินเทา ๆ ฟุ้งรอบตัว + เศษหินร่วง */
@@ -58,17 +82,28 @@ export function petrify(fx: FxLayer, at: Pos, breaking = false): void {
     const b = outlined(cubeGeo, m, ink, 1.25);
     const a = (i / n) * TAU + Math.random() * 0.5;
     g.add(b);
-    return { b, a, up: breaking ? 1.6 + Math.random() : 0.6 + Math.random() * 0.4, r: breaking ? 0.9 : 0.45, s: 0.08 + Math.random() * 0.06 };
+    return {
+      b,
+      a,
+      up: breaking ? 1.6 + Math.random() : 0.6 + Math.random() * 0.4,
+      r: breaking ? 0.9 : 0.45,
+      s: 0.08 + Math.random() * 0.06,
+    };
   });
-  fx.add(g, breaking ? 0.6 : 0.5, (t) => {
-    for (const q of bits) {
-      // โค้งขึ้นแล้วตกตามแรงโน้มถ่วง
-      const y = q.up * t - 2.6 * t * t;
-      q.b.position.set(Math.cos(q.a) * q.r * ease(t), y, Math.sin(q.a) * q.r * ease(t));
-      q.b.scale.setScalar(q.s * (1 - t * 0.6));
-      q.b.rotation.set(t * 5, q.a, t * 3);
-    }
-  }, [m, ink]);
+  fx.add(
+    g,
+    breaking ? 0.6 : 0.5,
+    (t) => {
+      for (const q of bits) {
+        // โค้งขึ้นแล้วตกตามแรงโน้มถ่วง
+        const y = q.up * t - 2.6 * t * t;
+        q.b.position.set(Math.cos(q.a) * q.r * ease(t), y, Math.sin(q.a) * q.r * ease(t));
+        q.b.scale.setScalar(q.s * (1 - t * 0.6));
+        q.b.rotation.set(t * 5, q.a, t * 3);
+      }
+    },
+    [m, ink],
+  );
   fx.ring(fx.host.world(at, TOP), 0.3, breaking ? 1.2 : 0.9, 0.4, 0, breaking ? "#d8d2c2" : "#8f897d");
   if (breaking) fx.host.shake(0.04);
 }
@@ -95,28 +130,39 @@ export function mesuS1(fx: FxLayer, from: Pos, land: Pos, hits: Pos[], red: bool
   const LEAD = 0.9; // หัวงูนำหน้าตัวเมซู แล้วเลื้อยเลยจุดลงไปอีกนิด
   const total = len + LEAD;
   const at = (d: number, sec: number, taper: number) =>
-    a.clone().addScaledVector(dir, d).addScaledVector(side, Math.sin(d * 5 - sec * 14) * 0.16 * taper);
-  const HOLD = 0.25, SINK = 0.35;
-  fx.add(g, RUN + HOLD + SINK, (_, sec) => {
-    // ระหว่างพุ่ง หัวงูนำหน้า · หลังเมซูถึงที่ งูเลื้อยต่ออีกนิดแล้วมุดดิน
-    const dh = total * clamp01(sec / RUN) + Math.max(0, sec - RUN) * 1.2;
-    const sink = clamp01((sec - RUN - HOLD) / SINK); // มุดลงดิน
-    for (let i = 0; i < N; i++) {
-      const d = dh - (i + 1) * GAP;
-      const q = segs[i];
-      q.sg.visible = d > -0.1;
-      q.sg.position.copy(at(d, sec, i / N + 0.3));
-      q.sg.position.y -= sink * 0.5;
-      q.sg.scale.setScalar(q.s * (1 - sink));
-      q.sg.rotation.y = Math.atan2(-dir.z, dir.x);
-    }
-    const hp = at(dh, sec, 0.2);
-    const look = at(dh + 0.05, sec, 0.2).sub(at(dh - 0.05, sec, 0.2)).normalize();
-    head.g.position.copy(hp).setY(hp.y + 0.05 - sink * 0.5);
-    head.g.quaternion.setFromUnitVectors(X_AXIS, look);
-    head.g.scale.setScalar(2.2 * (1 - sink));
-    head.jaw(sec < RUN ? 0.5 + 0.5 * Math.sin(sec * 30) : Math.max(0, 1 - (sec - RUN) * 6));
-  }, m.all);
+    a
+      .clone()
+      .addScaledVector(dir, d)
+      .addScaledVector(side, Math.sin(d * 5 - sec * 14) * 0.16 * taper);
+  const HOLD = 0.25,
+    SINK = 0.35;
+  fx.add(
+    g,
+    RUN + HOLD + SINK,
+    (_, sec) => {
+      // ระหว่างพุ่ง หัวงูนำหน้า · หลังเมซูถึงที่ งูเลื้อยต่ออีกนิดแล้วมุดดิน
+      const dh = total * clamp01(sec / RUN) + Math.max(0, sec - RUN) * 1.2;
+      const sink = clamp01((sec - RUN - HOLD) / SINK); // มุดลงดิน
+      for (let i = 0; i < N; i++) {
+        const d = dh - (i + 1) * GAP;
+        const q = segs[i];
+        q.sg.visible = d > -0.1;
+        q.sg.position.copy(at(d, sec, i / N + 0.3));
+        q.sg.position.y -= sink * 0.5;
+        q.sg.scale.setScalar(q.s * (1 - sink));
+        q.sg.rotation.y = Math.atan2(-dir.z, dir.x);
+      }
+      const hp = at(dh, sec, 0.2);
+      const look = at(dh + 0.05, sec, 0.2)
+        .sub(at(dh - 0.05, sec, 0.2))
+        .normalize();
+      head.g.position.copy(hp).setY(hp.y + 0.05 - sink * 0.5);
+      head.g.quaternion.setFromUnitVectors(X_AXIS, look);
+      head.g.scale.setScalar(2.2 * (1 - sink));
+      head.jaw(sec < RUN ? 0.5 + 0.5 * Math.sin(sec * 30) : Math.max(0, 1 - (sec - RUN) * 6));
+    },
+    m.all,
+  );
   // งับตัวที่โดน: ประกายตอนหัวงูผ่าน
   for (const h of hits) {
     const p = fx.host.world(h, CHEST);
@@ -139,8 +185,16 @@ export function mesuS2(fx: FxLayer, from: Pos, to: Pos, red: boolean): void {
   const dist = a.distanceTo(b);
   const snakes = [-1, 0, 1].map((k) => {
     const start = a.clone().addScaledVector(side, k * 0.15);
-    const ctrl = a.clone().lerp(b, 0.45).addScaledVector(side, k * 1.0).add(new THREE.Vector3(0, k === 0 ? 1.2 : 0.8, 0));
-    const tip = b.clone().addScaledVector(side, k * 0.2).addScaledVector(flatDir, -0.15).add(new THREE.Vector3(0, k === 0 ? 0.15 : -0.05, 0));
+    const ctrl = a
+      .clone()
+      .lerp(b, 0.45)
+      .addScaledVector(side, k * 1.0)
+      .add(new THREE.Vector3(0, k === 0 ? 1.2 : 0.8, 0));
+    const tip = b
+      .clone()
+      .addScaledVector(side, k * 0.2)
+      .addScaledVector(flatDir, -0.15)
+      .add(new THREE.Vector3(0, k === 0 ? 0.15 : -0.05, 0));
     const curve = new THREE.QuadraticBezierCurve3(start, ctrl, tip);
     const n = Math.round(10 + dist * 4);
     const segs = Array.from({ length: n }, (_, i) => {
@@ -153,26 +207,33 @@ export function mesuS2(fx: FxLayer, from: Pos, to: Pos, red: boolean): void {
     g.add(head.g);
     return { curve, segs, head, ph: k * 1.7 };
   });
-  const EXT = 0.28, HOLD = 0.32, RET = 0.25;
-  fx.add(g, EXT + HOLD + RET, (_, sec) => {
-    const reach = sec < EXT ? ease(sec / EXT) : sec < EXT + HOLD ? 1 : 1 - ease((sec - EXT - HOLD) / RET);
-    for (const s of snakes) {
-      const n = s.segs.length;
-      s.segs.forEach((sg, i) => {
-        const u = (i / n) * reach;
-        sg.visible = reach > 0.03;
-        sg.position.copy(s.curve.getPoint(u));
-        sg.position.y += Math.sin(u * 9 - sec * 12 + s.ph) * 0.04 * u;
-        sg.rotation.y = i * 0.7 + sec;
-      });
-      const tu = Math.max(0.02, reach);
-      s.head.g.visible = reach > 0.03;
-      s.head.g.position.copy(s.curve.getPoint(tu));
-      s.head.g.quaternion.setFromUnitVectors(X_AXIS, s.curve.getTangent(tu));
-      // อ้าปากตอนพุ่ง → งับตอนถึง → ขย้ำค้าง
-      s.head.jaw(sec < EXT ? 1 : sec < EXT + 0.07 ? 1 - (sec - EXT) / 0.07 : 0.12 + 0.12 * Math.sin(sec * 30 + s.ph));
-    }
-  }, m.all);
+  const EXT = 0.28,
+    HOLD = 0.32,
+    RET = 0.25;
+  fx.add(
+    g,
+    EXT + HOLD + RET,
+    (_, sec) => {
+      const reach = sec < EXT ? ease(sec / EXT) : sec < EXT + HOLD ? 1 : 1 - ease((sec - EXT - HOLD) / RET);
+      for (const s of snakes) {
+        const n = s.segs.length;
+        s.segs.forEach((sg, i) => {
+          const u = (i / n) * reach;
+          sg.visible = reach > 0.03;
+          sg.position.copy(s.curve.getPoint(u));
+          sg.position.y += Math.sin(u * 9 - sec * 12 + s.ph) * 0.04 * u;
+          sg.rotation.y = i * 0.7 + sec;
+        });
+        const tu = Math.max(0.02, reach);
+        s.head.g.visible = reach > 0.03;
+        s.head.g.position.copy(s.curve.getPoint(tu));
+        s.head.g.quaternion.setFromUnitVectors(X_AXIS, s.curve.getTangent(tu));
+        // อ้าปากตอนพุ่ง → งับตอนถึง → ขย้ำค้าง
+        s.head.jaw(sec < EXT ? 1 : sec < EXT + 0.07 ? 1 - (sec - EXT) / 0.07 : 0.12 + 0.12 * Math.sin(sec * 30 + s.ph));
+      }
+    },
+    m.all,
+  );
   fx.hitSpark(b, red ? SNAKE_RED : SNAKE, EXT + 0.03, true);
   fx.glow(b, 1.1, 0.3, EXT);
   setTimeout(() => fx.host.shake(0.05), (EXT + 0.03) * 1000);
@@ -201,17 +262,23 @@ export function snakeBite(fx: FxLayer, from: THREE.Vector3, to: THREE.Vector3, d
   });
   head.g.quaternion.setFromUnitVectors(X_AXIS, to.clone().sub(from).normalize());
   const BACK = 0.18;
-  fx.add(g, dur + BACK, (_, sec) => {
-    const reach = sec < dur ? ease(sec / dur) : 1 - 0.8 * ease((sec - dur) / BACK);
-    head.g.position.copy(from).lerp(to, reach);
-    head.g.position.y += Math.sin(reach * Math.PI) * 0.25;
-    segs.forEach((sg, i) => {
-      const k = reach * (1 - (i + 1) / 7);
-      sg.position.copy(from).lerp(to, k);
-      sg.position.y += Math.sin(k * Math.PI) * 0.25 + Math.sin(k * 10 - sec * 20) * 0.04;
-    });
-    head.jaw(sec < dur * 0.85 ? 1 : 0);
-  }, m.all, delay);
+  fx.add(
+    g,
+    dur + BACK,
+    (_, sec) => {
+      const reach = sec < dur ? ease(sec / dur) : 1 - 0.8 * ease((sec - dur) / BACK);
+      head.g.position.copy(from).lerp(to, reach);
+      head.g.position.y += Math.sin(reach * Math.PI) * 0.25;
+      segs.forEach((sg, i) => {
+        const k = reach * (1 - (i + 1) / 7);
+        sg.position.copy(from).lerp(to, k);
+        sg.position.y += Math.sin(k * Math.PI) * 0.25 + Math.sin(k * 10 - sec * 20) * 0.04;
+      });
+      head.jaw(sec < dur * 0.85 ? 1 : 0);
+    },
+    m.all,
+    delay,
+  );
 }
 
 /** เป้าที่โดน S2 เมซู (2 เทิร์น ตายในเวลา = รีเซ็ต S1): ตางูลอยเหนือหัว กะพริบ */
@@ -230,12 +297,16 @@ export function snakeEye(h: number): Deco {
   eye.add(a, b, p);
   g.add(eye);
   g.position.y = h + 0.3;
-  return deco(g, (sec) => {
-    eye.position.y = Math.sin(sec * 2.5) * 0.03;
-    const blink = sec % 2.6 < 0.12;
-    eye.scale.set(1, blink ? 0.15 : 1, 1);
-    p.position.x = Math.sin(sec * 0.9) * 0.05;
-  }, [iris, pupil, ink]);
+  return deco(
+    g,
+    (sec) => {
+      eye.position.y = Math.sin(sec * 2.5) * 0.03;
+      const blink = sec % 2.6 < 0.12;
+      eye.scale.set(1, blink ? 0.15 : 1, 1);
+      p.position.x = Math.sin(sec * 0.9) * 0.05;
+    },
+    [iris, pupil, ink],
+  );
 }
 
 /** บัฟ Ult เมซู: งูตาแดง 5 หัวงอกจากผม ส่ายไปมา + ประกายเขียว */
@@ -243,7 +314,13 @@ export function hairSnakes(h: number): Deco {
   const m = snakeMats(true);
   const spark = toon("#d9ff8a");
   const g = new THREE.Group();
-  const bases: [number, number][] = [[-0.17, -0.05], [0, -0.14], [0.17, -0.05], [-0.09, 0.1], [0.09, 0.1]];
+  const bases: [number, number][] = [
+    [-0.17, -0.05],
+    [0, -0.14],
+    [0.17, -0.05],
+    [-0.09, 0.1],
+    [0.09, 0.1],
+  ];
   const snakes = bases.map(([x, z], i) => {
     const out = new THREE.Vector3(x, 0, z).normalize();
     const segs = Array.from({ length: 5 }, (_, j) => {
@@ -271,22 +348,33 @@ export function hairSnakes(h: number): Deco {
       s.z + s.out.z * (0.22 * k * k) - sway * s.out.x,
     );
   };
-  return deco(g, (sec) => {
-    if (t0 < 0) t0 = sec;
-    const grow = Math.min(1, (sec - t0) / 0.5);
-    g.scale.setScalar(ease(grow));
-    for (const s of snakes) {
-      s.segs.forEach((sg, j) => sg.position.copy(pos(s, (j / 5) * 0.95, sec)));
-      const tip = pos(s, 1, sec);
-      s.head.g.position.copy(tip);
-      s.head.g.quaternion.setFromUnitVectors(X_AXIS, tip.clone().sub(pos(s, 0.9, sec)).add(new THREE.Vector3(s.out.x * 0.1, 0, s.out.z * 0.1)).normalize());
-      s.head.jaw(Math.max(0, Math.sin(sec * 3 + s.ph * 2)) * 0.8);
-    }
-    for (const q of sparks) {
-      const u = (sec * 0.5 + q.ph) % 1;
-      q.sp.position.set(Math.cos(q.a + sec) * 0.45, -0.6 + u * 1.2, Math.sin(q.a + sec) * 0.45);
-      q.sp.scale.setScalar(0.06 * Math.sin(u * Math.PI));
-      q.sp.rotation.set(sec * 3, sec * 2, 0);
-    }
-  }, [...m.all, spark]);
+  return deco(
+    g,
+    (sec) => {
+      if (t0 < 0) t0 = sec;
+      const grow = Math.min(1, (sec - t0) / 0.5);
+      g.scale.setScalar(ease(grow));
+      for (const s of snakes) {
+        s.segs.forEach((sg, j) => sg.position.copy(pos(s, (j / 5) * 0.95, sec)));
+        const tip = pos(s, 1, sec);
+        s.head.g.position.copy(tip);
+        s.head.g.quaternion.setFromUnitVectors(
+          X_AXIS,
+          tip
+            .clone()
+            .sub(pos(s, 0.9, sec))
+            .add(new THREE.Vector3(s.out.x * 0.1, 0, s.out.z * 0.1))
+            .normalize(),
+        );
+        s.head.jaw(Math.max(0, Math.sin(sec * 3 + s.ph * 2)) * 0.8);
+      }
+      for (const q of sparks) {
+        const u = (sec * 0.5 + q.ph) % 1;
+        q.sp.position.set(Math.cos(q.a + sec) * 0.45, -0.6 + u * 1.2, Math.sin(q.a + sec) * 0.45);
+        q.sp.scale.setScalar(0.06 * Math.sin(u * Math.PI));
+        q.sp.rotation.set(sec * 3, sec * 2, 0);
+      }
+    },
+    [...m.all, spark],
+  );
 }

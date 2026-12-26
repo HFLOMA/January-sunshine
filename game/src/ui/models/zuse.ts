@@ -3,12 +3,26 @@ import { box, part } from "./voxel";
 
 export function zuse(): THREE.Group {
   const g = new THREE.Group();
-  const skin = "#e9a877", skinD = "#cf8a5b", robe = "#f4a259", robeD = "#d67f35", white = "#f7f7f2", hair = "#e4e8ec", gold = "#ffc533", goldD = "#d99a14", bolt = "#ffe14d", glow = "#fffbd0";
+  const skin = "#e9a877",
+    skinD = "#cf8a5b",
+    robe = "#f4a259",
+    robeD = "#d67f35",
+    white = "#f7f7f2",
+    hair = "#e4e8ec",
+    gold = "#ffc533",
+    goldD = "#d99a14",
+    bolt = "#ffe14d",
+    glow = "#fffbd0";
   // เมฆฐาน
   for (const [x, y, z, w, h, d, c] of [
-    [-11.5, 0, -4, 23, 2.2, 8, "#dfe6ee"], [-12.5, 0.6, -2.5, 6, 2.6, 6, white], [6.5, 0.6, -2.5, 6, 2.6, 6, white],
-    [-7, 1.0, 1.0, 6, 2.6, 4.4, white], [1.5, 0.8, 1.2, 6, 2.6, 4.2, white], [-2.5, 0.4, 2.4, 5, 2.0, 3.4, "#eef2f6"],
-  ] as [number, number, number, number, number, number, string][]) box(g, x, y, z, w, h, d, c);
+    [-11.5, 0, -4, 23, 2.2, 8, "#dfe6ee"],
+    [-12.5, 0.6, -2.5, 6, 2.6, 6, white],
+    [6.5, 0.6, -2.5, 6, 2.6, 6, white],
+    [-7, 1.0, 1.0, 6, 2.6, 4.4, white],
+    [1.5, 0.8, 1.2, 6, 2.6, 4.2, white],
+    [-2.5, 0.4, 2.4, 5, 2.0, 3.4, "#eef2f6"],
+  ] as [number, number, number, number, number, number, string][])
+    box(g, x, y, z, w, h, d, c);
   // ลำตัว: ผ้าคลุมส้มพาดบ่า เข็มขัดทอง
   box(g, -5.2, 2.4, -3, 10.4, 2.6, 6, robe);
   box(g, -5.6, 4.8, -3.2, 11.2, 1.0, 6.4, gold);
@@ -35,7 +49,15 @@ export function zuse(): THREE.Group {
   // สายฟ้าใหญ่ในมือ เอนหลังให้หันหน้าเข้ากล้องที่อยู่สูง · ขอบส้มเข้มให้เห็นชัดบนพื้นสีครีม
   const b = part(arm, "boltHeld", -1.6, 6.0, 1.4);
   b.rotation.set(-0.45, 0, 0.1);
-  for (const [x, y, w, h] of [[0.6, 4.4, 2.6, 1.6], [-0.8, 2.8, 2.6, 1.6], [-2.2, 1.2, 2.6, 1.6], [-2.2, 0, 5.2, 1.2], [1.0, -1.5, 2.0, 1.5], [-0.3, -3.0, 1.9, 1.5], [-1.5, -4.4, 1.5, 1.4]] as [number, number, number, number][]) {
+  for (const [x, y, w, h] of [
+    [0.6, 4.4, 2.6, 1.6],
+    [-0.8, 2.8, 2.6, 1.6],
+    [-2.2, 1.2, 2.6, 1.6],
+    [-2.2, 0, 5.2, 1.2],
+    [1.0, -1.5, 2.0, 1.5],
+    [-0.3, -3.0, 1.9, 1.5],
+    [-1.5, -4.4, 1.5, 1.4],
+  ] as [number, number, number, number][]) {
     box(b, x - 0.45, y - 0.45, -0.5, w + 0.9, h + 0.9, 0.9, "#c96a12");
     box(b, x, y, 0.3, w, h, 0.5, bolt);
     box(b, x + w * 0.3, y, 0.7, w * 0.4, h, 0.25, glow);
@@ -68,7 +90,13 @@ export function zuse(): THREE.Group {
   for (const x of [-4.4, 2.6]) box(g, x, 18.8, -3.6, 1.8, 1.4, 1.4, goldD);
   box(g, -0.6, 17.6, 3.8, 1.2, 1.0, 0.3, "#3a86ff");
   // ประจุไฟฟ้ารอบเมฆ: กะพริบ (BoardView3D)
-  for (const [x, y, z] of [[-11, 4, 2.6], [9.4, 4.2, 2.8], [-5, 3.6, 5.2], [4.6, 3.8, 5.2], [10.4, 9, 0]]) {
+  for (const [x, y, z] of [
+    [-11, 4, 2.6],
+    [9.4, 4.2, 2.8],
+    [-5, 3.6, 5.2],
+    [4.6, 3.8, 5.2],
+    [10.4, 9, 0],
+  ]) {
     const s = part(g, "spark", x, y, z);
     box(s, 0, 1.6, 0, 0.7, 1.7, 0.5, bolt);
     box(s, 0.6, 0.6, 0, 1.3, 1.1, 0.5, glow);

@@ -15,7 +15,8 @@ export function elisha({ root, joint, move, head, nod }: Rig): Idle {
     hairA.o.rotation.set(0.1 * sin(t * 1.6), 0, 0.14 * sin(t * 1.3));
     hairB.o.rotation.set(0.1 * sin(t * 1.6 + 1), 0, 0.14 * sin(t * 1.3 + 1.2));
     cape.o.rotation.set(0.05 + 0.05 * sin(t * 1.4), 0, 0.03 * sin(t * 1.1));
-    const p = now1(t, 6.5, 2), k = hold(p);
+    const p = now1(t, 6.5, 2),
+      k = hold(p);
     move(staff, 0, 0.25 * sin(t * 1.8) + 1.8 * k, 0);
     staff.o.rotation.y = TAU * (p * p * (3 - 2 * p));
     glow.scale.setScalar(1 + 0.12 * sin(t * 2.6) + 0.7 * k);

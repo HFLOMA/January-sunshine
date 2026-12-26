@@ -9,7 +9,11 @@ import type { Pos, TeamId } from "../core/types";
 export const MAP_WIDTH = 16;
 export const MAP_HEIGHT = 19;
 
-const LANES = [[1, 3], [6, 9], [12, 14]];
+const LANES = [
+  [1, 3],
+  [6, 9],
+  [12, 14],
+];
 const BRIDGE_ROWS = [5, 13];
 const BRIDGE_COLS = [4, 5, 10, 11];
 

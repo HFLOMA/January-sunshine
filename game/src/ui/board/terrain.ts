@@ -16,7 +16,16 @@ const CAMP_TO = 7;
 const MOUNT = 9;
 const CAMPS = new Set(MONSTER_SPAWNS.map((m) => `${m.pos.x},${m.pos.y}`));
 
-interface Box { x: number; y: number; z: number; sx: number; sy: number; sz: number; color: THREE.Color; wind: number }
+interface Box {
+  x: number;
+  y: number;
+  z: number;
+  sx: number;
+  sy: number;
+  sz: number;
+  color: THREE.Color;
+  wind: number;
+}
 
 /** ของที่ใช้ตอนปูพื้นทีละช่อง */
 interface Ground {
@@ -38,7 +47,8 @@ function column(add: AddBox, x: number, z: number, top: number, color: THREE.Col
 /** สะพานไม้: แผ่นไม้ขวางทาง + เสา */
 function bridgeTile({ add, spots }: Ground, x: number, y: number): void {
   add(x, TOP - 0.55, y, 1, 0.1, 1, "#3e6f8a");
-  for (let i = 0; i < 4; i++) add(x, TOP - 0.08, y - 0.375 + i * 0.25, 0.98, 0.14, 0.22, shade("#b9854f", (hash(x, y, i) - 0.5) * 0.08));
+  for (let i = 0; i < 4; i++)
+    add(x, TOP - 0.08, y - 0.375 + i * 0.25, 0.98, 0.14, 0.22, shade("#b9854f", (hash(x, y, i) - 0.5) * 0.08));
   add(x, TOP - 0.3, y - 0.48, 0.12, 0.5, 0.08, "#7a5230");
   add(x, TOP - 0.3, y + 0.48, 0.12, 0.5, 0.08, "#7a5230");
   spots.bridgePosts.push(new THREE.Vector3(x, 0, y - 0.48), new THREE.Vector3(x, 0, y + 0.48));
@@ -51,7 +61,16 @@ function stoneTile({ add, spawn }: Ground, x: number, y: number, r: number): voi
   const base = team ? shade(TEAM_COLOR[team], 0.28) : new THREE.Color((x + y) % 2 ? "#f6efdc" : "#ece2c8");
   add(x, TOP - 0.07, y, 0.92, 0.14, 0.92, base.clone().offsetHSL(0, 0, (r - 0.5) * 0.04));
   // รายละเอียดเล็ก ๆ บนหิน: รอยแตก/ตะไคร่ (เตี้ยมาก ไม่บังอะไร)
-  if (!team && r < 0.16) add(x + (hash(x, y, 1) - 0.5) * 0.5, TOP + 0.005, y + (hash(x, y, 2) - 0.5) * 0.5, 0.18, 0.02, 0.12, r < 0.08 ? "#b9c98f" : "#d8ccae");
+  if (!team && r < 0.16)
+    add(
+      x + (hash(x, y, 1) - 0.5) * 0.5,
+      TOP + 0.005,
+      y + (hash(x, y, 2) - 0.5) * 0.5,
+      0.18,
+      0.02,
+      0.12,
+      r < 0.08 ? "#b9c98f" : "#d8ccae",
+    );
 }
 
 /** ค่ายมอนสเตอร์: เกาะหินกลางน้ำ (มอนกลาง) / ลานหญ้ามีหินล้อม (มอนข้าง) */
@@ -80,7 +99,17 @@ function outerRiverTile(g: Ground, x: number, y: number, r: number): void {
     waterTile(g, x, y, r);
     if (out === MOUNT - 1) {
       // ฟองน้ำที่ฐานน้ำตก
-      for (let i = 0; i < 4; i++) add(x + (hash(x, y, i + 51) - 0.5) * 0.8, 0.12, y - toMap * (0.25 + hash(x, y, i + 57) * 0.2), 0.2, 0.1, 0.16, "#f4fbfd", WIND.wave);
+      for (let i = 0; i < 4; i++)
+        add(
+          x + (hash(x, y, i + 51) - 0.5) * 0.8,
+          0.12,
+          y - toMap * (0.25 + hash(x, y, i + 57) * 0.2),
+          0.2,
+          0.1,
+          0.16,
+          "#f4fbfd",
+          WIND.wave,
+        );
     } else spots.river.push(new THREE.Vector3(x, 0, y));
     return;
   }
@@ -97,19 +126,39 @@ function outerRiverTile(g: Ground, x: number, y: number, r: number): void {
 function mountainTile({ add }: Ground, x: number, y: number, r: number, dist: number): void {
   const mt = Math.min(4.2, (dist - MOUNT + 1) * (0.55 + 0.9 * smoothNoise(x, y)) + smoothNoise(x + 40, y) * 0.7);
   const mtop = TOP - 0.1 + 0.6 + mt;
-  const snow = mt > 2.7, rock = mt > 1.0;
-  const color = snow ? shade("#f2f5f7", (r - 0.5) * 0.04) : rock ? shade((x + y) % 2 ? "#8d9189" : "#80857d", (r - 0.5) * 0.08) : shade((x + y) % 2 ? "#6fa553" : "#679c4c", (r - 0.5) * 0.06);
+  const snow = mt > 2.7,
+    rock = mt > 1.0;
+  const color = snow
+    ? shade("#f2f5f7", (r - 0.5) * 0.04)
+    : rock
+      ? shade((x + y) % 2 ? "#8d9189" : "#80857d", (r - 0.5) * 0.08)
+      : shade((x + y) % 2 ? "#6fa553" : "#679c4c", (r - 0.5) * 0.06);
   add(x, (mtop - 1.2) / 2, y, 1, mtop + 1.2, 1, rock ? "#6f7369" : "#8a6f4e");
   add(x, mtop - 0.06, y, 1, 0.12, 1, color);
-  if (!rock && r < 0.5) tree(add, x + (hash(x, y, 31) - 0.5) * 0.3, mtop, y + (hash(x, y, 37) - 0.5) * 0.3, 0.1 + hash(x, y, 41) * 0.9);
+  if (!rock && r < 0.5)
+    tree(add, x + (hash(x, y, 31) - 0.5) * 0.3, mtop, y + (hash(x, y, 37) - 0.5) * 0.3, 0.1 + hash(x, y, 41) * 0.9);
   else if (rock && !snow && r < 0.18) add(x, mtop + 0.12, y, 0.4, 0.24, 0.35, "#9a9e96");
 }
 
 /** ทุ่งหญ้า (ในแผนที่ = คอลัมน์ริม, นอกแผนที่ = รั้ว แคมป์ ป่า) */
-function meadowTile({ add, spots, reserved }: Ground, x: number, y: number, r: number, dist: number, inMap: boolean): void {
+function meadowTile(
+  { add, spots, reserved }: Ground,
+  x: number,
+  y: number,
+  r: number,
+  dist: number,
+  inMap: boolean,
+): void {
   const forest = dist > CAMP_TO;
-  const top = TOP - 0.1 + (dist > FENCE && r > 0.7 && !reserved.has(`${x},${y}`) ? 0.25 : 0) + (forest ? Math.min(0.6, (dist - CAMP_TO) * 0.12) : 0);
-  const grass = shade(forest ? ((x + y) % 2 ? "#6fa553" : "#679c4c") : (x + y) % 2 ? "#8cc26a" : "#82b862", (r - 0.5) * 0.06);
+  const top =
+    TOP -
+    0.1 +
+    (dist > FENCE && r > 0.7 && !reserved.has(`${x},${y}`) ? 0.25 : 0) +
+    (forest ? Math.min(0.6, (dist - CAMP_TO) * 0.12) : 0);
+  const grass = shade(
+    forest ? ((x + y) % 2 ? "#6fa553" : "#679c4c") : (x + y) % 2 ? "#8cc26a" : "#82b862",
+    (r - 0.5) * 0.06,
+  );
   column(add, x, y, top, grass);
 
   // รั้วไม้ล้อมสนาม (วงที่ FENCE) · เว้นช่องตรงกลางของแต่ละด้านเป็นทางเข้า
@@ -119,7 +168,8 @@ function meadowTile({ add, spots, reserved }: Ground, x: number, y: number, r: n
   if (dist > FENCE && dist <= CAMP_TO && !nearCamp && campProp(add, x, y, top, r)) return;
   // ป่าทึบรอบนอก: ยิ่งไกลยิ่งแน่น
   if (forest) {
-    if (r < 0.45 + (dist - CAMP_TO) * 0.08) tree(add, x + (hash(x, y, 31) - 0.5) * 0.3, top, y + (hash(x, y, 37) - 0.5) * 0.3, 0.1 + hash(x, y, 41) * 0.9);
+    if (r < 0.45 + (dist - CAMP_TO) * 0.08)
+      tree(add, x + (hash(x, y, 31) - 0.5) * 0.3, top, y + (hash(x, y, 37) - 0.5) * 0.3, 0.1 + hash(x, y, 41) * 0.9);
     return;
   }
 
@@ -175,10 +225,16 @@ function campList(): { x: number; y: number; face: Face; tents: number; team: Te
     { x: -5, y: 14, face: "px", tents: 2 },
     { x: 8, y: MAP_HEIGHT + 3, face: "nz", tents: 1 },
   ];
-  const flip = (f: Face): Face => ({ px: "nx", nx: "px", pz: "nz", nz: "pz" } as const)[f];
+  const flip = (f: Face): Face => (({ px: "nx", nx: "px", pz: "nz", nz: "pz" }) as const)[f];
   return [
     ...campsA.map((c) => ({ ...c, team: "A" as TeamId })),
-    ...campsA.map((c) => ({ x: MAP_WIDTH - 1 - c.x, y: MAP_HEIGHT - 1 - c.y, face: flip(c.face), tents: c.tents, team: "B" as TeamId })),
+    ...campsA.map((c) => ({
+      x: MAP_WIDTH - 1 - c.x,
+      y: MAP_HEIGHT - 1 - c.y,
+      face: flip(c.face),
+      tents: c.tents,
+      team: "B" as TeamId,
+    })),
   ];
 }
 
@@ -217,7 +273,15 @@ export function buildTerrain(scene: THREE.Scene): { ambient: Ambient; windTime: 
   const add: AddBox = (x, y, z, sx, sy, sz, color, wind = WIND.none) =>
     boxes.push({ x, y, z, sx, sy, sz, color: typeof color === "string" ? new THREE.Color(color) : color, wind });
   const bounds = { minX: -MARGIN + 1, maxX: MAP_WIDTH + MARGIN - 2, minZ: -MARGIN + 1, maxZ: MAP_HEIGHT + MARGIN - 2 };
-  const spots: AmbientSpots = { meadow: [], river: [], bridgePosts: [], fires: [], mapW: MAP_WIDTH, mapH: MAP_HEIGHT, bounds };
+  const spots: AmbientSpots = {
+    meadow: [],
+    river: [],
+    bridgePosts: [],
+    fires: [],
+    mapW: MAP_WIDTH,
+    mapH: MAP_HEIGHT,
+    bounds,
+  };
 
   const spawn = new Map<string, TeamId>();
   for (const t of ["A", "B"] as TeamId[]) for (const p of spawnTiles(t)) spawn.set(`${p.x},${p.y}`, t);
@@ -238,8 +302,20 @@ export function buildTerrain(scene: THREE.Scene): { ambient: Ambient; windTime: 
 
   // ธงแยกก้อนเพราะต้องแบ่งช่องให้โบกเป็นคลื่นได้
   const { mat, uTime } = windMaterial();
-  scene.add(instanced(boxes.filter((b) => b.wind !== WIND.flag), new THREE.BoxGeometry(1, 1, 1), mat));
-  scene.add(instanced(boxes.filter((b) => b.wind === WIND.flag), new THREE.BoxGeometry(1, 1, 1, 8, 1, 1), mat));
+  scene.add(
+    instanced(
+      boxes.filter((b) => b.wind !== WIND.flag),
+      new THREE.BoxGeometry(1, 1, 1),
+      mat,
+    ),
+  );
+  scene.add(
+    instanced(
+      boxes.filter((b) => b.wind === WIND.flag),
+      new THREE.BoxGeometry(1, 1, 1, 8, 1, 1),
+      mat,
+    ),
+  );
   const ambient = new Ambient(spots);
   scene.add(ambient.group);
   return { ambient, windTime: uTime };

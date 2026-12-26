@@ -37,7 +37,8 @@ export class BoardCamera {
     const { w, h } = this.size();
     const hw = w / 2 / ppu;
     const hf = h / 2 / ppu / Math.sin(PITCH); // ขอบบน-ล่างของจอ ตกบนพื้นไกลกว่าเพราะกล้องเอียง
-    const c = Math.abs(Math.cos(this.yaw)), s = Math.abs(Math.sin(this.yaw));
+    const c = Math.abs(Math.cos(this.yaw)),
+      s = Math.abs(Math.sin(this.yaw));
     return { ex: c * hw + s * hf, ez: s * hw + c * hf };
   }
 
@@ -132,7 +133,10 @@ export class BoardCamera {
   /** จุดบนพื้น (ทศนิยม) ใต้ตำแหน่งนี้บนจอ */
   groundAt(clientX: number, clientY: number): Pos | null {
     const rect = this.canvas.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
     this.raycaster.setFromCamera(ndc, this.cam);
     const hit = this.raycaster.ray.intersectPlane(GROUND, new THREE.Vector3());
     return hit ? { x: hit.x, y: hit.z } : null;

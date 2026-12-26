@@ -28,7 +28,7 @@ export function crackTexture(): THREE.CanvasTexture {
   c.width = c.height = 256;
   const g = c.getContext("2d")!;
   let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   g.strokeStyle = "#4a3016";
   g.lineCap = "round";
   g.lineJoin = "round";
@@ -38,8 +38,8 @@ export function crackTexture(): THREE.CanvasTexture {
     g.moveTo(x, y);
     for (let i = 0; i < 5; i++) {
       ang += (rnd() - 0.5) * 0.9;
-      x += Math.cos(ang) * len / 5;
-      y += Math.sin(ang) * len / 5;
+      x += (Math.cos(ang) * len) / 5;
+      y += (Math.sin(ang) * len) / 5;
       g.lineTo(x, y);
       if (depth > 0 && rnd() < 0.35) crack(x, y, ang + (rnd() < 0.5 ? 0.8 : -0.8), len * 0.45, w * 0.6, depth - 1);
     }
@@ -76,7 +76,8 @@ let curtainTex: THREE.CanvasTexture | null = null;
 /** ม่านแสง: ทึบที่พื้น จางขึ้นบน + ริ้วแสงแนวตั้ง (ต่อกันได้แนวนอน) */
 export function curtainTexture(): THREE.CanvasTexture {
   if (curtainTex) return curtainTex;
-  const W = 128, H = 64;
+  const W = 128,
+    H = 64;
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;

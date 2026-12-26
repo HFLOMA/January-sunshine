@@ -1,8 +1,17 @@
 // บอตแบบง่าย (ระดับ 1): ลองทุกคำสั่งที่ทำได้กับกฎจริง แล้วเลือกอันที่คะแนนดีสุด ทีละคำสั่ง
 // ไม่คิดล่วงหน้า ไม่รู้จักหนี · ใช้สกิลเมื่อจำลองแล้วทำดาเมจได้เท่านั้น
 import {
-  applyCommand, attackableTargets, attackableTower, buyPlan, canDoAction, freeSpawnTiles, isPending,
-  reachableTiles, shopBlocked, skillBlocked, skillTargets,
+  applyCommand,
+  attackableTargets,
+  attackableTower,
+  buyPlan,
+  canDoAction,
+  freeSpawnTiles,
+  isPending,
+  reachableTiles,
+  shopBlocked,
+  skillBlocked,
+  skillTargets,
 } from "../core/game";
 import { distance } from "../core/rules";
 import type { Command, GameState, Pos, TeamId, Unit } from "../core/types";
@@ -18,7 +27,10 @@ function evaluate(s: GameState, team: TeamId): number {
   if (s.winner === foe) return -1e6;
   let score = 0;
   for (const u of s.units) {
-    if (u.team === "N") { score -= u.pos ? u.hp * 0.3 : 0; continue; } // มอนป่าเป็นเป้ารอง
+    if (u.team === "N") {
+      score -= u.pos ? u.hp * 0.3 : 0;
+      continue;
+    } // มอนป่าเป็นเป้ารอง
     const hp = u.pos ? u.hp : 0;
     const alive = u.pos ? 1 : 0;
     if (u.team === team) score += hp + alive * 15 + u.gold * 0.02;
@@ -102,7 +114,8 @@ export function botCommand(s: GameState, team: TeamId): Command | null {
   for (const sk of KITS[u.defId]?.skills ?? []) {
     if (skillBlocked(s, u, sk)) continue;
     const cost = sk.mana * 1.5 + sk.cooldown * 0.4;
-    if (sk.targets) for (const p of skillTargets(s, u, sk)) consider({ type: "skill", uid: u.uid, skillId: sk.id, target: p }, cost);
+    if (sk.targets)
+      for (const p of skillTargets(s, u, sk)) consider({ type: "skill", uid: u.uid, skillId: sk.id, target: p }, cost);
     else consider({ type: "skill", uid: u.uid, skillId: sk.id }, cost);
   }
   if (best) return (best as { cmd: Command }).cmd;
@@ -114,7 +127,10 @@ export function botCommand(s: GameState, team: TeamId): Command | null {
     let bestD = here;
     for (const p of reachableTiles(s, u)) {
       const d = distToGoal(s, u, p);
-      if (d < bestD) { bestD = d; bestTile = p; }
+      if (d < bestD) {
+        bestD = d;
+        bestTile = p;
+      }
     }
     if (bestTile) return { type: "move", uid: u.uid, to: bestTile };
   }

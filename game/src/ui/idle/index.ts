@@ -16,7 +16,17 @@ import { makeRig, type Idle, type Rig } from "./rig";
 export type { Idle } from "./rig";
 
 const IDLES: Record<string, (rig: Rig) => Idle> = {
-  hiiro, pangko, mesu, bluescape, yellowscape, titanKay, godGenerator, elisha, ariana, harmStretch, harmChainsaw,
+  hiiro,
+  pangko,
+  mesu,
+  bluescape,
+  yellowscape,
+  titanKay,
+  godGenerator,
+  elisha,
+  ariana,
+  harmStretch,
+  harmChainsaw,
 };
 
 /** ตัวที่ไม่มีท่าประจำตัว (มอนป่า) = อยู่เฉย ๆ */

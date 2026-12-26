@@ -17,7 +17,10 @@ export function savedSession(): Session | null {
     const raw = localStorage.getItem(SESSION_KEY) ?? sessionStorage.getItem(SESSION_KEY); // sessionStorage = ของเวอร์ชันเก่า
     const s = JSON.parse(raw ?? "null");
     if (!s || typeof s.code !== "string" || typeof s.token !== "string") return null;
-    if (typeof s.at === "number" && Date.now() - s.at > SESSION_MAX_AGE) { clearSession(); return null; }
+    if (typeof s.at === "number" && Date.now() - s.at > SESSION_MAX_AGE) {
+      clearSession();
+      return null;
+    }
     return { code: s.code, token: s.token };
   } catch {
     return null;
@@ -58,7 +61,9 @@ export class OnlineClient {
     // เน็ตหลุดแบบเงียบ (มือถือพักจอ/สลับ wifi) เบราว์เซอร์ไม่รู้ตัว → ไม่ได้ state ที่เปลี่ยนตา
     // ทั้งสองฝั่งเลยรอกันเอง: ping สม่ำเสมอ ถ้า state ตกหล่นก็ขอใหม่ ถ้าเงียบไปเลยก็ต่อใหม่
     setInterval(() => this.heartbeat(), PING_EVERY);
-    const wake = () => { if (document.visibilityState === "visible") this.heartbeat(true); };
+    const wake = () => {
+      if (document.visibilityState === "visible") this.heartbeat(true);
+    };
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("online", () => this.heartbeat(true));
     window.addEventListener("focus", wake);
@@ -72,7 +77,9 @@ export class OnlineClient {
     // เพิ่งกลับมาที่หน้าจอ: ถ้าไม่ตอบใน 4 วิ ถือว่าหลุด
     if (now) {
       const asked = Date.now();
-      setTimeout(() => { if (this.ws === ws && this.lastHeard < asked) this.reconnect(); }, 4_000);
+      setTimeout(() => {
+        if (this.ws === ws && this.lastHeard < asked) this.reconnect();
+      }, 4_000);
     }
   }
 
@@ -80,7 +87,14 @@ export class OnlineClient {
   private reconnect(): void {
     const old = this.ws;
     this.ws = null;
-    if (old) { old.onclose = old.onmessage = null; try { old.close(); } catch { /* ไม่เป็นไร */ } }
+    if (old) {
+      old.onclose = old.onmessage = null;
+      try {
+        old.close();
+      } catch {
+        /* ไม่เป็นไร */
+      }
+    }
     this.retry = 0;
     this.connect();
   }
@@ -135,7 +149,11 @@ export class OnlineClient {
 
     ws.onmessage = (e) => {
       let msg: ServerMsg;
-      try { msg = JSON.parse(e.data); } catch { return; }
+      try {
+        msg = JSON.parse(e.data);
+      } catch {
+        return;
+      }
       this.lastHeard = Date.now();
       if (msg.t === "pong") {
         // เซิร์ฟเวอร์มี state ใหม่กว่าที่เรามี = ตกหล่นไป → ขอใหม่

@@ -3,13 +3,19 @@ import { box, part } from "./voxel";
 
 export function monsterSide(v = 0): THREE.Group {
   const g = new THREE.Group();
-  const cap = "#4fb9e3", capL = "#86d6f2", capD = "#2f8fbd", stem = "#f7ead0", stemD = "#dcc7a0", foot = "#8a5a3a";
+  const cap = "#4fb9e3",
+    capL = "#86d6f2",
+    capD = "#2f8fbd",
+    stem = "#f7ead0",
+    stemD = "#dcc7a0",
+    foot = "#8a5a3a";
   box(g, -2.3, 0, -0.6, 1.9, 1.0, 2.7, foot);
   box(g, 0.4, 0, -0.6, 1.9, 1.0, 2.7, foot);
   box(g, -2.6, 0.9, -1.9, 5.2, 4.6, 4.4, stem);
   box(g, -2.8, 0.9, -2.1, 5.6, 0.9, 4.8, stemD);
   // หน้า: 0 บึ้ง · 1 ยิ้มแฉ่ง · 2 หลับ มีฟองน้ำมูก · 3 ตกใจ น้ำตาคลอ
-  const ink = "#1d1d1f", lip = "#6b2b2b";
+  const ink = "#1d1d1f",
+    lip = "#6b2b2b";
   for (const s of [-1, 1]) {
     const x = s * 1.25;
     if (v === 2) box(g, x - 0.6, 3.2, 2.5, 1.2, 0.4, 0.25, ink);

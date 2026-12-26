@@ -25,7 +25,11 @@ function slide(ctx: SkillCtx, dir: Pos): { land: Pos; path: Pos[]; hit?: Unit } 
   let hit: Unit | undefined;
   for (let i = 1; i <= 3; i++) {
     const p = { x: me.x + dx * i, y: me.y + dy * i };
-    if (isFree(ctx.state, p)) { land = p; path.push(p); continue; }
+    if (isFree(ctx.state, p)) {
+      land = p;
+      path.push(p);
+      continue;
+    }
     const u = unitOn(ctx, p);
     if (u && u.team !== ctx.unit.team) hit = u;
     break;
@@ -55,12 +59,16 @@ export const harmChainsaw: Kit = {
   },
   skills: [
     {
-      id: "harmChainsaw.s1", name: "รักกัน", mana: 0, cooldown: 3,
+      id: "harmChainsaw.s1",
+      name: "รักกัน",
+      mana: 0,
+      cooldown: 3,
       targets: (ctx) => dirTiles(ctx),
       area: (ctx, t) => (t ? front3(ctx, t) : []),
       short: "ฟัน 3×1 ด้านหน้า + ฟื้นเลือด 30%",
       desc: "ฟันศัตรูแถว 3×1 ด้านหน้า ดาเมจ 2 (+100% atk) และฟื้นเลือดที่เสียไป 30% · ต้องตีปกติศัตรูตัวเดิม 2 เทิร์นติดกันก่อน",
-      canUse: (ctx) => ((ctx.unit.stacks.loveReady ?? -9) >= ctx.state.turn - 1 ? null : "ต้องตีปกติศัตรูตัวเดิม 2 เทิร์นติดกันก่อน"),
+      canUse: (ctx) =>
+        (ctx.unit.stacks.loveReady ?? -9) >= ctx.state.turn - 1 ? null : "ต้องตีปกติศัตรูตัวเดิม 2 เทิร์นติดกันก่อน",
       cast(ctx, target) {
         const tiles = front3(ctx, target!);
         const hit = ctx.state.units.filter((u) => u.pos && u.team !== ctx.unit.team && inTiles(tiles, u.pos));
@@ -70,8 +78,16 @@ export const harmChainsaw: Kit = {
       },
     },
     {
-      id: "harmChainsaw.s2", name: "ควายเสียพรหมจรรย์", mana: 0, cooldown: 2, moves: true,
-      targets: (ctx) => dirTiles(ctx).filter((d) => { const r = slide(ctx, d); return r.path.length > 0 || !!r.hit; }),
+      id: "harmChainsaw.s2",
+      name: "ควายเสียพรหมจรรย์",
+      mana: 0,
+      cooldown: 2,
+      moves: true,
+      targets: (ctx) =>
+        dirTiles(ctx).filter((d) => {
+          const r = slide(ctx, d);
+          return r.path.length > 0 || !!r.hit;
+        }),
       area(ctx, t) {
         if (!t) return [];
         const r = slide(ctx, t);
@@ -91,11 +107,21 @@ export const harmChainsaw: Kit = {
       },
     },
     {
-      id: "harmChainsaw.ult", name: "yes butt", mana: 0, cooldown: 5,
-      targets: (ctx) => ctx.state.units
-        .filter((u) => u.pos && u.team !== ctx.unit.team && u.team !== "N" && u.defId !== "titanKay"
-          && distance(ctx.unit.pos!, u.pos) <= 1)
-        .map((u) => u.pos!),
+      id: "harmChainsaw.ult",
+      name: "yes butt",
+      mana: 0,
+      cooldown: 5,
+      targets: (ctx) =>
+        ctx.state.units
+          .filter(
+            (u) =>
+              u.pos &&
+              u.team !== ctx.unit.team &&
+              u.team !== "N" &&
+              u.defId !== "titanKay" &&
+              distance(ctx.unit.pos!, u.pos) <= 1,
+          )
+          .map((u) => u.pos!),
       short: "ล็อคศัตรูติดตัว + ตัวเอง 3 เทิร์น",
       desc: "stun ศัตรูติดตัว 1 ตัวพร้อมตัวเอง 3 เทิร์น (ขัดไม่ได้) · ดาเมจ 2 (+75% atk) เจาะเกราะ 1 · ใช้กับ Titan Kay ไม่ได้ · cd 5",
       // ไฟล์ตัวละคร 2569-12-27: เพื่อนเอาเงื่อนไข "ต้องใช้ รักกัน ก่อน" ออกแล้ว

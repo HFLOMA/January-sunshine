@@ -115,7 +115,11 @@ export class BoardView {
     }
   }
 
-  constructor(private canvas: HTMLCanvasElement, private mini: HTMLCanvasElement, onReady: () => void) {
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private mini: HTMLCanvasElement,
+    onReady: () => void,
+  ) {
     this.ctx = canvas.getContext("2d")!;
     this.mctx = mini.getContext("2d")!;
     for (const def of Object.values(CHARACTERS)) {
@@ -129,9 +133,7 @@ export class BoardView {
 
   /** แปลงช่องในเกม → ตำแหน่งบนจอ (กลับด้านให้ฝั่ง B) */
   private toScreen(p: Pos): Pos {
-    return this.viewer === "A"
-      ? { x: p.x, y: p.y }
-      : { x: this.width - 1 - p.x, y: this.height - 1 - p.y };
+    return this.viewer === "A" ? { x: p.x, y: p.y } : { x: this.width - 1 - p.x, y: this.height - 1 - p.y };
   }
 
   private fromScreen(s: Pos): Pos {
@@ -189,8 +191,15 @@ export class BoardView {
     if (this.canvas.width !== state.width * TILE) this.canvas.width = state.width * TILE;
     if (this.canvas.height !== state.height * TILE) this.canvas.height = state.height * TILE;
     this.ctx.drawImage(
-      this.full, this.origin.x * TILE, this.origin.y * TILE, this.canvas.width, this.canvas.height,
-      0, 0, this.canvas.width, this.canvas.height,
+      this.full,
+      this.origin.x * TILE,
+      this.origin.y * TILE,
+      this.canvas.width,
+      this.canvas.height,
+      0,
+      0,
+      this.canvas.width,
+      this.canvas.height,
     );
 
     // มินิแมพ
@@ -303,7 +312,16 @@ export class BoardView {
       // เลขเลือดป้อมแสดงทุกเลน (ป้อมยาวเต็มแถว กล้องเห็นทีละเลน)
       for (const lane of [0, 1, 2]) {
         const cols = t.tiles.filter((p) => laneOf(p.x) === lane && isWalkable(p)).map((p) => this.toScreen(p).x);
-        if (cols.length) fillIconText(ctx, "tower", `${t.hp}/${t.maxHp}`, ((Math.min(...cols) + Math.max(...cols) + 1) / 2) * TILE, y + TILE / 2 + 1, 14, "#fff");
+        if (cols.length)
+          fillIconText(
+            ctx,
+            "tower",
+            `${t.hp}/${t.maxHp}`,
+            ((Math.min(...cols) + Math.max(...cols) + 1) / 2) * TILE,
+            y + TILE / 2 + 1,
+            14,
+            "#fff",
+          );
       }
       // เลนที่พลัง zuse กันอยู่: กรอบเหลือง
       state.laneShield?.[t.team]?.forEach((until, lane) => {
@@ -311,7 +329,12 @@ export class BoardView {
         const cols = t.tiles.filter((p) => laneOf(p.x) === lane).map((p) => this.toScreen(p).x);
         ctx.strokeStyle = "#ffd60a";
         ctx.lineWidth = 4;
-        ctx.strokeRect(Math.min(...cols) * TILE + 2, y + 2, (Math.max(...cols) - Math.min(...cols) + 1) * TILE - 4, TILE - 4);
+        ctx.strokeRect(
+          Math.min(...cols) * TILE + 2,
+          y + 2,
+          (Math.max(...cols) - Math.min(...cols) + 1) * TILE - 4,
+          TILE - 4,
+        );
       });
       if (hl.tower === t.team) {
         ctx.strokeStyle = "#ff3b30";

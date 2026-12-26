@@ -37,13 +37,23 @@ class Bot {
   }
 
   /** รอข้อความที่ตรงเงื่อนไข (ดูในกล่องที่ค้างก่อน) */
-  wait<T extends ServerMsg["t"]>(t: T, pred: (m: Extract<ServerMsg, { t: T }>) => boolean = () => true, ms = 3000): Promise<Extract<ServerMsg, { t: T }>> {
+  wait<T extends ServerMsg["t"]>(
+    t: T,
+    pred: (m: Extract<ServerMsg, { t: T }>) => boolean = () => true,
+    ms = 3000,
+  ): Promise<Extract<ServerMsg, { t: T }>> {
     const match = (m: ServerMsg) => m.t === t && pred(m as Extract<ServerMsg, { t: T }>);
     const i = this.inbox.findIndex(match);
     if (i >= 0) return Promise.resolve(this.inbox.splice(i, 1)[0] as Extract<ServerMsg, { t: T }>);
     return new Promise((res, rej) => {
       const timer = setTimeout(() => rej(new Error(`รอ ${t} ไม่มา`)), ms);
-      this.waiters.push({ pred: match, res: (m) => { clearTimeout(timer); res(m as Extract<ServerMsg, { t: T }>); } });
+      this.waiters.push({
+        pred: match,
+        res: (m) => {
+          clearTimeout(timer);
+          res(m as Extract<ServerMsg, { t: T }>);
+        },
+      });
     });
   }
 
@@ -57,7 +67,11 @@ async function main(): Promise<void> {
     env: { ...process.env, PORT: String(PORT) },
     stdio: ["ignore", "pipe", "inherit"],
   });
-  await new Promise<void>((res) => server.stdout!.on("data", (d) => { if (String(d).includes("server")) res(); }));
+  await new Promise<void>((res) =>
+    server.stdout!.on("data", (d) => {
+      if (String(d).includes("server")) res();
+    }),
+  );
 
   try {
     const a = await new Bot().open();
@@ -73,7 +87,10 @@ async function main(): Promise<void> {
     b.send({ t: "join", code: sa.code.toLowerCase() });
     const sb = await b.wait("session");
     check(sb.team === "B", "เพื่อนเข้าห้องได้ (พิมพ์ตัวเล็กก็ได้) เป็นฝั่ง B");
-    check((await a.wait("room", (m) => m.room.phase === "pick")).room.players.B!.joined, "ฝั่ง A เห็นว่าเพื่อนเข้าแล้ว → เข้าหน้าเลือกตัว");
+    check(
+      (await a.wait("room", (m) => m.room.phase === "pick")).room.players.B!.joined,
+      "ฝั่ง A เห็นว่าเพื่อนเข้าแล้ว → เข้าหน้าเลือกตัว",
+    );
 
     lost.send({ t: "join", code: sa.code });
     check((await lost.wait("error")).reason === "ห้องเต็มแล้ว", "คนที่ 3 เข้าไม่ได้ (ห้องเต็ม)");
@@ -93,8 +110,14 @@ async function main(): Promise<void> {
     const stA = await a.wait("state");
     const stB = await b.wait("state");
     check(stA.state.units.filter((u) => u.team !== "N").length === 4, "เริ่มเกม: มีตัวละคร 4 ตัว");
-    check(stB.state.units.filter((u) => u.team === "A").every((u) => u.mana === -1), "B มองไม่เห็นมานาของ A");
-    check(stB.state.units.filter((u) => u.team === "B").every((u) => u.mana >= 0), "B เห็นมานาของตัวเอง");
+    check(
+      stB.state.units.filter((u) => u.team === "A").every((u) => u.mana === -1),
+      "B มองไม่เห็นมานาของ A",
+    );
+    check(
+      stB.state.units.filter((u) => u.team === "B").every((u) => u.mana >= 0),
+      "B เห็นมานาของตัวเอง",
+    );
     check(stA.state.rng === 0 && stB.state.rng === 0, "ไม่ส่งค่าสุ่มให้เครื่องผู้เล่น");
 
     b.send({ t: "cmd", cmd: { type: "endTurn" } });
@@ -109,8 +132,10 @@ async function main(): Promise<void> {
     a.send({ t: "cmd", cmd: { type: "deploy", uid: aUnit.uid, at: tile } });
     const dA = await a.wait("state");
     const dB = await b.wait("state");
-    check(dA.state.units.find((u) => u.uid === aUnit.uid)?.pos && dB.state.units.find((u) => u.uid === aUnit.uid)?.pos,
-      "A ลงกระดาน → ทั้งสองฝั่งเห็นตรงกัน");
+    check(
+      dA.state.units.find((u) => u.uid === aUnit.uid)?.pos && dB.state.units.find((u) => u.uid === aUnit.uid)?.pos,
+      "A ลงกระดาน → ทั้งสองฝั่งเห็นตรงกัน",
+    );
 
     // เน็ตหลุดแล้วกลับเข้าห้องเดิม
     a.ws.close();
@@ -166,13 +191,21 @@ async function twoVsTwo(): Promise<void> {
     env: { ...process.env, PORT: String(port), TURN_SECONDS: "1" },
     stdio: ["ignore", "pipe", "inherit"],
   });
-  await new Promise<void>((res) => server.stdout!.on("data", (d) => { if (String(d).includes("server")) res(); }));
+  await new Promise<void>((res) =>
+    server.stdout!.on("data", (d) => {
+      if (String(d).includes("server")) res();
+    }),
+  );
   try {
     console.log("\n--- 2v2 ---");
     const a = await new Bot().open();
     a.send({ t: "create", size: 0, mode: "2v2" });
     const sa = await a.wait("session");
-    const join = async (team: "A" | "B") => { const x = await new Bot().open(); x.send({ t: "join", code: sa.code, team }); return [x, await x.wait("session")] as const; };
+    const join = async (team: "A" | "B") => {
+      const x = await new Bot().open();
+      x.send({ t: "join", code: sa.code, team });
+      return [x, await x.wait("session")] as const;
+    };
     const asker = await new Bot().open();
     asker.send({ t: "join", code: sa.code });
     check((await asker.wait("choose")).room.mode === "2v2", "เข้าห้อง 2v2 โดยไม่บอกฝั่ง → ให้เลือกฝั่งก่อน");
@@ -199,7 +232,11 @@ async function twoVsTwo(): Promise<void> {
     b.send({ t: "pick", defIds: ["mesu"] }); // อีกทีมเลือกซ้ำกับฝั่ง A ได้
     b2.send({ t: "pick", defIds: ["yellowscape", "titanKay"] });
     const st = await a.wait("state");
-    check(st.state.units.filter((u) => u.team === "A").length === 3 && st.state.units.filter((u) => u.team === "B").length === 3, "เริ่มเกม: ฝั่ง A 3 ตัว (2+1) ฝั่ง B 3 ตัว (1+2)");
+    check(
+      st.state.units.filter((u) => u.team === "A").length === 3 &&
+        st.state.units.filter((u) => u.team === "B").length === 3,
+      "เริ่มเกม: ฝั่ง A 3 ตัว (2+1) ฝั่ง B 3 ตัว (1+2)",
+    );
     check(st.mine.length === 2 && st.mine.every((u) => /mesu|pangko/.test(u)), "A คุมแค่ 2 ตัวที่ตัวเองเลือก");
     check(st.msLeft !== null && st.msLeft > 0, "มีเวลาเหลือของตาส่งมาด้วย");
     const st2 = await a2.wait("state");
@@ -211,7 +248,10 @@ async function twoVsTwo(): Promise<void> {
     check((await a2.wait("error")).reason.includes("เพื่อน"), "A2 สั่งตัวของ A → ไม่ได้");
 
     const timedOut = await b.wait("state", (m) => m.state.activeTeam === "B", 4000);
-    check(timedOut.state.log.some((l) => l.includes("หมดเวลา")), "ไม่ทำอะไรจนหมดเวลา → จบตาให้อัตโนมัติ ถึงตาฝั่ง B");
+    check(
+      timedOut.state.log.some((l) => l.includes("หมดเวลา")),
+      "ไม่ทำอะไรจนหมดเวลา → จบตาให้อัตโนมัติ ถึงตาฝั่ง B",
+    );
 
     for (const x of [a, b, a2, b2]) x.ws.close();
   } finally {
@@ -227,7 +267,11 @@ async function charm(): Promise<void> {
     env: { ...process.env, PORT: String(port) },
     stdio: ["ignore", "pipe", "inherit"],
   });
-  await new Promise<void>((res) => server.stdout!.on("data", (d) => { if (String(d).includes("server")) res(); }));
+  await new Promise<void>((res) =>
+    server.stdout!.on("data", (d) => {
+      if (String(d).includes("server")) res();
+    }),
+  );
   try {
     console.log("\n--- Ariana ยึดตัว ---");
     const a = await new Bot().open();
@@ -238,7 +282,8 @@ async function charm(): Promise<void> {
     await b.wait("session");
     a.send({ t: "pick", defIds: ["ariana"] });
     b.send({ t: "pick", defIds: ["pangko"] });
-    const ariana = "A-ariana-0", pangko = "B-pangko-0";
+    const ariana = "A-ariana-0",
+      pangko = "B-pangko-0";
     let sa = await a.wait("state");
     let sb = await b.wait("state");
     const cmd = async (bot: Bot, c: Extract<ClientMsg, { t: "cmd" }>["cmd"]) => {
@@ -250,7 +295,7 @@ async function charm(): Promise<void> {
     const gap = (p: { x: number; y: number }) => Math.abs(p.x - 7) + Math.abs(p.y - 9);
     for (let i = 0; i < 40; i++) {
       const isA = sa.state.activeTeam === "A";
-      const [bot, uid] = isA ? [a, ariana] as const : [b, pangko] as const;
+      const [bot, uid] = isA ? ([a, ariana] as const) : ([b, pangko] as const);
       const u = at(uid);
       if (u.awaitingDeploy) {
         const tile = freeSpawnTiles(sa.state, isA ? "A" : "B").sort((p, q) => gap(p) - gap(q))[0];
@@ -272,12 +317,19 @@ async function charm(): Promise<void> {
     await cmd(a, { type: "move", uid: pangko, to });
     check(at(pangko).pos!.x === to.x && at(pangko).pos!.y === to.y, "A สั่งปังโกะเดินได้");
     await cmd(a, { type: "endTurn", uid: pangko });
-    for (let i = 0; i < 6 && at(pangko).team === "A"; i++) await cmd(a, { type: "endTurn" , uid: sa.state.acted.includes(ariana) ? pangko : ariana });
-    check(at(pangko).team === "B" && sb.mine.includes(pangko) && !sa.mine.includes(pangko), "ครบ 2 เทิร์น → กลับไปให้ B คุม");
+    for (let i = 0; i < 6 && at(pangko).team === "A"; i++)
+      await cmd(a, { type: "endTurn", uid: sa.state.acted.includes(ariana) ? pangko : ariana });
+    check(
+      at(pangko).team === "B" && sb.mine.includes(pangko) && !sa.mine.includes(pangko),
+      "ครบ 2 เทิร์น → กลับไปให้ B คุม",
+    );
     for (const x of [a, b]) x.ws.close();
   } finally {
     server.kill();
   }
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

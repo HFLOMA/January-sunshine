@@ -3,9 +3,19 @@ import { box, eyes } from "./voxel";
 
 export function godGenerator(): THREE.Group {
   const g = new THREE.Group();
-  const pink = "#d6336c", hair = "#1f1a1d", green = "#3a9d4f", dgreen = "#256b35";
+  const pink = "#d6336c",
+    hair = "#1f1a1d",
+    green = "#3a9d4f",
+    dgreen = "#256b35";
   // ดอกบัวชมพูใต้เท้า
-  for (const [x, z] of [[-4, -1], [2, -1], [-1, 2], [-1, -4], [-3.5, 1.5], [1.5, 1.5]])
+  for (const [x, z] of [
+    [-4, -1],
+    [2, -1],
+    [-1, 2],
+    [-1, -4],
+    [-3.5, 1.5],
+    [1.5, 1.5],
+  ])
     box(g, x, 0, z, 2.2, 1.2, 2.2, "#f7a1c4");
   box(g, -2.5, 0.2, -2.5, 5, 1.2, 5, "#ffd1e3");
   // ตัว: ชุดยาวชมพูทรงกระโปรงบาน (ไม่เห็นขา)
@@ -24,18 +34,25 @@ export function godGenerator(): THREE.Group {
   box(g, -0.5, 8.4, 3.0, 1.0, 0.3, 0.2, "#c2185b");
   // มังกรเขียวพันรอบเป็นเกลียว ไต่ขึ้นจากด้านหลัง → หัวโผล่เหนือไหล่
   // มังกรเขียวตัวใหญ่ (จุดเด่นหลัก): พันรอบตัวเป็นเกลียวหนา มีครีบหลังสีเข้ม หัวใหญ่ชูเหนือหัวเธอ
-  const R = 6.4, a0 = Math.PI * 0.55, a1 = Math.PI * 2 - 0.45, N = 20;
+  const R = 6.4,
+    a0 = Math.PI * 0.55,
+    a1 = Math.PI * 2 - 0.45,
+    N = 20;
   for (let i = 0; i < N; i++) {
     const t = i / (N - 1);
     const a = a0 + t * (a1 - a0);
     const sz = 2.0 + t * 0.8; // หางเล็ก → ลำตัวหนาขึ้นใกล้หัว
-    const x = Math.cos(a) * R, z = Math.sin(a) * R, y = 0.6 + i * 0.62;
+    const x = Math.cos(a) * R,
+      z = Math.sin(a) * R,
+      y = 0.6 + i * 0.62;
     box(g, x - sz / 2, y, z - sz / 2, sz, sz, sz, i % 4 === 0 ? dgreen : green);
     if (i % 2 === 1) box(g, x - 0.3, y + sz, z - 0.3, 0.6, 0.7, 0.6, "#1b4d27"); // ครีบหลัง
     if (i % 3 === 2) box(g, x - sz / 2 - 0.05, y + 0.2, z - 0.4, sz + 0.1, 0.5, 0.8, "#c8d96f"); // ท้องสีอ่อน
   }
   // หัวมังกร: ใหญ่ อยู่หลังไหล่ขวาจอ สูงกว่าหัวเธอ อ้าปาก มีเขา หนวด ตาเหลือง
-  const hx = 4.8, hz = -2.2, hy = 13.0;
+  const hx = 4.8,
+    hz = -2.2,
+    hy = 13.0;
   box(g, hx - 2.0, hy, hz - 2.0, 4.0, 3.0, 3.8, green);
   box(g, hx - 1.5, hy + 0.2, hz + 1.8, 3.0, 1.4, 2.2, green); // จมูกยื่น
   box(g, hx - 1.5, hy - 0.9, hz + 1.6, 3.0, 0.8, 2.2, dgreen); // ขากรรไกรล่าง (อ้าปาก)

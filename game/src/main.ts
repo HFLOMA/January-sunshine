@@ -38,7 +38,10 @@ function playLocal(vsBot = false): void {
     showGame(true);
     new App(new LocalTransport(teams, vsBot ? "B" : undefined));
   });
-  if (vsBot) { pick.vsBot = true; pick.refresh(); }
+  if (vsBot) {
+    pick.vsBot = true;
+    pick.refresh();
+  }
 }
 
 // ---------- เล่นออนไลน์ ----------
@@ -69,16 +72,21 @@ function playOnline(first: ClientMsg | null): void {
   const notice = (): string => {
     if (!room || !team || !seat) return "";
     const others = SEATS[room.mode].filter((x) => x !== seat);
-    const label = (x: SeatId) => room!.mode === "2v2" ? `ผู้เล่น ${x}` : `ฝั่ง ${x}`;
-    const parts = [`<small class="muted">ห้อง ${room.code} · คุณคือ${room.mode === "2v2" ? `ผู้เล่น ${seat} (ฝั่ง ${team})` : `ฝั่ง ${team}`}</small>`];
+    const label = (x: SeatId) => (room!.mode === "2v2" ? `ผู้เล่น ${x}` : `ฝั่ง ${x}`);
+    const parts = [
+      `<small class="muted">ห้อง ${room.code} · คุณคือ${room.mode === "2v2" ? `ผู้เล่น ${seat} (ฝั่ง ${team})` : `ฝั่ง ${team}`}</small>`,
+    ];
     const gone = others.filter((x) => !room!.players[x]?.connected);
     if (client.status !== "online") parts.push(`<span class="warn">${ico("offline")} เน็ตหลุด กำลังต่อใหม่...</span>`);
-    else if (gone.length) parts.push(`<span class="warn">${ico("offline")} ${gone.map(label).join(", ")} หลุด รอกลับเข้ามา</span>`);
+    else if (gone.length)
+      parts.push(`<span class="warn">${ico("offline")} ${gone.map(label).join(", ")} หลุด รอกลับเข้ามา</span>`);
     const s = app && client.status === "online" ? (app as App).currentWinner() : null;
     if (s) {
-      parts.push(room.players[seat]?.rematch
-        ? `<small>รอคนอื่นกดเล่นอีกตา...</small>`
-        : `<button data-rematch class="primary">เล่นอีกตา</button>`);
+      parts.push(
+        room.players[seat]?.rematch
+          ? `<small>รอคนอื่นกดเล่นอีกตา...</small>`
+          : `<button data-rematch class="primary">เล่นอีกตา</button>`,
+      );
       parts.push(`<button data-leave>ออก</button>`);
     }
     return " " + parts.join(" ");
@@ -94,7 +102,13 @@ function playOnline(first: ClientMsg | null): void {
     if (fatal) return;
     if (!room || !team || !seat) {
       showGame(false);
-      return renderWaiting(pickRoot, null, null, client.status === "offline" ? "ต่อเซิร์ฟเวอร์ไม่ได้ กำลังลองใหม่..." : "กำลังเข้าห้อง...", leave);
+      return renderWaiting(
+        pickRoot,
+        null,
+        null,
+        client.status === "offline" ? "ต่อเซิร์ฟเวอร์ไม่ได้ กำลังลองใหม่..." : "กำลังเข้าห้อง...",
+        leave,
+      );
     }
     const me = room.players[seat];
     if (room.phase === "play" && app) {
@@ -105,11 +119,16 @@ function playOnline(first: ClientMsg | null): void {
     showGame(false);
     if (room.phase === "waiting") return renderWaiting(pickRoot, room, seat, "รอเพื่อน… ส่งรหัสหรือลิงก์ไปให้", leave);
     if (room.phase === "pick" && !me?.picked) {
-      if (picking) { pickScreen?.setTaken(mateTaken()); return; }
+      if (picking) {
+        pickScreen?.setTaken(mateTaken());
+        return;
+      }
       picking = true;
       const myTeam = team;
       pickScreen = new PickScreen(pickRoot, (teams) => client.send({ t: "pick", defIds: teams[myTeam] }), {
-        team: myTeam, size: room.size, onBack: leave,
+        team: myTeam,
+        size: room.size,
+        onBack: leave,
         ...(room.mode === "2v2" ? { min: 1, unique: true, label: `ผู้เล่น ${seat}` } : {}),
       });
       pickScreen.setTaken(mateTaken());
@@ -123,7 +142,12 @@ function playOnline(first: ClientMsg | null): void {
     switch (msg.t) {
       case "choose":
         choosing = msg.room;
-        return renderChooseSide(pickRoot, msg.room, (t) => client.send({ t: "join", code: msg.room.code, team: t }), leave);
+        return renderChooseSide(
+          pickRoot,
+          msg.room,
+          (t) => client.send({ t: "join", code: msg.room.code, team: t }),
+          leave,
+        );
       case "session":
         choosing = null;
         team = msg.team;
@@ -136,7 +160,10 @@ function playOnline(first: ClientMsg | null): void {
         break;
       case "state":
         if (!app) app = new App(new NetworkTransport(client, team!, msg.state, msg, room?.mode === "2v2"));
-        else if (newGame) { newGame = false; queueMicrotask(() => app!.resetView()); }
+        else if (newGame) {
+          newGame = false;
+          queueMicrotask(() => app!.resetView());
+        }
         break;
       case "error":
         if (msg.fatal) {
@@ -149,11 +176,21 @@ function playOnline(first: ClientMsg | null): void {
         if (choosing && !room) {
           // 2v2: ฝั่งที่เลือกเต็มแล้ว → ให้เลือกใหม่
           const c = choosing;
-          return renderChooseSide(pickRoot, c, (t) => client.send({ t: "join", code: c.code, team: t }), leave, msg.reason);
+          return renderChooseSide(
+            pickRoot,
+            c,
+            (t) => client.send({ t: "join", code: c.code, team: t }),
+            leave,
+            msg.reason,
+          );
         }
         if (!app || room?.phase !== "play") {
           // error ก่อนเข้าห้อง (เช่น รหัสผิด) → กลับหน้าแรกพร้อมข้อความ
-          if (!room) { client.close(); clearSession(); return home(msg.reason); }
+          if (!room) {
+            client.close();
+            clearSession();
+            return home(msg.reason);
+          }
           picking = false;
         }
         break;
@@ -177,14 +214,19 @@ function playOnline(first: ClientMsg | null): void {
 
 function home(error = ""): void {
   showGame(false);
-  renderHome(pickRoot, {
-    onLocal: () => playLocal(),
-    onBot: () => playLocal(true),
-    onCreate: (size, mode) => playOnline({ t: "create", size, mode }),
-    // พิมพ์รหัสห้องเดิมที่เคยอยู่ = กลับที่นั่งเดิม (ไม่ใช่เข้าเป็นคนใหม่)
-    onJoin: (code) => (savedSession()?.code === code ? playOnline(null) : playOnline({ t: "join", code })),
-    onRejoin: savedSession() ? () => playOnline(null) : undefined,
-  }, error, savedSession()?.code);
+  renderHome(
+    pickRoot,
+    {
+      onLocal: () => playLocal(),
+      onBot: () => playLocal(true),
+      onCreate: (size, mode) => playOnline({ t: "create", size, mode }),
+      // พิมพ์รหัสห้องเดิมที่เคยอยู่ = กลับที่นั่งเดิม (ไม่ใช่เข้าเป็นคนใหม่)
+      onJoin: (code) => (savedSession()?.code === code ? playOnline(null) : playOnline({ t: "join", code })),
+      onRejoin: savedSession() ? () => playOnline(null) : undefined,
+    },
+    error,
+    savedSession()?.code,
+  );
 }
 
 // ทดลองหน้าตากระดานตอนพัฒนา: /?demo → เข้าเกมจอเดียวทันที ลงตัวละครให้แล้ว
@@ -196,7 +238,10 @@ async function demo(): Promise<void> {
   // ?demo&new → 4 ตัวใหม่: A = Elisia + Ariana · B = Harm chainsaw + Harm ยืดหด
   const transport = params.has("new")
     ? new LocalTransport({ A: ["elisha", "ariana"], B: ["harmChainsaw", "harmStretch"] })
-    : new LocalTransport({ A: ["hiiro", "pangko"], B: ["mesu", params.has("blue") ? "bluescape" : params.has("yellow") ? "yellowscape" : "titanKay"] }); // &blue = Bluescape
+    : new LocalTransport({
+        A: ["hiiro", "pangko"],
+        B: ["mesu", params.has("blue") ? "bluescape" : params.has("yellow") ? "yellowscape" : "titanKay"],
+      }); // &blue = Bluescape
   for (let i = 0; i < 4; i++) {
     const s = transport.getState();
     const u = s.units.find((x) => x.team === s.activeTeam && x.awaitingDeploy && !s.acted.includes(x.uid));
@@ -218,9 +263,22 @@ async function demo(): Promise<void> {
 
 // /?demo&fx → ทดลองเอฟเฟกต์สกิล: ปังโกะยืนกลางแผนที่ มีศัตรูอยู่ใกล้ ๆ · ปุ่ม "รีเซ็ต" = เติมมานา ล้าง cd ให้กดสกิลซ้ำได้เรื่อย ๆ
 function setupFxDemo(transport: LocalTransport): void {
-  const place: Record<string, { x: number; y: number }> = { pangko: { x: 7, y: 10 }, hiiro: { x: 6, y: 12 }, mesu: { x: 7, y: 8 }, titanKay: { x: 9, y: 9 }, yellowscape: { x: 9, y: 9 }, bluescape: { x: 9, y: 9 },
-    elisha: { x: 7, y: 11 }, ariana: { x: 8, y: 11 }, harmChainsaw: { x: 7, y: 8 }, harmStretch: { x: 9, y: 8 } };
-  if (new URLSearchParams(location.search).has("near")) { place.titanKay = { x: 8, y: 10 }; place.harmStretch = { x: 9, y: 10 }; } // &near = ศัตรูอยู่ติดตัว ลองตีปกติได้เลย
+  const place: Record<string, { x: number; y: number }> = {
+    pangko: { x: 7, y: 10 },
+    hiiro: { x: 6, y: 12 },
+    mesu: { x: 7, y: 8 },
+    titanKay: { x: 9, y: 9 },
+    yellowscape: { x: 9, y: 9 },
+    bluescape: { x: 9, y: 9 },
+    elisha: { x: 7, y: 11 },
+    ariana: { x: 8, y: 11 },
+    harmChainsaw: { x: 7, y: 8 },
+    harmStretch: { x: 9, y: 8 },
+  };
+  if (new URLSearchParams(location.search).has("near")) {
+    place.titanKay = { x: 8, y: 10 };
+    place.harmStretch = { x: 9, y: 10 };
+  } // &near = ศัตรูอยู่ติดตัว ลองตีปกติได้เลย
   const reset = () => {
     const s = transport.getState();
     s.activeTeam = new URLSearchParams(location.search).has("teamB") ? "B" : "A"; // &teamB = เริ่มที่ตาฝั่ง B (ลองสกิลเมซู/เยลโลว์สเคป)
@@ -236,7 +294,20 @@ function setupFxDemo(transport: LocalTransport): void {
       u.gold = Math.max(u.gold, 150); // พอซื้อของ Lv1 ได้ จะได้เห็นร้านค้าทั้งแบบซื้อได้/ไม่ได้
       u.cooldowns = {};
       u.actionsUsed = [];
-      u.statuses = u.statuses.filter((x) => ["stun", "rooted", "pangkoAromatic", "hiiroRapid", "mesuMark", "mesuFrenzy", "tripleNext", "regenLost", "alcohol", "shield"].includes(x.kind));
+      u.statuses = u.statuses.filter((x) =>
+        [
+          "stun",
+          "rooted",
+          "pangkoAromatic",
+          "hiiroRapid",
+          "mesuMark",
+          "mesuFrenzy",
+          "tripleNext",
+          "regenLost",
+          "alcohol",
+          "shield",
+        ].includes(x.kind),
+      );
     }
     transport.devRefresh();
   };

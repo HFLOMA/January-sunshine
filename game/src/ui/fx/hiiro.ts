@@ -42,24 +42,44 @@ function pantyMats(): { mats: THREE.Material[]; band: THREE.Material; ink: THREE
 }
 
 /** กางเกงในพุ่งออกรอบจุด หมุนติ้ว แล้วหดหาย */
-export function pantyBurst(fx: FxLayer, at: THREE.Vector3, n: number, dist: number, dur: number, delay = 0, rise = 0.8): void {
+export function pantyBurst(
+  fx: FxLayer,
+  at: THREE.Vector3,
+  n: number,
+  dist: number,
+  dur: number,
+  delay = 0,
+  rise = 0.8,
+): void {
   const { mats, band, ink, all } = pantyMats();
   const g = new THREE.Group();
   g.position.copy(at);
   const ps = Array.from({ length: n }, (_, i) => {
     const p = panty(mats[i % mats.length], band, ink);
     g.add(p);
-    return { p, a: (i / n) * TAU + Math.random() * 0.5, d: dist * (0.7 + Math.random() * 0.5), spin: (Math.random() - 0.5) * 14, up: rise * (0.6 + Math.random() * 0.6) };
+    return {
+      p,
+      a: (i / n) * TAU + Math.random() * 0.5,
+      d: dist * (0.7 + Math.random() * 0.5),
+      spin: (Math.random() - 0.5) * 14,
+      up: rise * (0.6 + Math.random() * 0.6),
+    };
   });
-  fx.add(g, dur, (t) => {
-    const e = ease(t);
-    for (const s of ps) {
-      s.p.position.set(Math.cos(s.a) * s.d * e, s.up * Math.sin(t * Math.PI), Math.sin(s.a) * s.d * e);
-      // หันหน้าขึ้นหากล้องเสมอ (เอนไปข้างหลัง) แค่ส่าย/หมุนในระนาบ จะได้ไม่เห็นเป็นเส้นบาง ๆ
-      s.p.rotation.set(-0.9 + Math.sin(t * 8 + s.a) * 0.25, 0, s.a + t * s.spin * 0.4);
-      s.p.scale.setScalar(1.9 * Math.min(1, t * 6) * (t > 0.7 ? (1 - t) / 0.3 : 1));
-    }
-  }, all, delay);
+  fx.add(
+    g,
+    dur,
+    (t) => {
+      const e = ease(t);
+      for (const s of ps) {
+        s.p.position.set(Math.cos(s.a) * s.d * e, s.up * Math.sin(t * Math.PI), Math.sin(s.a) * s.d * e);
+        // หันหน้าขึ้นหากล้องเสมอ (เอนไปข้างหลัง) แค่ส่าย/หมุนในระนาบ จะได้ไม่เห็นเป็นเส้นบาง ๆ
+        s.p.rotation.set(-0.9 + Math.sin(t * 8 + s.a) * 0.25, 0, s.a + t * s.spin * 0.4);
+        s.p.scale.setScalar(1.9 * Math.min(1, t * 6) * (t > 0.7 ? (1 - t) / 0.3 : 1));
+      }
+    },
+    all,
+    delay,
+  );
 }
 
 /** ช่องในพื้นที่เด้งเป็นสีชมพูทีละวงจากกลาง */
@@ -70,11 +90,17 @@ export function tileWave(fx: FxLayer, center: Pos, tiles: Pos[], dur: number, de
     const q = new THREE.Mesh(tileGeo, m);
     const base = fx.host.world(p, TOP + 0.03);
     q.position.copy(base);
-    fx.add(q, dur, (t) => {
-      q.scale.setScalar(0.6 + 0.4 * ease(Math.min(1, t * 4)));
-      q.position.y = base.y + 0.1 * Math.sin(Math.min(1, t * 2) * Math.PI);
-      m.opacity = 0.7 * (t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8);
-    }, [m], delay + d * 0.08);
+    fx.add(
+      q,
+      dur,
+      (t) => {
+        q.scale.setScalar(0.6 + 0.4 * ease(Math.min(1, t * 4)));
+        q.position.y = base.y + 0.1 * Math.sin(Math.min(1, t * 2) * Math.PI);
+        m.opacity = 0.7 * (t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8);
+      },
+      [m],
+      delay + d * 0.08,
+    );
   }
 }
 
@@ -116,11 +142,17 @@ export function pantyThrow(fx: FxLayer, from: THREE.Vector3, to: THREE.Vector3, 
   const g = new THREE.Group();
   g.add(p);
   const lift = Math.min(0.8, from.distanceTo(to) * 0.18);
-  fx.add(g, dur, (t) => {
-    g.position.lerpVectors(from, to, t);
-    g.position.y += Math.sin(t * Math.PI) * lift;
-    p.rotation.set(-0.9, 0, t * 14); // หน้าหันขึ้นหากล้อง หมุนติ้วเหมือนจานร่อน
-  }, all, delay);
+  fx.add(
+    g,
+    dur,
+    (t) => {
+      g.position.lerpVectors(from, to, t);
+      g.position.y += Math.sin(t * Math.PI) * lift;
+      p.rotation.set(-0.9, 0, t * 14); // หน้าหันขึ้นหากล้อง หมุนติ้วเหมือนจานร่อน
+    },
+    all,
+    delay,
+  );
 }
 
 /** ขยับพายุกางเกงใน (หลัง Ult ฮิอิโระ): วงชมพูที่จุดใหม่ */
@@ -141,19 +173,29 @@ export function pantyOrbit(h: number): Deco {
     return p;
   });
   g.position.y = h - 0.1;
-  return deco(g, (sec) => {
-    ps.forEach((p, i) => {
-      const a = sec * 1.8 + i * Math.PI;
-      p.position.set(Math.cos(a) * 0.45, Math.sin(sec * 3 + i * 2) * 0.06, Math.sin(a) * 0.4);
-      p.rotation.set(-0.7, 0, Math.sin(sec * 4 + i) * 0.35);
-    });
-  }, all);
+  return deco(
+    g,
+    (sec) => {
+      ps.forEach((p, i) => {
+        const a = sec * 1.8 + i * Math.PI;
+        p.position.set(Math.cos(a) * 0.45, Math.sin(sec * 3 + i * 2) * 0.06, Math.sin(a) * 0.4);
+        p.rotation.set(-0.7, 0, Math.sin(sec * 4 + i) * 0.35);
+      });
+    },
+    all,
+  );
 }
 
 /** พายุกางเกงในที่ค้างบนกระดาน (Ult ฮิอิโระ 3 เทิร์น): ลมหมุนโปร่ง ๆ ทรงกรวย + กางเกงในวนขึ้นเป็นเกลียว */
 export function stormDeco(): Deco {
   const g = new THREE.Group();
-  const windM = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+  const windM = new THREE.MeshBasicMaterial({
+    color: "#ffffff",
+    transparent: true,
+    opacity: 0.5,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
   const floorM = flat(PINK, 0.18);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(1.6, 32).rotateX(-Math.PI / 2), floorM);
   floor.position.y = 0.05;
@@ -163,7 +205,10 @@ export function stormDeco(): Deco {
     const r = 0.3 + i * 0.22;
     const l = new THREE.Group();
     for (const off of [0, Math.PI]) {
-      const arc = new THREE.Mesh(new THREE.RingGeometry(r * 0.8, r, 24, 1, off, Math.PI * 0.9).rotateX(-Math.PI / 2), windM);
+      const arc = new THREE.Mesh(
+        new THREE.RingGeometry(r * 0.8, r, 24, 1, off, Math.PI * 0.9).rotateX(-Math.PI / 2),
+        windM,
+      );
       l.add(arc);
     }
     l.position.y = 0.15 + i * 0.36;
@@ -177,19 +222,23 @@ export function stormDeco(): Deco {
     return { p, ph: i / 9 };
   });
   g.position.y = TOP;
-  return deco(g, (sec) => {
-    layers.forEach((l, i) => {
-      l.rotation.y = sec * (4 - i * 0.4);
-      l.position.x = Math.sin(sec * 1.5 + i * 0.6) * 0.05 * i;
-    });
-    for (const q of ps) {
-      const u = (sec * 0.22 + q.ph) % 1;
-      const a = sec * 2.6 + q.ph * TAU;
-      const r = 0.35 + u * 1.05;
-      q.p.position.set(Math.cos(a) * r, 0.15 + u * 1.7, Math.sin(a) * r);
-      q.p.rotation.set(-0.8 + Math.sin(sec * 3 + q.ph * 9) * 0.3, 0, a + Math.sin(sec * 2 + q.ph * 5) * 0.4);
-      q.p.scale.setScalar(1.6 * Math.min(1, u * 6, (1 - u) * 6));
-    }
-    floorM.opacity = 0.14 + 0.06 * Math.sin(sec * 3);
-  }, [windM, floorM, ...all]);
+  return deco(
+    g,
+    (sec) => {
+      layers.forEach((l, i) => {
+        l.rotation.y = sec * (4 - i * 0.4);
+        l.position.x = Math.sin(sec * 1.5 + i * 0.6) * 0.05 * i;
+      });
+      for (const q of ps) {
+        const u = (sec * 0.22 + q.ph) % 1;
+        const a = sec * 2.6 + q.ph * TAU;
+        const r = 0.35 + u * 1.05;
+        q.p.position.set(Math.cos(a) * r, 0.15 + u * 1.7, Math.sin(a) * r);
+        q.p.rotation.set(-0.8 + Math.sin(sec * 3 + q.ph * 9) * 0.3, 0, a + Math.sin(sec * 2 + q.ph * 5) * 0.4);
+        q.p.scale.setScalar(1.6 * Math.min(1, u * 6, (1 - u) * 6));
+      }
+      floorM.opacity = 0.14 + 0.06 * Math.sin(sec * 3);
+    },
+    [windM, floorM, ...all],
+  );
 }

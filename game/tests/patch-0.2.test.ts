@@ -106,7 +106,10 @@ test("ฆ่า zuse: ตัวละ 120 + พลังกันป้อม �
   const golds = () => s.units.filter((u) => u.team === "A").map((u) => u.gold);
   const gold0 = golds();
   s = run(s, { type: "attack", uid: "A-yellowscape-0", targetUid: z.uid });
-  assert.deepEqual(golds().map((g, i) => g - gold0[i]), [120, 120]); // ทุกตัวในฝั่งได้ตัวละ 120
+  assert.deepEqual(
+    golds().map((g, i) => g - gold0[i]),
+    [120, 120],
+  ); // ทุกตัวในฝั่งได้ตัวละ 120
   assert.equal(s.zuseCharge.A, 1 + RULES.zuseChargeTurns);
   assert.equal(s.units.find((u) => u.defId === "zuse")!.respawnIn, 12);
 

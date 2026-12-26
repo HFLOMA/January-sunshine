@@ -7,7 +7,12 @@ import { CHEST, HEAL, inkMat, outlined, toon, TOP } from "./shared";
 export const STRETCH = "#f2a65a";
 
 /** สีบัฟ ult Harm ยืดหด: เร็ว / แรง / ฮีล / เจาะเกราะ */
-export const LING_COLORS: Record<string, string> = { lingSpd: "#4cc9f0", lingAtk: "#e63946", lingHeal: HEAL, lingPen: "#ffb703" };
+export const LING_COLORS: Record<string, string> = {
+  lingSpd: "#4cc9f0",
+  lingAtk: "#e63946",
+  lingHeal: HEAL,
+  lingPen: "#ffb703",
+};
 
 /** แขนยืด (Harm ยืดหด): ท่อขาวขอบดำยืดจากตัวไปถึงเป้าแล้วหดกลับ + กำปั้นกลมที่ปลาย */
 export function stretchPunch(fx: FxLayer, from: THREE.Vector3, to: THREE.Vector3, dur: number, delay = 0): void {
@@ -15,16 +20,27 @@ export function stretchPunch(fx: FxLayer, from: THREE.Vector3, to: THREE.Vector3
   const ink = inkMat();
   const g = new THREE.Group();
   const len = from.distanceTo(to);
-  const arm = outlined(new THREE.CylinderGeometry(0.06, 0.06, 1, 10).translate(0, 0.5, 0).rotateX(Math.PI / 2), white, ink, 1.35);
+  const arm = outlined(
+    new THREE.CylinderGeometry(0.06, 0.06, 1, 10).translate(0, 0.5, 0).rotateX(Math.PI / 2),
+    white,
+    ink,
+    1.35,
+  );
   const fist = outlined(new THREE.SphereGeometry(0.11, 12, 10), white, ink, 1.25);
   g.add(arm, fist);
   g.position.copy(from);
   g.lookAt(to);
-  fx.add(g, dur, (t) => {
-    const k = Math.sin(t * Math.PI); // ยืดออกแล้วหดกลับ
-    arm.scale.set(1, 1, Math.max(0.01, len * k));
-    fist.position.z = len * k;
-  }, [white, ink], delay);
+  fx.add(
+    g,
+    dur,
+    (t) => {
+      const k = Math.sin(t * Math.PI); // ยืดออกแล้วหดกลับ
+      arm.scale.set(1, 1, Math.max(0.01, len * k));
+      fist.position.z = len * k;
+    },
+    [white, ink],
+    delay,
+  );
 }
 
 /** S1 Harm ยืดหด: วงส้มขยายรอบตัว + ฝุ่นส้มลอย */

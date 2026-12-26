@@ -10,7 +10,16 @@ export const FENCE = 2;
 /** ทิศบนพื้น: p = บวก, n = ลบ */
 export type Face = "px" | "nx" | "pz" | "nz";
 /** วางกล่อง 1 ก้อน (กลางกล่อง + ขนาด + สี) · wind = ไหวแบบไหน (ambient.ts) */
-export type AddBox = (x: number, y: number, z: number, sx: number, sy: number, sz: number, c: THREE.Color | string, wind?: number) => void;
+export type AddBox = (
+  x: number,
+  y: number,
+  z: number,
+  sx: number,
+  sy: number,
+  sz: number,
+  c: THREE.Color | string,
+  wind?: number,
+) => void;
 
 /** สุ่มแบบคงที่ตามตำแหน่ง (แผนที่หน้าตาเหมือนเดิมทุกครั้ง) */
 export function hash(x: number, y: number, k = 0): number {
@@ -21,17 +30,26 @@ export function hash(x: number, y: number, k = 0): number {
 
 /** noise นุ่ม ๆ (ตาราง 3 ช่อง) ไว้ทำความสูงภูเขาให้เป็นยอด ๆ ไม่ใช่กำแพงเรียบ */
 export function smoothNoise(x: number, y: number): number {
-  const gx = x / 3, gy = y / 3;
-  const ix = Math.floor(gx), iy = Math.floor(gy);
+  const gx = x / 3,
+    gy = y / 3;
+  const ix = Math.floor(gx),
+    iy = Math.floor(gy);
   const s = (t: number) => t * t * (3 - 2 * t);
-  const fx = s(gx - ix), fy = s(gy - iy);
-  const a = hash(ix, iy, 91), b = hash(ix + 1, iy, 91), c = hash(ix, iy + 1, 91), d = hash(ix + 1, iy + 1, 91);
+  const fx = s(gx - ix),
+    fy = s(gy - iy);
+  const a = hash(ix, iy, 91),
+    b = hash(ix + 1, iy, 91),
+    c = hash(ix, iy + 1, 91),
+    d = hash(ix + 1, iy + 1, 91);
   return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
 }
 
 /** รั้วไม้: เสาทุกช่อง + ราวสองเส้นตามแนวรั้ว · มุมต่อกัน */
 export function fence(add: AddBox, x: number, y: number, top: number): void {
-  const x0 = -FENCE, x1 = MAP_WIDTH - 1 + FENCE, y0 = -FENCE, y1 = MAP_HEIGHT - 1 + FENCE;
+  const x0 = -FENCE,
+    x1 = MAP_WIDTH - 1 + FENCE,
+    y0 = -FENCE,
+    y1 = MAP_HEIGHT - 1 + FENCE;
   // ทางเข้ากลางด้านซ้าย/ขวา (แนวแม่น้ำกลาง) เว้นไว้ให้ดูเป็นลาน ไม่ใช่กรง
   const midY = Math.floor(MAP_HEIGHT / 2);
   if ((x === x0 || x === x1) && Math.abs(y - midY) <= 1) return;
@@ -50,10 +68,11 @@ export function fence(add: AddBox, x: number, y: number, top: number): void {
 export function campProp(add: AddBox, x: number, y: number, top: number, r: number): boolean {
   const team: TeamId = y >= MAP_HEIGHT / 2 ? "A" : "B";
   const k = hash(x, y, 99);
-  if (((x + 40) % 4 !== 0) || ((y + 40) % 4 !== 0)) return false;
+  if ((x + 40) % 4 !== 0 || (y + 40) % 4 !== 0) return false;
   if (k < 0.1) {
     for (let i = 0; i < 2 + (r > 0.5 ? 1 : 0); i++) {
-      const bx = x + (i - 1) * 0.32, bz = y + (i % 2) * 0.25;
+      const bx = x + (i - 1) * 0.32,
+        bz = y + (i % 2) * 0.25;
       add(bx, top + 0.2, bz, 0.28, 0.4, 0.28, "#9a6a3c");
       add(bx, top + 0.12, bz, 0.3, 0.05, 0.3, "#5e5e66");
       add(bx, top + 0.3, bz, 0.3, 0.05, 0.3, "#5e5e66");
@@ -68,14 +87,23 @@ export function campProp(add: AddBox, x: number, y: number, top: number, r: numb
     return true;
   }
   if (k < 0.26) {
-    for (let i = 0; i < 3; i++) add(x, top + 0.08 + i * 0.13, y + (i % 2 ? 0.06 : 0), 0.8 - i * 0.15, 0.13, 0.14, shade("#8a5a30", i * 0.05));
+    for (let i = 0; i < 3; i++)
+      add(x, top + 0.08 + i * 0.13, y + (i % 2 ? 0.06 : 0), 0.8 - i * 0.15, 0.13, 0.14, shade("#8a5a30", i * 0.05));
     return true;
   }
   return false;
 }
 
 /** หย่อมแคมป์: กองไฟกลาง · เต็นท์ 1–2 หลังอยู่หลังไฟ หันประตูเข้าหาไฟ · ขอนไม้นั่งฝั่งตรงข้าม · ถังกับฟืนข้าง ๆ */
-export function campSite(add: AddBox, x: number, y: number, top: number, face: Face, tents: number, team: TeamId): void {
+export function campSite(
+  add: AddBox,
+  x: number,
+  y: number,
+  top: number,
+  face: Face,
+  tents: number,
+  team: TeamId,
+): void {
   const dir = { px: [1, 0], nx: [-1, 0], pz: [0, 1], nz: [0, -1] }[face];
   const side = [-dir[1], dir[0]]; // ตั้งฉาก
   campfire(add, x, y, top);
@@ -99,8 +127,18 @@ export function campSite(add: AddBox, x: number, y: number, top: number, face: F
   add(bx, top + 0.2, by, 0.28, 0.4, 0.28, "#9a6a3c");
   add(bx, top + 0.12, by, 0.3, 0.05, 0.3, "#5e5e66");
   add(bx, top + 0.3, by, 0.3, 0.05, 0.3, "#5e5e66");
-  const wx = x - side[0] * 1.4, wy = y - side[1] * 1.4;
-  for (let i = 0; i < 3; i++) add(wx, top + 0.07 + i * 0.12, wy, dir[0] === 0 ? 0.14 : 0.7 - i * 0.15, 0.12, dir[0] === 0 ? 0.7 - i * 0.15 : 0.14, shade("#8a5a30", i * 0.05));
+  const wx = x - side[0] * 1.4,
+    wy = y - side[1] * 1.4;
+  for (let i = 0; i < 3; i++)
+    add(
+      wx,
+      top + 0.07 + i * 0.12,
+      wy,
+      dir[0] === 0 ? 0.14 : 0.7 - i * 0.15,
+      0.12,
+      dir[0] === 0 ? 0.7 - i * 0.15 : 0.14,
+      shade("#8a5a30", i * 0.05),
+    );
 }
 
 /** เต็นท์ทรงสามเหลี่ยม (ขั้นบันได voxel) สีทีม + ประตูเข้ม + ธงเล็กบนยอด */
@@ -125,7 +163,15 @@ function tent(add: AddBox, x: number, y: number, top: number, team: TeamId, face
 function campfire(add: AddBox, x: number, y: number, top: number): void {
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2;
-    add(x + Math.cos(a) * 0.34, top + 0.06, y + Math.sin(a) * 0.34, 0.14, 0.12, 0.14, shade("#9a958a", (hash(x, y, i) - 0.5) * 0.1));
+    add(
+      x + Math.cos(a) * 0.34,
+      top + 0.06,
+      y + Math.sin(a) * 0.34,
+      0.14,
+      0.12,
+      0.14,
+      shade("#9a958a", (hash(x, y, i) - 0.5) * 0.1),
+    );
   }
   add(x, top + 0.07, y, 0.5, 0.08, 0.1, "#6b4426");
   add(x, top + 0.07, y, 0.1, 0.08, 0.5, "#6b4426");

@@ -20,8 +20,12 @@ function lingCast(ctx: SkillCtx, kind: Ling): void {
 }
 
 const lingSkill = (n: number, kind: Ling, name: string, short: string, desc: string): SkillDef => ({
-  id: n === 1 ? "harmStretch.ult" : `harmStretch.ult${n}`, cdKey: "harmStretch.ult",
-  name, mana: 0, cooldown: 4, short,
+  id: n === 1 ? "harmStretch.ult" : `harmStretch.ult${n}`,
+  cdKey: "harmStretch.ult",
+  name,
+  mana: 0,
+  cooldown: 4,
+  short,
   area: (ctx) => square(ctx, ctx.unit.pos!, 3),
   desc: `ลึงค์ไร้ลักษณ์ (เลือก 1 จาก 4): ${desc} · พันธมิตรในระยะ 7×7 และตัวเอง 2 เทิร์น · มีแค่ตัวเองในระยะ ผล +50%`,
   cast: (ctx) => lingCast(ctx, kind),
@@ -34,7 +38,11 @@ export const harmStretch: Kit = {
   },
   skills: [
     {
-      id: "harmStretch.s1", name: "harm free size", mana: 0, cooldown: 2, actions: 0,
+      id: "harmStretch.s1",
+      name: "harm free size",
+      mana: 0,
+      cooldown: 2,
+      actions: 0,
       short: "ระยะตี +2 ตีทะลุ ดูดเลือด 100% · ไม่ใช้ act",
       desc: "เทิร์นนี้: ระยะตีปกติ +2 ตีทะลุ (โดนทุกตัวในแนวตรง) ดูดเลือด 100% · คูลดาวน์สกิลอื่นลด 1 · ไม่ใช้ act",
       canUse: (ctx) => (hasStatus(ctx.unit, "stretchFree") ? "ใช้ไปแล้วเทิร์นนี้" : null),
@@ -46,10 +54,14 @@ export const harmStretch: Kit = {
       },
     },
     {
-      id: "harmStretch.s2", name: "love or die", mana: 0, cooldown: 3,
-      targets: (ctx) => ctx.state.units
-        .filter((u) => u.pos && u !== ctx.unit && distance(ctx.unit.pos!, u.pos) <= 4)
-        .map((u) => u.pos!),
+      id: "harmStretch.s2",
+      name: "love or die",
+      mana: 0,
+      cooldown: 3,
+      targets: (ctx) =>
+        ctx.state.units
+          .filter((u) => u.pos && u !== ctx.unit && distance(ctx.unit.pos!, u.pos) <= 4)
+          .map((u) => u.pos!),
       short: "พวก: ฮีล · ศัตรู: ดาเมจ+พุ่งหา · ระยะ 4",
       desc: "ระยะ 4 ช่อง · พันธมิตร: ฟื้น 2 (+20% เลือดที่เสียไปของเป้า) · ศัตรู: ดาเมจ 2 (+20% เลือดที่เสียไปของเป้า) แล้วพุ่งไปหาเป้าทันที",
       cast(ctx, target) {

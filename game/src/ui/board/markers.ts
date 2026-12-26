@@ -18,7 +18,11 @@ function spawnArrow(team: Side): THREE.Group {
   let mats = spawnMats.get(team);
   if (!mats) {
     mats = [
-      new THREE.MeshLambertMaterial({ color: TEAM_COLOR[team], flatShading: true, emissive: shade(TEAM_COLOR[team], -0.25) }),
+      new THREE.MeshLambertMaterial({
+        color: TEAM_COLOR[team],
+        flatShading: true,
+        emissive: shade(TEAM_COLOR[team], -0.25),
+      }),
       new THREE.MeshBasicMaterial({ color: "#2b1d0e", side: THREE.BackSide }),
       new THREE.MeshBasicMaterial({ color: TEAM_COLOR[team], transparent: true, opacity: 0.85, depthWrite: false }),
     ];
@@ -68,8 +72,10 @@ export class Markers {
 
   /** เส้นขอบหนารอบพื้นที่สกิล (ตัดที่ขอบกระดาน) · อยู่เหนือสีช่องเดิน จะได้เห็นระยะชัดเสมอ */
   areaBorder(state: GameState, c: Pos, rx: number, ry: number, color: string): void {
-    const x0 = Math.max(0, c.x - rx) - 0.5, x1 = Math.min(state.width - 1, c.x + rx) + 0.5;
-    const y0 = Math.max(0, c.y - ry) - 0.5, y1 = Math.min(state.height - 1, c.y + ry) + 0.5;
+    const x0 = Math.max(0, c.x - rx) - 0.5,
+      x1 = Math.min(state.width - 1, c.x + rx) + 0.5;
+    const y0 = Math.max(0, c.y - ry) - 0.5,
+      y1 = Math.min(state.height - 1, c.y + ry) + 0.5;
     const W = 0.11;
     const bar = (x: number, y: number, w: number, h: number) => {
       const m = new THREE.Mesh(AREA, clearMat(color, 0.95));
@@ -78,7 +84,8 @@ export class Markers {
       m.renderOrder = 3;
       this.group.add(m);
     };
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const cx = (x0 + x1) / 2,
+      cy = (y0 + y1) / 2;
     bar(cx, y0 + W / 2, x1 - x0, W);
     bar(cx, y1 - W / 2, x1 - x0, W);
     bar(x0 + W / 2, cy, W, y1 - y0);
@@ -87,7 +94,9 @@ export class Markers {
 
   /** เลขนับถอยหลังกลางวง: เหลืออีกกี่เทิร์น */
   turnNumber(p: Pos, left: number): void {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.labels.turns(left), depthTest: false, transparent: true }));
+    const s = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: this.labels.turns(left), depthTest: false, transparent: true }),
+    );
     s.position.copy(world(p, TOP + 0.12));
     s.scale.setScalar(0.55);
     s.renderOrder = 5; // ใต้รูปหน้า/เลือด (6)
@@ -106,9 +115,15 @@ export class Markers {
 
   /** ช่องเดิน / ระยะตี / ช่องเล็งสกิล / พรีวิว */
   highlight(state: GameState, hl: Highlights): void {
-    for (const p of hl.moves) { this.mark(p, "#2ecc40", 0.62, TOP + 0.02, 0.9); this.outline(p, "#1b7a2a"); }
+    for (const p of hl.moves) {
+      this.mark(p, "#2ecc40", 0.62, TOP + 0.02, 0.9);
+      this.outline(p, "#1b7a2a");
+    }
     for (const p of hl.attackRange ?? []) this.mark(p, "#ff3b30", 0.2);
-    for (const p of hl.plantPick ?? []) { this.mark(p, "#6a994e", 0.5); this.icon(p, "seed"); }
+    for (const p of hl.plantPick ?? []) {
+      this.mark(p, "#6a994e", 0.5);
+      this.icon(p, "seed");
+    }
     for (const p of hl.spawnPick ?? []) {
       this.mark(p, "#2ecc71", 0.45);
       const a = spawnArrow(state.activeTeam);

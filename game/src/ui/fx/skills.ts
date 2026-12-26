@@ -79,18 +79,36 @@ const SKILL_FX: Record<string, SkillFx> = {
   "mesu.s2": { play: (fx, c) => mesuS2(fx, c.from, c.at, c.frenzy) },
   "mesu.ult": { play: (fx, c) => mesuUlt(fx, c.from) },
 
-  "yellowscape.s1": { play: (fx, c, stage) => { yellowDrink(fx, c.from, false); stage.chug(); } },
-  "yellowscape.s2": { play: (fx, c, stage) => { yellowDrink(fx, c.from, true); stage.chug(); } },
+  "yellowscape.s1": {
+    play: (fx, c, stage) => {
+      yellowDrink(fx, c.from, false);
+      stage.chug();
+    },
+  },
+  "yellowscape.s2": {
+    play: (fx, c, stage) => {
+      yellowDrink(fx, c.from, true);
+      stage.chug();
+    },
+  },
   "yellowscape.ult": { play: (fx, c) => yellowUlt(fx, c.from) },
 
   "godGenerator.s1": { play: (fx, c) => ggS1(fx, c.from, c.at) },
   "godGenerator.s2": { move: "dash", play: (fx, c) => ggS2(fx, c.from, c.land!) },
   "godGenerator.ult": { play: (fx, c, stage) => ggUlt(fx, c.at, stage.bloomsNear(c.at)) },
 
-  "bluescape.s1": { play: (fx, c, stage) => { stage.pose("type", 1.15); blueS1(fx, c.from); } },
+  "bluescape.s1": {
+    play: (fx, c, stage) => {
+      stage.pose("type", 1.15);
+      blueS1(fx, c.from);
+    },
+  },
   "bluescape.s2": {
     move: "rocket",
-    play: (fx, c, stage) => { stage.pose("ride", ROCKET_RIDE.time); blueS2(fx, c.from, c.land!); },
+    play: (fx, c, stage) => {
+      stage.pose("ride", ROCKET_RIDE.time);
+      blueS2(fx, c.from, c.land!);
+    },
   },
   "bluescape.ult": {
     play: (fx, c, stage) => {
@@ -118,14 +136,16 @@ const SKILL_FX: Record<string, SkillFx> = {
 
   "harmChainsaw.s1": { play: (fx, c) => chainsawLove(fx, c.from, c.tiles) },
   "harmChainsaw.s2": {
-    move: "dash", mayStay: true,
+    move: "dash",
+    mayStay: true,
     play: (fx, c) => chainsawSlide(fx, c.from, c.land ?? c.from, c.hits[0]),
   },
   "harmChainsaw.ult": { play: (fx, c) => chainsawUlt(fx, c.from, c.at) },
 
   "harmStretch.s1": { play: (fx, c) => stretchFree(fx, c.from) },
   "harmStretch.s2": {
-    move: "dash", mayStay: true,
+    move: "dash",
+    mayStay: true,
     // ไม่ได้พุ่งไปและไม่มีใครโดน = ใช้กับพวกเดียวกัน (ฮีล)
     play: (fx, c) => stretchLove(fx, c.from, c.at, !c.land && !c.hits.length),
   },

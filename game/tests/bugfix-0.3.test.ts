@@ -61,7 +61,8 @@ test("Bluescape ult: stack ละ +25% ของดาเมจทั้งล�
     s = run(s, { type: "skill", uid: "A-bluescape-0", skillId: "bluescape.ult", target: { x: 7, y: 16 } });
     return hp0 - unit(s, "B-hiiro-0").hp;
   };
-  const d0 = hit(0), d4 = hit(4);
+  const d0 = hit(0),
+    d4 = hit(4);
   assert.ok(Math.abs(d4 - d0 * 2) < 0.6, `0 stack ${d0} · 4 stack ${d4} (ควรราว 2 เท่า)`);
 });
 
@@ -109,7 +110,8 @@ test("assist: ตีศัตรูแล้วจดไว้ 3 รอบ (ไ�
   let s2 = game(["titanKay"], ["hiiro"]);
   place(s2, "A-titanKay-0", { x: 7, y: 10 });
   const h = place(s2, "B-hiiro-0", { x: 7, y: 9 });
-  h.maxHp = 4; h.hp = 4;
+  h.maxHp = 4;
+  h.hp = 4;
   s2 = run(s2, { type: "attack", uid: "A-titanKay-0", targetUid: "B-hiiro-0" });
   assert.equal(unit(s2, "B-hiiro-0").assists![0].until, s2.turn + 6);
 });
@@ -168,14 +170,20 @@ test("v0.3: ฮิอิโระ ult เปิด S1 ฟรี · ขยับ�
   const m = place(s, "B-mesu-0", { x: 7, y: 2 });
   s = run(s, { type: "skill", uid: "A-hiiro-0", skillId: "hiiro.ult", target: { x: 7, y: 9 } });
   assert.ok(unit(s, "A-hiiro-0").statuses.some((x) => x.kind === "hiiroRapid"));
-  assert.throws(() => run(s, { type: "skill", uid: "A-hiiro-0", skillId: "hiiro.move", target: { x: 7, y: 10 } }), /เทิร์นถัดไป/);
+  assert.throws(
+    () => run(s, { type: "skill", uid: "A-hiiro-0", skillId: "hiiro.move", target: { x: 7, y: 10 } }),
+    /เทิร์นถัดไป/,
+  );
   s = run(s, { type: "endTurn" });
   s = run(s, { type: "endTurn" });
   const hpBefore = unit(s, "B-mesu-0").hp;
   s = run(s, { type: "skill", uid: "A-hiiro-0", skillId: "hiiro.move", target: { x: 7, y: 10 } });
   assert.deepEqual(s.zones.find((z) => z.kind === "storm")!.center, { x: 7, y: 10 });
   assert.equal(unit(s, "B-mesu-0").hp, hpBefore);
-  assert.throws(() => run(s, { type: "skill", uid: "A-hiiro-0", skillId: "hiiro.move", target: { x: 7, y: 11 } }), /เทิร์นถัดไป/);
+  assert.throws(
+    () => run(s, { type: "skill", uid: "A-hiiro-0", skillId: "hiiro.move", target: { x: 7, y: 11 } }),
+    /เทิร์นถัดไป/,
+  );
   // ไฟล์ตัวละคร 27/12: รอบต่อไปขยับได้อีก
   s = run(s, { type: "endTurn" });
   s = run(s, { type: "endTurn" });
@@ -191,7 +199,10 @@ test("Bluescape counter: ใช้ S2 ในเทิร์นศัตรูไ
   s = run(s, { type: "endTurn" }); // ถึงตา B
   assert.equal(s.activeTeam, "B");
   unit(s, "A-bluescape-0").stacks.aura = 1; // จบตาไม่ใช้ act ได้ +2 → ตั้งให้เหลือ 1
-  assert.throws(() => run(s, { type: "skill", uid: "A-bluescape-0", skillId: "bluescape.s2", target: { x: 7, y: 15 } }), /2 stack/);
+  assert.throws(
+    () => run(s, { type: "skill", uid: "A-bluescape-0", skillId: "bluescape.s2", target: { x: 7, y: 15 } }),
+    /2 stack/,
+  );
   unit(s, "A-bluescape-0").stacks.aura = 3;
   s = run(s, { type: "skill", uid: "A-bluescape-0", skillId: "bluescape.s2", target: { x: 7, y: 15 } });
   const b = unit(s, "A-bluescape-0");

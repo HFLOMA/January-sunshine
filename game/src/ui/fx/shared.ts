@@ -29,7 +29,12 @@ export const inkMat = (opacity = 1) =>
   new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide, transparent: opacity < 1, opacity });
 
 /** ใส่ขอบดำแบบการ์ตูน (เปลือกกลับด้านที่ใหญ่กว่านิดหน่อย) */
-export function outlined(geo: THREE.BufferGeometry, mat: THREE.Material, ink: THREE.Material, grow = 1.25): THREE.Group {
+export function outlined(
+  geo: THREE.BufferGeometry,
+  mat: THREE.Material,
+  ink: THREE.Material,
+  grow = 1.25,
+): THREE.Group {
   const g = new THREE.Group();
   const body = new THREE.Mesh(geo, mat);
   const edge = new THREE.Mesh(geo, ink);
@@ -39,7 +44,12 @@ export function outlined(geo: THREE.BufferGeometry, mat: THREE.Material, ink: TH
 }
 
 export function glowSprite(): { sprite: THREE.Sprite; mat: THREE.SpriteMaterial } {
-  const mat = new THREE.SpriteMaterial({ map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+  const mat = new THREE.SpriteMaterial({
+    map: glowTexture(),
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    transparent: true,
+  });
   const sprite = new THREE.Sprite(mat);
   sprite.renderOrder = 8;
   return { sprite, mat };
@@ -70,12 +80,20 @@ export function deco(g: THREE.Group, tick: (sec: number) => void, mats: THREE.Ma
 }
 
 /** สายฟ้าหยัก: แท่งบาง ๆ ต่อกันจากจุดหนึ่งไปอีกจุด */
-export function zigzag(a: THREE.Vector3, b: THREE.Vector3, n: number, amp: number, w: number, m: THREE.Material): THREE.Group {
+export function zigzag(
+  a: THREE.Vector3,
+  b: THREE.Vector3,
+  n: number,
+  amp: number,
+  w: number,
+  m: THREE.Material,
+): THREE.Group {
   const g = new THREE.Group();
   let p = a.clone();
   for (let i = 1; i <= n; i++) {
     const q = a.clone().lerp(b, i / n);
-    if (i < n) q.add(new THREE.Vector3((Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp));
+    if (i < n)
+      q.add(new THREE.Vector3((Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp));
     const s = new THREE.Mesh(cubeGeo, m);
     s.position.copy(p).lerp(q, 0.5);
     s.scale.set(w, p.distanceTo(q) + w * 0.5, w);

@@ -3,8 +3,13 @@ import { box, eyes, V } from "./voxel";
 
 export function elisha(): THREE.Group {
   const g = new THREE.Group();
-  const hair = "#8fd3c6", hairDark = "#6bb8ab", skin = "#f8e1d0";
-  const white = "#eef4ff", light = "#9fc0f2", royal = "#3a6fd8", deep = "#2a4fb8";
+  const hair = "#8fd3c6",
+    hairDark = "#6bb8ab",
+    skin = "#f8e1d0";
+  const white = "#eef4ff",
+    light = "#9fc0f2",
+    royal = "#3a6fd8",
+    deep = "#2a4fb8";
   // ตัวผอมเพรียว (ไม่ใช้ body() ที่ตัวกว้าง 6): ขาเรียว ลำตัวกว้าง 4.2 · หัวขนาดเดิม
   box(g, -1.9, 0, -0.9, 1.6, 0.9, 2.2, "#bcd9f5");
   box(g, 0.3, 0, -0.9, 1.6, 0.9, 2.2, "#bcd9f5");
@@ -25,7 +30,8 @@ export function elisha(): THREE.Group {
   // ระบายชายกระโปรงเป็นลอน ๆ รอบตัว + ชายหลังยาวกว่าหน้านิดหนึ่ง (กระโปรงพลิ้ว)
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2;
-    const x = Math.sin(a) * 3.7, z = Math.cos(a) * 2.6;
+    const x = Math.sin(a) * 3.7,
+      z = Math.cos(a) * 2.6;
     box(g, x - 0.5, 1.5 + (i % 2) * 0.2, z - 0.45, 1.0, 0.5, 0.9, i % 2 ? "#3b66cf" : deep);
   }
   box(g, -2.0, 1.4, -3.6, 4.0, 0.9, 0.8, "#244aa8");
@@ -42,19 +48,43 @@ export function elisha(): THREE.Group {
   box(g, -3.3, 11.6, 2.9, 4.4, 1.2, 0.5, hair);
   box(g, 1.1, 12.0, 2.9, 2.2, 0.8, 0.5, hair);
   box(g, -2.0, 9.8, -4.7, 4.0, 3.2, 1.4, hairDark); // มวย
-  for (const [x, y, z, s] of [[1.6, 8.6, -4.6, 0.7], [2.4, 7.4, -5.2, 0.65], [3.2, 6.4, -5.9, 0.6], [3.6, 5.2, -6.6, 0.55], [3.2, 4.2, -7.2, 0.5], [2.4, 3.3, -7.8, 0.45], [1.6, 2.6, -8.2, 0.4]])
+  for (const [x, y, z, s] of [
+    [1.6, 8.6, -4.6, 0.7],
+    [2.4, 7.4, -5.2, 0.65],
+    [3.2, 6.4, -5.9, 0.6],
+    [3.6, 5.2, -6.6, 0.55],
+    [3.2, 4.2, -7.2, 0.5],
+    [2.4, 3.3, -7.8, 0.45],
+    [1.6, 2.6, -8.2, 0.4],
+  ])
     box(g, x, y, z, s, 1.2, s, hair);
-  for (const [x, y, z, s] of [[-1.8, 8.8, -4.6, 0.6], [-2.6, 7.6, -5.1, 0.55], [-3.1, 6.4, -5.6, 0.5], [-3.0, 5.2, -6.1, 0.45]])
+  for (const [x, y, z, s] of [
+    [-1.8, 8.8, -4.6, 0.6],
+    [-2.6, 7.6, -5.1, 0.55],
+    [-3.1, 6.4, -5.6, 0.5],
+    [-3.0, 5.2, -6.1, 0.45],
+  ])
     box(g, x, y, z, s, 1.2, s, hairDark); // ปอยผมปลิวเส้นที่สอง
   // ปิ่นดอกไม้ขาวฟ้าที่มวย
   box(g, 2.2, 11.0, -3.6, 1.4, 1.4, 1.0, "#dbe9ff");
   box(g, 2.6, 11.4, -3.7, 0.6, 0.6, 0.2, "#8fb6ff");
   box(g, 2.9, 10.0, -3.4, 0.4, 0.4, 0.4, "#c7dcff");
   // มงกุฎราชินีน้ำแข็ง: วงรอบหัว + ยอดแหลมรอบวง (หน้าสูงสุด) + อัญมณีฟ้ากลางหน้า
-  const ICE = "#cfeeff", ICE2 = "#e6f7ff", GEM = "#4fa3ff";
+  const ICE = "#cfeeff",
+    ICE2 = "#e6f7ff",
+    GEM = "#4fa3ff";
   box(g, -2.6, 13.8, -2.6, 5.2, 0.6, 5.2, ICE);
   box(g, -2.2, 13.9, -2.2, 4.4, 0.6, 4.4, hair); // ผมโผล่กลางวง
-  for (const [x, z, h] of [[0, 2.35, 3.0], [-1.6, 2.35, 1.8], [1.6, 2.35, 1.8], [-2.35, 0.6, 1.5], [2.35, 0.6, 1.5], [-2.35, -1.4, 1.2], [2.35, -1.4, 1.2], [0, -2.35, 1.4]]) {
+  for (const [x, z, h] of [
+    [0, 2.35, 3.0],
+    [-1.6, 2.35, 1.8],
+    [1.6, 2.35, 1.8],
+    [-2.35, 0.6, 1.5],
+    [2.35, 0.6, 1.5],
+    [-2.35, -1.4, 1.2],
+    [2.35, -1.4, 1.2],
+    [0, -2.35, 1.4],
+  ]) {
     box(g, x - 0.3, 14.4, z - 0.25, 0.6, h, 0.5, ICE2);
     box(g, x - 0.15, 14.4 + h, z - 0.15, 0.3, 0.4, 0.3, "#ffffff");
   }
@@ -74,17 +104,24 @@ export function elisha(): THREE.Group {
   box(g, -0.4, 6.3, 1.25, 0.8, 0.7, 0.2, GEM);
   // คทาน้ำแข็งในมือขวา: ด้ามขาวฟ้า + ผลึกบนยอด
   // (เด่นขึ้น: ด้ามหนา สีน้ำเงินตัดกับแขนขาว ยาวเลยหัว + หัวคทาเป็นเกล็ดหิมะใหญ่ + ผลึกเรืองแสง)
-  const ROD = "#3d7fe0", BAND = "#e6f7ff", CRY = "#8fd0ff";
+  const ROD = "#3d7fe0",
+    BAND = "#e6f7ff",
+    CRY = "#8fd0ff";
   // คทาเล็กลง (ผู้ใช้): ด้ามบางสูงแค่ระดับหัว · หัวเกล็ดหิมะเล็ก + แสงเรืองจาง ๆ
   box(g, 3.6, 0.6, 0.3, 0.6, 9.4, 0.6, ROD);
   for (const y of [1.4, 5.8]) box(g, 3.5, y, 0.2, 0.8, 0.3, 0.8, BAND);
   box(g, 2.1, 3.2, 0.0, 1.9, 0.9, 1.3, skin); // มือกำคทา
-  const cx = 3.9, cy = 11.0, cz = 0.6;
+  const cx = 3.9,
+    cy = 11.0,
+    cz = 0.6;
   box(g, cx - 0.5, cy - 0.8, cz - 0.5, 1.0, 1.6, 1.0, CRY);
   box(g, cx - 1.3, cy - 0.25, cz - 0.25, 2.6, 0.5, 0.5, BAND);
   box(g, cx - 0.25, cy - 1.4, cz - 0.25, 0.5, 2.8, 0.5, BAND);
   box(g, cx - 0.3, cy - 0.3, cz + 0.5, 0.6, 0.6, 0.15, GEM);
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(1.4 * V, 14, 10), new THREE.MeshBasicMaterial({ color: "#bfe6ff", transparent: true, opacity: 0.3, depthWrite: false }));
+  const glow = new THREE.Mesh(
+    new THREE.SphereGeometry(1.4 * V, 14, 10),
+    new THREE.MeshBasicMaterial({ color: "#bfe6ff", transparent: true, opacity: 0.3, depthWrite: false }),
+  );
   glow.position.set(cx * V, cy * V, cz * V);
   g.add(glow);
   // ตาฟ้า + ปากเล็ก

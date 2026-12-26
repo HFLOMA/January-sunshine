@@ -3,7 +3,21 @@ import * as THREE from "three";
 import type { Pos } from "../../core/types";
 import type { FxLayer } from "./layer";
 import { snakeHead, snakeMats } from "./mesu";
-import { clamp01, cubeGeo, DASH, deco, type Deco, ease, flat, inkMat, outlined, TAU, toon, TOP, X_AXIS } from "./shared";
+import {
+  clamp01,
+  cubeGeo,
+  DASH,
+  deco,
+  type Deco,
+  ease,
+  flat,
+  inkMat,
+  outlined,
+  TAU,
+  toon,
+  TOP,
+  X_AXIS,
+} from "./shared";
 
 export const LOTUS = "#ff8fc8";
 export const LOTUS_LIGHT = "#ffd3ea";
@@ -12,7 +26,12 @@ const LEAF = "#3f9b3a";
 const petalGeo = new THREE.SphereGeometry(0.5, 10, 8);
 
 function lotusMats() {
-  const outer = toon(LOTUS), inner = toon(LOTUS_LIGHT), tip = toon(LOTUS_DEEP), core = toon("#ffd23f"), leaf = toon(LEAF), ink = inkMat();
+  const outer = toon(LOTUS),
+    inner = toon(LOTUS_LIGHT),
+    tip = toon(LOTUS_DEEP),
+    core = toon("#ffd23f"),
+    leaf = toon(LEAF),
+    ink = inkMat();
   return { outer, inner, tip, core, leaf, ink, all: [outer, inner, tip, core, leaf, ink] };
 }
 
@@ -61,18 +80,28 @@ export function lotusBloom(fx: FxLayer, p: THREE.Vector3, delay: number, size = 
   const floor = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24).rotateX(-Math.PI / 2), glowM);
   floor.position.y = -0.01;
   g.add(floor);
-  const GROW = 0.35, FADE = 0.35;
-  fx.add(g, GROW + hold + FADE, (_, sec) => {
-    const grow = clamp01(sec / GROW);
-    const fade = clamp01((sec - GROW - hold) / FADE);
-    open(ease(grow));
-    // เด้งตอนบาน · ตอนระเบิดพองขึ้นแล้วหาย
-    const pop = grow < 1 ? 1 + Math.sin(grow * Math.PI) * 0.25 : 1;
-    g.scale.setScalar(size * ease(Math.min(1, grow * 1.5)) * pop * (burst ? 1 + fade * 0.6 : 1 - fade * 0.4));
-    g.rotation.y = sec * 0.6;
-    glowM.opacity = 0.35 * (1 - fade);
-    for (const mt of m.all) { mt.transparent = fade > 0; mt.opacity = 1 - fade; }
-  }, [...m.all, glowM], delay);
+  const GROW = 0.35,
+    FADE = 0.35;
+  fx.add(
+    g,
+    GROW + hold + FADE,
+    (_, sec) => {
+      const grow = clamp01(sec / GROW);
+      const fade = clamp01((sec - GROW - hold) / FADE);
+      open(ease(grow));
+      // เด้งตอนบาน · ตอนระเบิดพองขึ้นแล้วหาย
+      const pop = grow < 1 ? 1 + Math.sin(grow * Math.PI) * 0.25 : 1;
+      g.scale.setScalar(size * ease(Math.min(1, grow * 1.5)) * pop * (burst ? 1 + fade * 0.6 : 1 - fade * 0.4));
+      g.rotation.y = sec * 0.6;
+      glowM.opacity = 0.35 * (1 - fade);
+      for (const mt of m.all) {
+        mt.transparent = fade > 0;
+        mt.opacity = 1 - fade;
+      }
+    },
+    [...m.all, glowM],
+    delay,
+  );
   fx.glow(p.clone().setY(TOP + 0.3), 1.1 * size, 0.6, delay + GROW * 0.6);
 }
 
@@ -86,23 +115,35 @@ export function petals(fx: FxLayer, at: THREE.Vector3, n: number, spread: number
     mesh.scale.set(0.05, 0.1, 0.03);
     g.add(mesh);
     const a = (i / n) * TAU + Math.random();
-    return { mesh, v: new THREE.Vector3(Math.cos(a) * spread, 1.2 + Math.random() * 0.8, Math.sin(a) * spread), spin: 4 + Math.random() * 6 };
+    return {
+      mesh,
+      v: new THREE.Vector3(Math.cos(a) * spread, 1.2 + Math.random() * 0.8, Math.sin(a) * spread),
+      spin: 4 + Math.random() * 6,
+    };
   });
-  fx.add(g, dur, (t, sec) => {
-    for (const q of ps) {
-      // ลอยขึ้นแล้วร่วงช้า ๆ (แรงต้านอากาศ) ส่ายไปมาแบบกลีบไม้
-      q.mesh.position.set(q.v.x * ease(t), q.v.y * sec - 1.6 * sec * sec * 0.5, q.v.z * ease(t));
-      q.mesh.position.x += Math.sin(sec * 6 + q.spin) * 0.05;
-      q.mesh.rotation.set(sec * q.spin, sec * q.spin * 0.7, 0);
-    }
-  }, mats, delay);
+  fx.add(
+    g,
+    dur,
+    (t, sec) => {
+      for (const q of ps) {
+        // ลอยขึ้นแล้วร่วงช้า ๆ (แรงต้านอากาศ) ส่ายไปมาแบบกลีบไม้
+        q.mesh.position.set(q.v.x * ease(t), q.v.y * sec - 1.6 * sec * sec * 0.5, q.v.z * ease(t));
+        q.mesh.position.x += Math.sin(sec * 6 + q.spin) * 0.05;
+        q.mesh.rotation.set(sec * q.spin, sec * q.spin * 0.7, 0);
+      }
+    },
+    mats,
+    delay,
+  );
 }
 
 /** S1: โยนเมล็ดโค้งไปช่องเป้า → ตกพื้น ดอกบัวบาน + กลีบปลิว */
 export function ggS1(fx: FxLayer, from: Pos, to: Pos): void {
   const a = fx.host.world(from, TOP + 0.9);
   const b = fx.host.world(to, TOP + 0.08);
-  const seedM = toon("#7a5230"), sprout = toon(LEAF), ink = inkMat();
+  const seedM = toon("#7a5230"),
+    sprout = toon(LEAF),
+    ink = inkMat();
   const seed = new THREE.Group();
   const body = outlined(cubeGeo, seedM, ink, 1.2);
   body.scale.set(0.12, 0.16, 0.12);
@@ -112,11 +153,16 @@ export function ggS1(fx: FxLayer, from: Pos, to: Pos): void {
   seed.add(body, leaf);
   const FLY = 0.45;
   const arc = Math.min(1.6, 0.6 + a.distanceTo(b) * 0.35);
-  fx.add(seed, FLY, (t) => {
-    seed.position.copy(a).lerp(b, t);
-    seed.position.y += Math.sin(t * Math.PI) * arc;
-    seed.rotation.set(t * 8, t * 5, 0);
-  }, [seedM, sprout, ink]);
+  fx.add(
+    seed,
+    FLY,
+    (t) => {
+      seed.position.copy(a).lerp(b, t);
+      seed.position.y += Math.sin(t * Math.PI) * arc;
+      seed.rotation.set(t * 8, t * 5, 0);
+    },
+    [seedM, sprout, ink],
+  );
   fx.ring(b, 0.2, 0.9, 0.4, FLY, LOTUS);
   lotusBloom(fx, b, FLY, 1.15, 0.9);
   petals(fx, b.clone().setY(TOP + 0.3), 10, 0.5, 1.3, FLY + 0.25);
@@ -130,7 +176,8 @@ export function ggS2(fx: FxLayer, from: Pos, land: Pos): void {
   const dir = b.clone().sub(a).normalize();
   const side = new THREE.Vector3(-dir.z, 0, dir.x);
   const m = snakeMats(false);
-  const horn = toon("#ffd23f"), mane = toon(LOTUS);
+  const horn = toon("#ffd23f"),
+    mane = toon(LOTUS);
   const g = new THREE.Group();
   const GAP = 0.2;
   const N = Math.round(12 + len * 4);
@@ -155,33 +202,49 @@ export function ggS2(fx: FxLayer, from: Pos, land: Pos): void {
     head.g.add(h);
   }
   g.add(head.g);
-  const RUN = DASH.time * 1.4, HOLD = 0.3, CURL = 0.4;
+  const RUN = DASH.time * 1.4,
+    HOLD = 0.3,
+    CURL = 0.4;
   const LEAD = 1.2;
   const total = len + LEAD;
   const at = (d: number, sec: number, taper: number) =>
-    a.clone().addScaledVector(dir, d).addScaledVector(side, Math.sin(d * 3.2 - sec * 10) * 0.28 * taper).add(new THREE.Vector3(0, Math.sin(d * 2.4 - sec * 8) * 0.18 * taper, 0));
-  fx.add(g, RUN + HOLD + CURL, (_, sec) => {
-    const dh = total * clamp01(sec / RUN) + Math.max(0, sec - RUN) * 0.8;
-    const fade = clamp01((sec - RUN - HOLD) / CURL); // ม้วนหายเป็นกลีบบัว
-    for (let i = 0; i < N; i++) {
-      const d = dh - (i + 1) * GAP;
-      const q = segs[i];
-      q.sg.visible = d > -0.1;
-      q.sg.position.copy(at(d, sec, i / N + 0.4));
-      q.sg.scale.setScalar(q.s * (1 - fade));
-      q.sg.rotation.y = Math.atan2(-dir.z, dir.x);
-    }
-    const hp = at(dh, sec, 0.3);
-    const look = at(dh + 0.05, sec, 0.3).sub(at(dh - 0.05, sec, 0.3)).normalize();
-    head.g.position.copy(hp).setY(hp.y + 0.1);
-    head.g.quaternion.setFromUnitVectors(X_AXIS, look);
-    head.g.scale.setScalar(3.0 * (1 - fade));
-    head.jaw(sec < RUN ? 0.6 + 0.4 * Math.sin(sec * 24) : Math.max(0, 1 - (sec - RUN) * 4));
-  }, [...m.all, horn, mane]);
+    a
+      .clone()
+      .addScaledVector(dir, d)
+      .addScaledVector(side, Math.sin(d * 3.2 - sec * 10) * 0.28 * taper)
+      .add(new THREE.Vector3(0, Math.sin(d * 2.4 - sec * 8) * 0.18 * taper, 0));
+  fx.add(
+    g,
+    RUN + HOLD + CURL,
+    (_, sec) => {
+      const dh = total * clamp01(sec / RUN) + Math.max(0, sec - RUN) * 0.8;
+      const fade = clamp01((sec - RUN - HOLD) / CURL); // ม้วนหายเป็นกลีบบัว
+      for (let i = 0; i < N; i++) {
+        const d = dh - (i + 1) * GAP;
+        const q = segs[i];
+        q.sg.visible = d > -0.1;
+        q.sg.position.copy(at(d, sec, i / N + 0.4));
+        q.sg.scale.setScalar(q.s * (1 - fade));
+        q.sg.rotation.y = Math.atan2(-dir.z, dir.x);
+      }
+      const hp = at(dh, sec, 0.3);
+      const look = at(dh + 0.05, sec, 0.3)
+        .sub(at(dh - 0.05, sec, 0.3))
+        .normalize();
+      head.g.position.copy(hp).setY(hp.y + 0.1);
+      head.g.quaternion.setFromUnitVectors(X_AXIS, look);
+      head.g.scale.setScalar(3.0 * (1 - fade));
+      head.jaw(sec < RUN ? 0.6 + 0.4 * Math.sin(sec * 24) : Math.max(0, 1 - (sec - RUN) * 4));
+    },
+    [...m.all, horn, mane],
+  );
   // กลีบบัวร่วงตามทาง + ดอกบัวเล็ก ๆ โผล่ตามช่องที่พุ่งผ่าน (เมล็ดรอบ ๆ โตเร็วขึ้น)
   const steps = Math.max(1, Math.round(len));
   for (let i = 0; i <= steps; i++) {
-    const p = a.clone().lerp(b, i / steps).setY(TOP + 0.3);
+    const p = a
+      .clone()
+      .lerp(b, i / steps)
+      .setY(TOP + 0.3);
     petals(fx, p, 5, 0.35, 1.1, (i / steps) * RUN);
     if (i > 0) lotusBloom(fx, p.clone(), (i / steps) * RUN, 0.6, 0.4);
   }
@@ -214,10 +277,14 @@ export function lotusBudDeco(grow: number): Deco {
   flower.scale.setScalar(0.75 + grow * 0.45);
   g.add(flower);
   g.position.y = TOP + 0.02;
-  return deco(g, (sec) => {
-    flower.rotation.y = sec * 0.2;
-    flower.position.y = Math.sin(sec * 1.8) * 0.015;
-  }, m.all);
+  return deco(
+    g,
+    (sec) => {
+      flower.rotation.y = sec * 0.2;
+      flower.position.y = Math.sin(sec * 1.8) * 0.015;
+    },
+    m.all,
+  );
 }
 
 /** ดอกไม้ของ God:Generator ที่อยู่บนกระดาน: ดอกบัวบาน ส่ายช้า ๆ + แสงชมพูที่พื้น (ขนาดตามรัศมีพื้นที่) */
@@ -232,9 +299,13 @@ export function lotusDeco(radius: number): Deco {
   floor.position.y = 0.01;
   g.add(floor);
   g.position.y = TOP + 0.02;
-  return deco(g, (sec) => {
-    flower.rotation.y = sec * 0.25;
-    flower.position.y = Math.sin(sec * 1.6) * 0.02;
-    glowM.opacity = 0.18 + Math.sin(sec * 2) * 0.06;
-  }, [...m.all, glowM]);
+  return deco(
+    g,
+    (sec) => {
+      flower.rotation.y = sec * 0.25;
+      flower.position.y = Math.sin(sec * 1.6) * 0.02;
+      glowM.opacity = 0.18 + Math.sin(sec * 2) * 0.06;
+    },
+    [...m.all, glowM],
+  );
 }

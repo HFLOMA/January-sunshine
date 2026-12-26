@@ -3,7 +3,8 @@ import { body, box, eyes } from "./voxel";
 
 export function pangko(): THREE.Group {
   const g = new THREE.Group();
-  const gold = "#f2c230", hair = "#f4d36b";
+  const gold = "#f2c230",
+    hair = "#f4d36b";
   body(g, { skin: "#f6d7bd", top: "#1d1d1f", pants: "#2b2b30", shoe: "#111" });
   // ลายทองรูปตัว V บนอก + ปกแหลมสูงสองข้างคอ
   box(g, -2.4, 5.6, 1.5, 1.2, 1.8, 0.3, gold);
@@ -39,7 +40,10 @@ export function pangko(): THREE.Group {
  * แยกเป็นชิ้น: from = ทิศที่ชิ้นนั้นลอยเข้ามา (หน่วยโมเดล) เรียงตามลำดับที่สวม
  */
 export function pangkoArmor(): { g: THREE.Group; from: THREE.Vector3 }[] {
-  const G = "#e0a92e", L = "#f4c84c", D = "#b98420", K = "#3a2f22";
+  const G = "#e0a92e",
+    L = "#f4c84c",
+    D = "#b98420",
+    K = "#3a2f22";
   const parts: { g: THREE.Group; from: THREE.Vector3 }[] = [];
   const part = (x: number, y: number, z: number, build: (g: THREE.Group) => void) => {
     const g = new THREE.Group();
@@ -47,15 +51,25 @@ export function pangkoArmor(): { g: THREE.Group; from: THREE.Vector3 }[] {
     parts.push({ g, from: new THREE.Vector3(x, y, z) });
   };
   /** กล่องที่กลับซ้าย-ขวาได้ (s = -1 ซ้ายจอ · 1 ขวาจอ) */
-  const side = (g: THREE.Group, s: number, x: number, y: number, z: number, w: number, h: number, d: number, c: string) =>
-    box(g, s > 0 ? x : -x - w, y, z, w, h, d, c);
+  const side = (
+    g: THREE.Group,
+    s: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    c: string,
+  ) => box(g, s > 0 ? x : -x - w, y, z, w, h, d, c);
   // รองเท้าเหล็ก
-  for (const s of [-1, 1]) part(s * 0.8, 0, 0.5, (g) => {
-    side(g, s, 0.2, 0, -1.7, 3.2, 0.6, 4.6, K);
-    side(g, s, 0.25, 0.5, -1.6, 3.1, 1.3, 4.4, G);
-    side(g, s, 0.5, 1.7, -1.5, 2.6, 0.9, 3.6, L);
-    side(g, s, 0.4, 2.4, -1.5, 2.6, 1.2, 3.0, D);
-  });
+  for (const s of [-1, 1])
+    part(s * 0.8, 0, 0.5, (g) => {
+      side(g, s, 0.2, 0, -1.7, 3.2, 0.6, 4.6, K);
+      side(g, s, 0.25, 0.5, -1.6, 3.1, 1.3, 4.4, G);
+      side(g, s, 0.5, 1.7, -1.5, 2.6, 0.9, 3.6, L);
+      side(g, s, 0.4, 2.4, -1.5, 2.6, 1.2, 3.0, D);
+    });
   // เกราะอก + เข็มขัด
   part(0, 0.2, 1.4, (g) => {
     box(g, -3.8, 3.7, -2.3, 7.6, 3.9, 4.6, G);
@@ -66,20 +80,22 @@ export function pangkoArmor(): { g: THREE.Group; from: THREE.Vector3 }[] {
     box(g, 2.5, 4.0, 2.3, 1.2, 1.4, 0.5, D);
   });
   // ปลอกแขน + ไหล่ใหญ่
-  for (const s of [-1, 1]) part(s * 1.4, 0.3, 0, (g) => {
-    side(g, s, 4.0, 2.7, -1.7, 2.8, 3.8, 3.6, G);
-    side(g, s, 4.5, 4.3, 1.9, 1.7, 0.9, 0.2, K);
-    side(g, s, 4.3, 3.0, 1.9, 2.2, 0.8, 0.4, L);
-    side(g, s, 4.3, 1.9, -1.4, 2.1, 0.9, 3.0, K);
-  });
-  for (const s of [-1, 1]) part(s * 1.4, 1, 0, (g) => {
-    side(g, s, 4.1, 6.5, -2.6, 3.4, 4.4, 5.2, G);
-    side(g, s, 4.9, 6.4, -2.7, 0.5, 4.6, 5.4, K);
-    side(g, s, 5.5, 10.8, -2.1, 1.9, 0.6, 4.2, L);
-    side(g, s, 5.7, 7.6, 2.6, 1.5, 2.5, 0.3, L);
-    side(g, s, 7.4, 7.0, -2.1, 1.1, 3.2, 4.2, L);
-    side(g, s, 5.6, 5.9, -2.9, 3.4, 0.8, 5.8, D);
-  });
+  for (const s of [-1, 1])
+    part(s * 1.4, 0.3, 0, (g) => {
+      side(g, s, 4.0, 2.7, -1.7, 2.8, 3.8, 3.6, G);
+      side(g, s, 4.5, 4.3, 1.9, 1.7, 0.9, 0.2, K);
+      side(g, s, 4.3, 3.0, 1.9, 2.2, 0.8, 0.4, L);
+      side(g, s, 4.3, 1.9, -1.4, 2.1, 0.9, 3.0, K);
+    });
+  for (const s of [-1, 1])
+    part(s * 1.4, 1, 0, (g) => {
+      side(g, s, 4.1, 6.5, -2.6, 3.4, 4.4, 5.2, G);
+      side(g, s, 4.9, 6.4, -2.7, 0.5, 4.6, 5.4, K);
+      side(g, s, 5.5, 10.8, -2.1, 1.9, 0.6, 4.2, L);
+      side(g, s, 5.7, 7.6, 2.6, 1.5, 2.5, 0.3, L);
+      side(g, s, 7.4, 7.0, -2.1, 1.1, 3.2, 4.2, L);
+      side(g, s, 5.6, 5.9, -2.9, 3.4, 0.8, 5.8, D);
+    });
   // หมวกเหล็ก: เปิดหน้า มีช่องดำ 4 ช่องที่หน้าผาก + สันกลางหัว
   part(0, 1.6, 0, (g) => {
     box(g, -3.9, 12.6, -3.9, 7.8, 2.5, 7.8, G);

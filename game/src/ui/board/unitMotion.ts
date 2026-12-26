@@ -23,7 +23,11 @@ function hopPath(walked: Pos[], prev: Pos, now: Pos): Pos[] {
   const path = walked.slice(i + 1);
   const last = path[path.length - 1];
   const steps = [prev, ...path];
-  const ok = last && last.x === now.x && last.y === now.y && path.length <= 10 &&
+  const ok =
+    last &&
+    last.x === now.x &&
+    last.y === now.y &&
+    path.length <= 10 &&
     steps.every((p, k) => k === 0 || Math.abs(p.x - steps[k - 1].x) + Math.abs(p.y - steps[k - 1].y) === 1);
   return ok ? path : [now];
 }
@@ -140,7 +144,12 @@ function stepBeast(u: UnitObj, beast: NonNullable<UnitObj["beast"]>, { now, yaw,
 }
 
 /** ท่ายืน + หายใจ + เงยหน้ากระดกเบียร์ */
-function stepStance(u: UnitObj, model: NonNullable<UnitObj["model"]>, squash: number, { now, dt, yaw, lively }: MotionEnv): boolean {
+function stepStance(
+  u: UnitObj,
+  model: NonNullable<UnitObj["model"]>,
+  squash: number,
+  { now, dt, yaw, lively }: MotionEnv,
+): boolean {
   let moving = false;
   let lean = -0.5; // เอนหลัง: หน้าเงยขึ้นหากล้องที่อยู่สูง
   if (u.chug !== undefined) {
@@ -192,7 +201,8 @@ function stepPose(u: UnitObj, model: NonNullable<UnitObj["model"]>, now: number,
     model.rotation.x = -0.12 - 0.1 * recoil;
   } else {
     // จรวดอยู่ซ้ายจอ ตัวเกาะทางขวา หันหน้าเข้าหาจรวด
-    const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const rx = Math.cos(yaw),
+      rz = -Math.sin(yaw);
     const rocket = u.decos.get("rocket")!;
     rocket.position.set(-rx * 0.34, 0.15, -rz * 0.34);
     rocket.rotation.set(-0.6, yaw + 0.2, 0); // เอนหลัง: กล้องมองจากบน จะได้เห็นทั้งลำกับไฟท้าย

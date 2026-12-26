@@ -53,12 +53,18 @@ export function elishaSnow(fx: FxLayer, from: Pos, center: Pos, tiles: Pos[], la
   const g = new THREE.Group();
   g.add(flake);
   g.position.copy(c);
-  fx.add(g, 0.55, (t) => {
-    const e = ease(Math.min(1, t * 1.6));
-    flake.scale.setScalar(big * (0.3 + 0.9 * e) * (t > 0.75 ? 1 - (t - 0.75) / 0.25 : 1));
-    g.position.y = TOP + 1.2 - 1.1 * e;
-    flake.rotation.y = t * 5;
-  }, m.all, T);
+  fx.add(
+    g,
+    0.55,
+    (t) => {
+      const e = ease(Math.min(1, t * 1.6));
+      flake.scale.setScalar(big * (0.3 + 0.9 * e) * (t > 0.75 ? 1 - (t - 0.75) / 0.25 : 1));
+      g.position.y = TOP + 1.2 - 1.1 * e;
+      flake.rotation.y = t * 5;
+    },
+    m.all,
+    T,
+  );
   fx.tileFlash(center, tiles, [ICE, ICE_LIGHT], 0.6, T + 0.3);
   fx.ring(c, 0.3, 1.2 + Math.max(...tiles.map((p) => Math.abs(p.x - center.x))) * 0.9, 0.45, T + 0.3, ICE);
   fx.shards(c.clone().setY(TOP + 0.3), 10, [ICE, ICE_LIGHT, "#ffffff"], 0.5, T + 0.32, 1 + layers * 0.08);
@@ -81,14 +87,19 @@ export function elishaRough(fx: FxLayer, from: Pos, center: Pos, tiles: Pos[]): 
     g.add(s);
     return { s, d: Math.max(Math.abs(p.x - center.x), Math.abs(p.y - center.y)) };
   });
-  fx.add(g, 1.0, (_, sec) => {
-    for (const q of spikes) {
-      const u = clamp01((sec - q.d * 0.07) / 0.18);
-      const out = sec > 0.75 ? 1 - (sec - 0.75) / 0.25 : 1;
-      q.s.scale.set(1, Math.max(0.01, ease(u) * out), 1);
-      q.s.position.y = TOP + 0.27 * ease(u) * out;
-    }
-  }, [m, tip, ink]);
+  fx.add(
+    g,
+    1.0,
+    (_, sec) => {
+      for (const q of spikes) {
+        const u = clamp01((sec - q.d * 0.07) / 0.18);
+        const out = sec > 0.75 ? 1 - (sec - 0.75) / 0.25 : 1;
+        q.s.scale.set(1, Math.max(0.01, ease(u) * out), 1);
+        q.s.position.y = TOP + 0.27 * ease(u) * out;
+      }
+    },
+    [m, tip, ink],
+  );
   fx.tileFlash(center, tiles, [ICE, ICE_LIGHT], 0.7, 0, 0.5);
   fx.ring(fx.host.world(from, TOP), 0.3, 0.9, 0.4, 0, ICE);
   fx.host.shake(0.06);
@@ -109,14 +120,19 @@ export function elishaUlt(fx: FxLayer, from: Pos): void {
     g.add(p);
     return { p, h: 0.7 + (i % 2) * 0.5, d: i * 0.03 };
   });
-  fx.add(g, 1.1, (_, sec) => {
-    for (const q of pillars) {
-      const u = ease(clamp01((sec - q.d) / 0.25));
-      const out = sec > 0.8 ? 1 - (sec - 0.8) / 0.3 : 1;
-      q.p.scale.set(1, Math.max(0.01, q.h * u * out), 1);
-      q.p.position.y = (q.h * u * out) / 2;
-    }
-  }, [m, ink]);
+  fx.add(
+    g,
+    1.1,
+    (_, sec) => {
+      for (const q of pillars) {
+        const u = ease(clamp01((sec - q.d) / 0.25));
+        const out = sec > 0.8 ? 1 - (sec - 0.8) / 0.3 : 1;
+        q.p.scale.set(1, Math.max(0.01, q.h * u * out), 1);
+        q.p.position.y = (q.h * u * out) / 2;
+      }
+    },
+    [m, ink],
+  );
   fx.dust(c, 18, 0.9, 1.1, 0.1, [ICE, ICE_LIGHT, "#ffffff"]);
   fx.ring(c, 0.3, 2.2, 0.6, 0.1, ICE);
   fx.glow(c.clone().setY(TOP + 0.8), 2.6, 0.45, 0.05);
@@ -143,22 +159,32 @@ export function snowFieldDeco(rx: number, ry: number): Deco {
   const bits = Array.from({ length: 8 + (rx + ry) * 3 }, () => {
     const b = new THREE.Mesh(cubeGeo, fm);
     g.add(b);
-    return { b, x: (Math.random() * 2 - 1) * (rx + 0.4), z: (Math.random() * 2 - 1) * (ry + 0.4), ph: Math.random(), sp: 0.25 + Math.random() * 0.2 };
+    return {
+      b,
+      x: (Math.random() * 2 - 1) * (rx + 0.4),
+      z: (Math.random() * 2 - 1) * (ry + 0.4),
+      ph: Math.random(),
+      sp: 0.25 + Math.random() * 0.2,
+    };
   });
   g.position.y = TOP + 0.02;
-  return deco(g, (sec) => {
-    const want = full * (0.06 + 0.94 * ((g.userData.life as number | undefined) ?? 1));
-    size += (want - size) * Math.min(1, Math.max(0, sec - last) * 4); // ย่อ/ขยายแบบนุ่ม
-    last = sec;
-    flake.scale.set(size, Math.min(1.4, size), size);
-    flake.rotation.y = sec * 0.3;
-    flake.position.y = 0.1 + Math.sin(sec * 1.4) * 0.03;
-    for (const q of bits) {
-      const u = (sec * q.sp + q.ph) % 1;
-      q.b.position.set(q.x + Math.sin(sec + q.ph * 6) * 0.08, 1.1 * (1 - u), q.z);
-      q.b.scale.setScalar(0.07 * Math.sin(u * Math.PI));
-    }
-  }, [...m.all, fm]);
+  return deco(
+    g,
+    (sec) => {
+      const want = full * (0.06 + 0.94 * ((g.userData.life as number | undefined) ?? 1));
+      size += (want - size) * Math.min(1, Math.max(0, sec - last) * 4); // ย่อ/ขยายแบบนุ่ม
+      last = sec;
+      flake.scale.set(size, Math.min(1.4, size), size);
+      flake.rotation.y = sec * 0.3;
+      flake.position.y = 0.1 + Math.sin(sec * 1.4) * 0.03;
+      for (const q of bits) {
+        const u = (sec * q.sp + q.ph) % 1;
+        q.b.position.set(q.x + Math.sin(sec + q.ph * 6) * 0.08, 1.1 * (1 - u), q.z);
+        q.b.scale.setScalar(0.07 * Math.sin(u * Math.PI));
+      }
+    },
+    [...m.all, fm],
+  );
 }
 
 /** แช่แข็ง (passive Elisia): ก้อนน้ำแข็งโปร่งครอบตัว */
@@ -172,9 +198,13 @@ export function iceBlock(): Deco {
   const lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edge);
   lines.position.y = 0.62;
   g.add(b, lines);
-  return deco(g, (sec) => {
-    m.opacity = 0.4 + Math.sin(sec * 2) * 0.05;
-  }, [m, edge]);
+  return deco(
+    g,
+    (sec) => {
+      m.opacity = 0.4 + Math.sin(sec * 2) * 0.05;
+    },
+    [m, edge],
+  );
 }
 
 /** สภาวะราชินีเหมันต์: วงน้ำแข็งที่เท้า + เกล็ดเล็กหมุนรอบตัว */
@@ -191,13 +221,17 @@ export function frostAura(): Deco {
     g.add(f);
     return { f, ph: (i / 3) * TAU };
   });
-  return deco(g, (sec) => {
-    ring.rotation.y = sec * 0.6;
-    ringM.opacity = 0.45 + Math.sin(sec * 3) * 0.15;
-    for (const q of flakes) {
-      const a = sec * 1.3 + q.ph;
-      q.f.position.set(Math.cos(a) * 0.5, 0.5 + Math.sin(sec * 2 + q.ph) * 0.25, Math.sin(a) * 0.5);
-      q.f.rotation.set(0.6, sec * 2, 0);
-    }
-  }, [ringM, ...m.all]);
+  return deco(
+    g,
+    (sec) => {
+      ring.rotation.y = sec * 0.6;
+      ringM.opacity = 0.45 + Math.sin(sec * 3) * 0.15;
+      for (const q of flakes) {
+        const a = sec * 1.3 + q.ph;
+        q.f.position.set(Math.cos(a) * 0.5, 0.5 + Math.sin(sec * 2 + q.ph) * 0.25, Math.sin(a) * 0.5);
+        q.f.rotation.set(0.6, sec * 2, 0);
+      }
+    },
+    [ringM, ...m.all],
+  );
 }

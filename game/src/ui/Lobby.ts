@@ -31,7 +31,8 @@ export function renderHome(root: HTMLElement, actions: LobbyActions, error = "",
           <p class="mini mode-2v2" hidden>ทีมละ 2 คน คุมคนละ 1–2 ตัว</p>
           <div class="sizes size-1v1">
             ${Array.from({ length: MAX_TEAM_SIZE }, (_, i) => i + 1)
-              .map((n) => `<button class="size ${n === size ? "picked" : ""}" data-n="${n}">${n} ตัว</button>`).join("")}
+              .map((n) => `<button class="size ${n === size ? "picked" : ""}" data-n="${n}">${n} ตัว</button>`)
+              .join("")}
           </div>
           <button id="create" class="primary">สร้างห้อง</button>
           <hr>
@@ -77,8 +78,12 @@ export function renderHome(root: HTMLElement, actions: LobbyActions, error = "",
     if (c.length === 4) actions.onJoin(c);
     else code.focus();
   };
-  code.oninput = () => { code.value = code.value.toUpperCase(); };
-  code.onkeydown = (e) => { if (e.key === "Enter") join(); };
+  code.oninput = () => {
+    code.value = code.value.toUpperCase();
+  };
+  code.onkeydown = (e) => {
+    if (e.key === "Enter") join();
+  };
   root.querySelector<HTMLButtonElement>("#join")!.onclick = join;
   root.querySelector<HTMLButtonElement>("#create")!.onclick = () => actions.onCreate(size, mode);
   root.querySelector<HTMLButtonElement>("#local")!.onclick = actions.onLocal;
@@ -89,14 +94,23 @@ export function renderHome(root: HTMLElement, actions: LobbyActions, error = "",
 }
 
 /** หน้ารอ: รอเพื่อนเข้าห้อง / รอเพื่อนเลือกตัว / กำลังต่อ */
-export function renderWaiting(root: HTMLElement, room: RoomInfo | null, seat: SeatId | null, text: string, onLeave: () => void): void {
+export function renderWaiting(
+  root: HTMLElement,
+  room: RoomInfo | null,
+  seat: SeatId | null,
+  text: string,
+  onLeave: () => void,
+): void {
   const team = seat ? teamOfSeat(seat) : null;
-  const seatList = room?.mode === "2v2"
-    ? `<div class="seats">${SEATS["2v2"].map((x) => {
-        const p = room.players[x];
-        return `<span class="team-tag team-${teamOfSeat(x)}">${x}${x === seat ? " (คุณ)" : ""} · ${p?.joined ? (p.picked ? "เลือกแล้ว" : "เข้าแล้ว") : "ว่าง"}</span>`;
-      }).join(" ")}</div>`
-    : "";
+  const seatList =
+    room?.mode === "2v2"
+      ? `<div class="seats">${SEATS["2v2"]
+          .map((x) => {
+            const p = room.players[x];
+            return `<span class="team-tag team-${teamOfSeat(x)}">${x}${x === seat ? " (คุณ)" : ""} · ${p?.joined ? (p.picked ? "เลือกแล้ว" : "เข้าแล้ว") : "ว่าง"}</span>`;
+          })
+          .join(" ")}</div>`
+      : "";
   const link = room ? `${location.origin}${location.pathname}?room=${room.code}` : "";
   root.innerHTML = `
     <div class="pick lobby">
@@ -104,14 +118,18 @@ export function renderWaiting(root: HTMLElement, room: RoomInfo | null, seat: Se
       <div class="lobby-grid">
         <section class="lobby-card">
           <h3>${room ? `ห้อง ${room.mode === "2v2" ? "2v2" : `1v1 · ${room.size} ตัว`}` : "ออนไลน์"}</h3>
-          ${room ? `
+          ${
+            room
+              ? `
             <div class="room-code">${room.code}</div>
             <div class="join-row">
               <input id="link" readonly value="${esc(link)}">
               <button id="copy">คัดลอกลิงก์</button>
             </div>
             <p>คุณอยู่ <span class="team-tag team-${team}">${room.mode === "2v2" ? `${seat} · ฝั่ง ${team}` : `ฝั่ง ${team}`}</span></p>
-            ${seatList}` : ""}
+            ${seatList}`
+              : ""
+          }
           <p class="mini"><span class="spinner"></span> ${esc(text)}</p>
         </section>
       </div>
@@ -121,14 +139,24 @@ export function renderWaiting(root: HTMLElement, room: RoomInfo | null, seat: Se
   const copy = root.querySelector<HTMLButtonElement>("#copy");
   if (copy) {
     copy.onclick = async () => {
-      try { await navigator.clipboard.writeText(link); copy.innerHTML = `คัดลอกแล้ว ${ico("check")}`; }
-      catch { root.querySelector<HTMLInputElement>("#link")!.select(); }
+      try {
+        await navigator.clipboard.writeText(link);
+        copy.innerHTML = `คัดลอกแล้ว ${ico("check")}`;
+      } catch {
+        root.querySelector<HTMLInputElement>("#link")!.select();
+      }
     };
   }
 }
 
 /** 2v2: เลือกฝั่งก่อนเข้าห้อง */
-export function renderChooseSide(root: HTMLElement, room: RoomInfo, onPick: (team: "A" | "B") => void, onBack: () => void, error = ""): void {
+export function renderChooseSide(
+  root: HTMLElement,
+  room: RoomInfo,
+  onPick: (team: "A" | "B") => void,
+  onBack: () => void,
+  error = "",
+): void {
   const side = (team: "A" | "B") => {
     const seats = SEATS["2v2"].filter((s) => teamOfSeat(s) === team);
     const n = seats.filter((s) => room.players[s]?.joined).length;
@@ -143,7 +171,9 @@ export function renderChooseSide(root: HTMLElement, room: RoomInfo, onPick: (tea
       <p class="lobby-error">${esc(error)}</p>
       <div class="pick-actions center"><button id="back">กลับหน้าแรก</button></div>
     </div>`;
-  root.querySelectorAll<HTMLButtonElement>("[data-team]").forEach((b) => { b.onclick = () => onPick(b.dataset.team as "A" | "B"); });
+  root.querySelectorAll<HTMLButtonElement>("[data-team]").forEach((b) => {
+    b.onclick = () => onPick(b.dataset.team as "A" | "B");
+  });
   root.querySelector<HTMLButtonElement>("#back")!.onclick = onBack;
 }
 
@@ -154,5 +184,7 @@ export function renderFatal(root: HTMLElement, reason: string): void {
       <p class="lobby-error">${esc(reason)}</p>
       <div class="pick-actions center"><button id="home" class="primary">กลับหน้าแรก</button></div>
     </div>`;
-  root.querySelector<HTMLButtonElement>("#home")!.onclick = () => { location.href = location.pathname; };
+  root.querySelector<HTMLButtonElement>("#home")!.onclick = () => {
+    location.href = location.pathname;
+  };
 }

@@ -41,23 +41,28 @@ export function kayWhip(fx: FxLayer, from: Pos, radius: number, fire: boolean): 
   const trail = new THREE.Mesh(new THREE.RingGeometry(radius * 0.72, radius * 1.04, 40).rotateX(-Math.PI / 2), trailM);
   trail.position.y = -0.2;
   g.add(trail);
-  fx.add(g, KAY_WHIP + 0.28, (_, sec) => {
-    const head = ease(clamp01(sec / KAY_WHIP));
-    const out = clamp01((sec - KAY_WHIP) / 0.28);
-    for (const l of links) {
-      const on = l.u <= head;
-      const k = on ? 1 - out : 0;
-      l.m.visible = k > 0.01;
-      l.m.scale.set(l.w * k, l.w * k, seg * 1.15 * Math.max(0.01, k));
-      if (l.e) {
-        const v = (sec * 2.4 + l.ph) % 1;
-        l.e.visible = k > 0.01;
-        l.e.position.copy(l.m.position).setY(l.m.position.y + 0.08 + v * 0.45);
-        l.e.scale.setScalar(Math.max(0.001, 0.13 * (1 - v) * k));
+  fx.add(
+    g,
+    KAY_WHIP + 0.28,
+    (_, sec) => {
+      const head = ease(clamp01(sec / KAY_WHIP));
+      const out = clamp01((sec - KAY_WHIP) / 0.28);
+      for (const l of links) {
+        const on = l.u <= head;
+        const k = on ? 1 - out : 0;
+        l.m.visible = k > 0.01;
+        l.m.scale.set(l.w * k, l.w * k, seg * 1.15 * Math.max(0.01, k));
+        if (l.e) {
+          const v = (sec * 2.4 + l.ph) % 1;
+          l.e.visible = k > 0.01;
+          l.e.position.copy(l.m.position).setY(l.m.position.y + 0.08 + v * 0.45);
+          l.e.scale.setScalar(Math.max(0.001, 0.13 * (1 - v) * k));
+        }
       }
-    }
-    trailM.opacity = 0.3 * head * (1 - out);
-  }, [...mats, ...emberM, trailM]);
+      trailM.opacity = 0.3 * head * (1 - out);
+    },
+    [...mats, ...emberM, trailM],
+  );
   if (fire) fx.glow(c, radius * 2.4, 0.5, 0.05, "#ff7b1a");
 }
 
@@ -99,9 +104,16 @@ export function footSparks(): Deco {
   ring.position.y = 0.04;
   g.add(ring);
   const bolts = Array.from({ length: 21 }, (_, i) => {
-    const a = (i / 21) * TAU, b = a + 0.5 + Math.random() * 0.5;
-    const z = zigzag(new THREE.Vector3(Math.cos(a) * 0.6, 0.06, Math.sin(a) * 0.6),
-      new THREE.Vector3(Math.cos(b) * 0.8, 0.3 + Math.random() * 0.45, Math.sin(b) * 0.8), 5, 0.17, 0.038, mats[i % 3]);
+    const a = (i / 21) * TAU,
+      b = a + 0.5 + Math.random() * 0.5;
+    const z = zigzag(
+      new THREE.Vector3(Math.cos(a) * 0.6, 0.06, Math.sin(a) * 0.6),
+      new THREE.Vector3(Math.cos(b) * 0.8, 0.3 + Math.random() * 0.45, Math.sin(b) * 0.8),
+      5,
+      0.17,
+      0.038,
+      mats[i % 3],
+    );
     g.add(z);
     return z;
   });
@@ -110,16 +122,22 @@ export function footSparks(): Deco {
     g.add(m);
     return { m, ph: (i * 0.29) % 1, a: i * 2.4 };
   });
-  return deco(g, (sec) => {
-    ringM.opacity = 0.35 + 0.2 * Math.sin(sec * 9);
-    const f = Math.floor(sec * 10);
-    bolts.forEach((b, i) => { b.visible = (f * 7 + i * 5) % 5 < 2; });
-    for (const b of bits) {
-      const u = (sec * 0.8 + b.ph) % 1;
-      b.m.position.set(Math.cos(b.a) * (0.62 + 0.25 * u), 0.05 + u * 0.95, Math.sin(b.a) * (0.62 + 0.25 * u));
-      b.m.scale.setScalar(0.1 * (1 - u));
-    }
-  }, [...mats, ringM]);
+  return deco(
+    g,
+    (sec) => {
+      ringM.opacity = 0.35 + 0.2 * Math.sin(sec * 9);
+      const f = Math.floor(sec * 10);
+      bolts.forEach((b, i) => {
+        b.visible = (f * 7 + i * 5) % 5 < 2;
+      });
+      for (const b of bits) {
+        const u = (sec * 0.8 + b.ph) % 1;
+        b.m.position.set(Math.cos(b.a) * (0.62 + 0.25 * u), 0.05 + u * 0.95, Math.sin(b.a) * (0.62 + 0.25 * u));
+        b.m.scale.setScalar(0.1 * (1 - u));
+      }
+    },
+    [...mats, ringM],
+  );
 }
 
 /** Titan Kay Ult (kayRage): เปลวไฟดำม่วงลุกท่วมตัว + สายฟ้าเหลืองแลบ + ตาเรืองแสง (ติดกับโมเดล) */
@@ -146,7 +164,14 @@ export function darkFlames(): Deco {
   const bolts = Array.from({ length: 12 }, (_, i) => {
     const s = i % 2 ? 1 : -1;
     const y = 0.25 + (i / 12) * 0.75;
-    const z = zigzag(V3(s * 0.55, y, 0.2), V3(s * (i % 3 ? 0.05 : 0.3), y - 0.12 + (i % 4) * 0.07, 0.34), 5, 0.13, 0.024, boltM[i % 4 === 3 ? 1 : 0]);
+    const z = zigzag(
+      V3(s * 0.55, y, 0.2),
+      V3(s * (i % 3 ? 0.05 : 0.3), y - 0.12 + (i % 4) * 0.07, 0.34),
+      5,
+      0.13,
+      0.024,
+      boltM[i % 4 === 3 ? 1 : 0],
+    );
     g.add(z);
     return z;
   });
@@ -166,25 +191,35 @@ export function darkFlames(): Deco {
     g.add(m);
     return { m, a: (i / 6) * TAU, s: 0.05 + (i % 3) * 0.02 };
   });
-  return deco(g, (sec) => {
-    for (const t of tongues) {
-      const lick = 0.8 + 0.25 * Math.sin(sec * 7 + t.ph);
-      t.cubes.forEach((c, k) => {
-        const u = k / 5;
-        const sway = 0.09 * u * Math.sin(sec * 6 + t.ph + k * 0.9);
-        c.position.set(t.x * (1 + 0.12 * Math.sin(u * 3)) + sway, u * t.h * lick, t.z + sway * 0.5);
-        const w = 0.22 * (1 - u * 0.68);
-        c.scale.set(w, (t.h * lick) / 5 + 0.03, w * 0.8);
-        c.rotation.z = sway * 2;
+  return deco(
+    g,
+    (sec) => {
+      for (const t of tongues) {
+        const lick = 0.8 + 0.25 * Math.sin(sec * 7 + t.ph);
+        t.cubes.forEach((c, k) => {
+          const u = k / 5;
+          const sway = 0.09 * u * Math.sin(sec * 6 + t.ph + k * 0.9);
+          c.position.set(t.x * (1 + 0.12 * Math.sin(u * 3)) + sway, u * t.h * lick, t.z + sway * 0.5);
+          const w = 0.22 * (1 - u * 0.68);
+          c.scale.set(w, (t.h * lick) / 5 + 0.03, w * 0.8);
+          c.rotation.z = sway * 2;
+        });
+      }
+      const f = Math.floor(sec * 11);
+      bolts.forEach((b, i) => {
+        b.visible = (f * 5 + i * 7) % 5 < 2;
       });
-    }
-    const f = Math.floor(sec * 11);
-    bolts.forEach((b, i) => { b.visible = (f * 5 + i * 7) % 5 < 2; });
-    sprite.scale.set(0.9 + 0.1 * Math.sin(sec * 10), 0.3, 1);
-    for (const r of rocks) {
-      r.m.position.set(Math.cos(r.a + sec * 0.7) * 0.85, 0.7 + 0.35 * Math.sin(sec * 1.3 + r.a * 2), Math.sin(r.a + sec * 0.7) * 0.7);
-      r.m.rotation.set(sec, sec * 1.4, 0);
-      r.m.scale.setScalar(r.s);
-    }
-  }, [...mats, ...boltM, eyeM, rockM, mat]);
+      sprite.scale.set(0.9 + 0.1 * Math.sin(sec * 10), 0.3, 1);
+      for (const r of rocks) {
+        r.m.position.set(
+          Math.cos(r.a + sec * 0.7) * 0.85,
+          0.7 + 0.35 * Math.sin(sec * 1.3 + r.a * 2),
+          Math.sin(r.a + sec * 0.7) * 0.7,
+        );
+        r.m.rotation.set(sec, sec * 1.4, 0);
+        r.m.scale.setScalar(r.s);
+      }
+    },
+    [...mats, ...boltM, eyeM, rockM, mat],
+  );
 }

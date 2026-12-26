@@ -13,7 +13,12 @@ import { MODEL_SCALE, TOP, world } from "./layout";
 import type { Markers } from "./markers";
 
 /** สีพื้นของพื้นที่ · ชนิดที่ไม่อยู่ในนี้ = ไม่ระบายพื้น (มีแต่โมเดล) */
-const FLOOR: Partial<Record<Zone["kind"], string>> = { storm: "#f08cbc", snow: "#3cc4f5", doll: "#a884d6", flower: "#ff8fc8" };
+const FLOOR: Partial<Record<Zone["kind"], string>> = {
+  storm: "#f08cbc",
+  snow: "#3cc4f5",
+  doll: "#a884d6",
+  flower: "#ff8fc8",
+};
 const SNOW_BORDER = "#12a5e0";
 
 /** ร่างเงาของ Ariana: โมเดลเดียวกับเจ้าของ ขนาด/มุมเอนเท่ากัน */
@@ -27,13 +32,20 @@ function shadowBody(uid: string, state: GameState): THREE.Object3D {
 
 function makeModel(z: Zone, state: GameState): Deco {
   switch (z.kind) {
-    case "storm": return stormDeco();
-    case "flower": return lotusDeco(z.radius);
-    case "snow": return snowFieldDeco(z.rx ?? 1, z.ry ?? 1);
-    case "ring": return goldRingDeco(z.center, z.radius);
-    case "doll": return dollDeco();
-    case "seed": return lotusBudDeco(Math.max(0, Math.min(1, 1 - (z.growIn ?? 3) / 3)));
-    case "shadow": return shadowDeco(shadowBody(z.ownerUid, state));
+    case "storm":
+      return stormDeco();
+    case "flower":
+      return lotusDeco(z.radius);
+    case "snow":
+      return snowFieldDeco(z.rx ?? 1, z.ry ?? 1);
+    case "ring":
+      return goldRingDeco(z.center, z.radius);
+    case "doll":
+      return dollDeco();
+    case "seed":
+      return lotusBudDeco(Math.max(0, Math.min(1, 1 - (z.growIn ?? 3) / 3)));
+    case "shadow":
+      return shadowDeco(shadowBody(z.ownerUid, state));
   }
 }
 
@@ -43,7 +55,10 @@ export class ZoneModels {
   private blooms: { center: Pos; owner: string }[] = [];
   private lastBlooms: { center: Pos; owner: string }[] = [];
 
-  constructor(private scene: THREE.Scene, private markers: Markers) {}
+  constructor(
+    private scene: THREE.Scene,
+    private markers: Markers,
+  ) {}
 
   get count(): number {
     return this.models.size;
@@ -93,7 +108,8 @@ export class ZoneModels {
     const ry = z.ry ?? z.radius;
     for (let y = z.center.y - ry; y <= z.center.y + ry; y++)
       for (let x = z.center.x - rx; x <= z.center.x + rx; x++)
-        if (x >= 0 && y >= 0 && x < state.width && y < state.height) this.markers.mark({ x, y }, color, z.kind === "snow" ? 0.62 : 0.32);
+        if (x >= 0 && y >= 0 && x < state.width && y < state.height)
+          this.markers.mark({ x, y }, color, z.kind === "snow" ? 0.62 : 0.32);
     if (z.kind === "snow") {
       this.markers.areaBorder(state, z.center, rx, ry, SNOW_BORDER);
       this.markers.turnNumber(z.center, z.turnsLeft);

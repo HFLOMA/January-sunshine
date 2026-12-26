@@ -13,13 +13,16 @@ export function bluescape({ joint, move, head, arms, armBob, nod }: Rig): Idle {
   const h = head(7.5);
   h.inner.add(glasses.o);
   return (t, free) => {
-    const p = now1(t, 7, 2.4), k = hold(p);
+    const p = now1(t, 7, 2.4),
+      k = hold(p);
     const slip = p < 0.7 ? Math.min(1, p / 0.45) : Math.max(0, 1 - (p - 0.7) / 0.08); // ไหลลงช้า ๆ → ดันกลับเร็ว
     nod(h, free, (0.09 * Math.abs(sin(t * 3.4)) - 0.03) * (1 - k) + 0.16 * k, 0.05 * sin(t * 1.7) * (1 - k), -0.45 * k);
     move(glasses, 0, -0.9 * slip, 0.25 * slip);
     for (const l of lens) if (!l.userData.origMat) l.material = p > 0.78 && p < 0.92 ? flash : dim; // เป็นหินอยู่ = ไม่ยุ่งสี
     move(laptop, 0, 1.3 * k, 0);
-    code.forEach((c, i) => { c.visible = Math.floor(t * (p ? 7 : 2.5)) % (code.length + 2) >= i; });
+    code.forEach((c, i) => {
+      c.visible = Math.floor(t * (p ? 7 : 2.5)) % (code.length + 2) >= i;
+    });
     armBob(t, 0.2);
   };
 }

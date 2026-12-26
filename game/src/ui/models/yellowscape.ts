@@ -3,7 +3,8 @@ import { body, box, helmet } from "./voxel";
 
 export function yellowscape(): THREE.Group {
   const g = new THREE.Group();
-  const yellow = "#f5c518", skin = "#e9b48a";
+  const yellow = "#f5c518",
+    skin = "#e9b48a";
   body(g, { skin, top: yellow, pants: yellow, shoe: "#3a2a1a" });
   box(g, -3.05, 3.4, -1.55, 6.1, 0.6, 3.1, "#1d1d1f"); // เข็มขัด
   box(g, -1.3, 4.8, 1.5, 2.6, 2.0, 0.3, "#1d1d1f"); // ป้ายบนอก

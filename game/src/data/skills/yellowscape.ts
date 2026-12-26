@@ -17,7 +17,11 @@ export const yellowscape: Kit = {
   },
   skills: [
     {
-      id: "yellowscape.s1", name: "drink", mana: 3, cooldown: 2, actions: 2,
+      id: "yellowscape.s1",
+      name: "drink",
+      mana: 3,
+      cooldown: 2,
+      actions: 2,
       short: "ใช้ 2 act · ตาหน้าตี 3 ครั้ง",
       desc: "ใช้ 2 action · เทิร์นถัดไปตีครั้งแรกจะตี 3 ครั้ง",
       canUse: (ctx) => (ctx.unit.actionsUsed.length === 0 ? null : "ต้องยังไม่ใช้ action ในเทิร์นนี้"),
@@ -26,7 +30,10 @@ export const yellowscape: Kit = {
       },
     },
     {
-      id: "yellowscape.s2", name: "กลางวันฉันเป็นผู้บริหาร...", mana: 0, cooldown: 2,
+      id: "yellowscape.s2",
+      name: "กลางวันฉันเป็นผู้บริหาร...",
+      mana: 0,
+      cooldown: 2,
       short: "ฮีล 3 + ฟื้นต่อ 2 เทิร์น · ตัวเอง",
       desc: "ฟื้น hp 3 และฟื้น 10% ของ hp ที่เสียไปทุกเทิร์นใน 2 เทิร์นถัดไป",
       cast(ctx) {
@@ -35,7 +42,10 @@ export const yellowscape: Kit = {
       },
     },
     {
-      id: "yellowscape.ult", name: "alcoholism", mana: 4, cooldown: 6,
+      id: "yellowscape.ult",
+      name: "alcoholism",
+      mana: 4,
+      cooldown: 6,
       short: "โล่ 2 + ตีได้โล่เพิ่ม · 3 เทิร์น",
       desc: "ได้โล่ 2 ทันที · 3 เทิร์น: ตีปกติแต่ละครั้งได้โล่ +2",
       cast(ctx) {

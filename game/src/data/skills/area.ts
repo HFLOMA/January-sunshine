@@ -12,7 +12,12 @@ export const enemiesIn = (ctx: SkillCtx, center: Pos, r: number) =>
 /** ช่องติดตัว 4 ทิศ = ใช้เลือกทิศของสกิลแบบลำแสง */
 export function dirTiles(ctx: SkillCtx): Pos[] {
   const me = ctx.unit.pos!;
-  return [[0, -1], [0, 1], [-1, 0], [1, 0]]
+  return [
+    [0, -1],
+    [0, 1],
+    [-1, 0],
+    [1, 0],
+  ]
     .map(([dx, dy]) => ({ x: me.x + dx, y: me.y + dy }))
     .filter((p) => inBounds(ctx.state, p));
 }
@@ -38,8 +43,7 @@ export function tilesWithin(ctx: SkillCtx, r: number, filter: (p: Pos) => boolea
   return out;
 }
 
-export const enemyTiles = (ctx: SkillCtx, r: number) =>
-  enemiesIn(ctx, ctx.unit.pos!, r).map((u) => u.pos!);
+export const enemyTiles = (ctx: SkillCtx, r: number) => enemiesIn(ctx, ctx.unit.pos!, r).map((u) => u.pos!);
 
 /** สี่เหลี่ยมรอบจุด (r=1 → 3×3, r=2 → 5×5, r=3 → 7×7) */
 export function square(ctx: SkillCtx, c: Pos, r: number): Pos[] {
@@ -58,9 +62,8 @@ export function beam(ctx: SkillCtx, dir: Pos, len: number): Pos[] {
   const dx = Math.sign(dir.x - me.x);
   const dy = Math.sign(dir.y - me.y);
   // แถวขนาน: ถ้ายิงแนวตั้ง กว้างไปทางขวา/ซ้าย · ถ้ายิงแนวนอน กว้างไปทางล่าง/บน
-  const side = dx === 0
-    ? { x: me.x + 1 < ctx.state.width ? 1 : -1, y: 0 }
-    : { x: 0, y: me.y + 1 < ctx.state.height ? 1 : -1 };
+  const side =
+    dx === 0 ? { x: me.x + 1 < ctx.state.width ? 1 : -1, y: 0 } : { x: 0, y: me.y + 1 < ctx.state.height ? 1 : -1 };
   const out: Pos[] = [];
   for (let i = 1; i <= len; i++)
     for (const w of [0, 1]) {
@@ -85,8 +88,7 @@ export function line(ctx: SkillCtx, to: Pos): Pos[] {
   return out;
 }
 
-export const unitOn = (ctx: SkillCtx, p: Pos) =>
-  ctx.state.units.find((u) => occupies(u, p));
+export const unitOn = (ctx: SkillCtx, p: Pos) => ctx.state.units.find((u) => occupies(u, p));
 
 /** ช่องว่างข้าง ๆ เป้าที่ใกล้ตัวเราที่สุด */
 export function landingNear(ctx: SkillCtx, target: Pos): Pos | undefined {
@@ -104,7 +106,12 @@ export function landingNear(ctx: SkillCtx, target: Pos): Pos | undefined {
 export function dashTiles(ctx: SkillCtx, n: number): Pos[] {
   const me = ctx.unit.pos!;
   const out: Pos[] = [];
-  for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]])
+  for (const [dx, dy] of [
+    [0, -1],
+    [0, 1],
+    [-1, 0],
+    [1, 0],
+  ])
     for (let i = 1; i <= n; i++) {
       const p = { x: me.x + dx * i, y: me.y + dy * i };
       if (isFree(ctx.state, p)) out.push(p);

@@ -36,8 +36,7 @@ export const forward = (team: Side): number => (team === "A" ? -1 : 1);
 /** ระยะแบบสี่เหลี่ยม: ใช้กับพื้นที่ 3×3 / 5×5 / 7×7 */
 export const cheb = (a: Pos, b: Pos) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
-export const inBounds = (s: GameState, p: Pos) =>
-  p.x >= 0 && p.y >= 0 && p.x < s.width && p.y < s.height;
+export const inBounds = (s: GameState, p: Pos) => p.x >= 0 && p.y >= 0 && p.x < s.width && p.y < s.height;
 
 export function clampPos(s: GameState, p: Pos): Pos {
   return {
@@ -82,7 +81,10 @@ export function hasStatus(u: Unit, kind: StatusKind): boolean {
 
 /** ติดสถานะ (ชนิดเดิมจะถูกทับ ยกเว้น goldStack ที่ซ้อนได้ 2 ชั้น) */
 export function addStatus(
-  ctx: Ctx, u: Unit, kind: StatusKind, turns: number,
+  ctx: Ctx,
+  u: Unit,
+  kind: StatusKind,
+  turns: number,
   opts: { value?: number; source?: string; fresh?: boolean } = {},
 ): void {
   if ((kind === "slow" || kind === "taunted" || kind === "rooted") && hasStatus(u, "unstoppable")) {
@@ -92,7 +94,10 @@ export function addStatus(
   // stun ที่สั้นกว่าทับของเดิมที่ยาวกว่าไม่ได้ (chainsaw ult ล็อค 3 เทิร์น "ขัดหรือยกเลิกไม่ได้")
   if (kind === "stun" && (getStatus(u, "stun")?.turns ?? 0) > turns) return;
   const status: Status = {
-    kind, turns, value: opts.value, source: opts.source,
+    kind,
+    turns,
+    value: opts.value,
+    source: opts.source,
     fresh: opts.fresh ?? u.uid === ctx.state.activeUid,
   };
   if (kind === "goldStack") {
@@ -116,8 +121,16 @@ export function removeStatus(u: Unit, kind: StatusKind): void {
 // ---------- ค่าสเตตัสจริง (ค่าพื้นฐาน + บัฟ/ดีบัฟ) ----------
 
 export interface Stats {
-  atk: number; def: number; spd: number; range: number;
-  pen: number; crit: number; critDmg: number; lifesteal: number; monsterDmg: number; regen: number;
+  atk: number;
+  def: number;
+  spd: number;
+  range: number;
+  pen: number;
+  crit: number;
+  critDmg: number;
+  lifesteal: number;
+  monsterDmg: number;
+  regen: number;
 }
 
 /** ผลพิเศษ {} ของไอเทมที่ถือ (ซ้อนกันไม่ได้ = มีหรือไม่มี) */
@@ -168,7 +181,12 @@ export function stats(u: Unit): Stats {
 
   // Harm: chainsaw passive เสียงเลื่อยคลั่ง: มีสถานะใด ๆ ติดตัว (บัฟหรือดีบัฟ) → spd +2 atk +1 def +1 ดูดเลือด 20%
   let lifesteal = it.lifesteal;
-  if (u.defId === "harmChainsaw" && u.statuses.length) { spd += 2; atk += 1; def += 1; lifesteal += 0.2; }
+  if (u.defId === "harmChainsaw" && u.statuses.length) {
+    spd += 2;
+    atk += 1;
+    def += 1;
+    lifesteal += 0.2;
+  }
   // Harm: ยืดหด ult (ลึงค์ไร้ลักษณ์) + S1
   spd += getStatus(u, "lingSpd")?.value ?? 0;
   atk += getStatus(u, "lingAtk")?.value ?? 0;
@@ -179,9 +197,16 @@ export function stats(u: Unit): Stats {
   if (slow) spd = Math.floor(spd * (1 - (slow.value ?? 0)));
 
   return {
-    atk: round1(atk), def: Math.max(0, def), spd: Math.max(0, spd), range,
-    pen: it.pen + (getStatus(u, "lingPen")?.value ?? 0), crit: Math.min(1, it.crit), critDmg: it.critDmg, lifesteal,
-    monsterDmg: it.monsterDmg, regen: it.regen,
+    atk: round1(atk),
+    def: Math.max(0, def),
+    spd: Math.max(0, spd),
+    range,
+    pen: it.pen + (getStatus(u, "lingPen")?.value ?? 0),
+    crit: Math.min(1, it.crit),
+    critDmg: it.critDmg,
+    lifesteal,
+    monsterDmg: it.monsterDmg,
+    regen: it.regen,
   };
 }
 
@@ -228,7 +253,12 @@ export function dealDamage(ctx: Ctx, src: Unit, target: Unit, raw: number, opts:
   if (opts.lifesteal && dmg > 0) heal(ctx, attacker, dmg * opts.lifesteal * lifestealMult(ctx.state, attacker));
   if (dmg > 0 && target.hp > 0 && hasUnique(attacker, "antiHeal35")) addStatus(ctx, target, "antiHeal", 1);
   // ปีกแม่มด 7 ราตรี: เลือดต่ำกว่า 30% ได้โล่ 4 (ทุก 5 เทิร์น)
-  if (target.hp > 0 && target.hp < target.maxHp * 0.3 && hasUnique(target, "witchShield") && !(target.cooldowns["item.witch"] > 0)) {
+  if (
+    target.hp > 0 &&
+    target.hp < target.maxHp * 0.3 &&
+    hasUnique(target, "witchShield") &&
+    !(target.cooldowns["item.witch"] > 0)
+  ) {
     addStatus(ctx, target, "shield", RULES.shieldTurns, { value: (getStatus(target, "shield")?.value ?? 0) + 4 });
     target.cooldowns["item.witch"] = 5;
     log(ctx, `  {i:witchWings} ปีกแม่มด: ${nameOf(target)} ได้โล่ 4`);
@@ -301,7 +331,10 @@ export function kill(ctx: Ctx, killer: Unit, target: Unit): void {
     target.respawnIn = RULES.zuseSpawnTurns;
     for (const u of s.units) if (u.team === team) u.gold += RULES.zuseGoldPerUnit;
     s.zuseCharge[team] = s.turn + RULES.zuseChargeTurns;
-    log(ctx, `{i:zuse} zuse ตาย · ฝั่ง ${team} ได้ตัวละ ${RULES.zuseGoldPerUnit} เหรียญ + พลังกันป้อม 1 เลน ${RULES.zuseShieldTurns} เทิร์น (ใช้ได้ถึงรอบ ${s.zuseCharge[team]})`);
+    log(
+      ctx,
+      `{i:zuse} zuse ตาย · ฝั่ง ${team} ได้ตัวละ ${RULES.zuseGoldPerUnit} เหรียญ + พลังกันป้อม 1 เลน ${RULES.zuseShieldTurns} เทิร์น (ใช้ได้ถึงรอบ ${s.zuseCharge[team]})`,
+    );
     return;
   }
 
@@ -318,7 +351,10 @@ export function kill(ctx: Ctx, killer: Unit, target: Unit): void {
     s.kills[team] += 1;
     killer.gold += RULES.killGold;
   }
-  log(ctx, `{i:kill} ${nameOf(target)} ตาย รอเกิด ${RULES.respawnTurns} เทิร์น · ฝั่ง ${team} ฆ่า ${s.kills[team]}/${RULES.killsToWin} (${nameOf(killer)} +${RULES.killGold} เหรียญ)`);
+  log(
+    ctx,
+    `{i:kill} ${nameOf(target)} ตาย รอเกิด ${RULES.respawnTurns} เทิร์น · ฝั่ง ${team} ฆ่า ${s.kills[team]}/${RULES.killsToWin} (${nameOf(killer)} +${RULES.killGold} เหรียญ)`,
+  );
   if (target.team !== team) {
     for (const m of assists) {
       const helper = s.units.find((u) => u.uid === m.uid);
@@ -333,7 +369,12 @@ export function kill(ctx: Ctx, killer: Unit, target: Unit): void {
 // ---------- Ariana passive: ราชวงศ์ต้องสาป ----------
 
 /** คำสาปครบเท่านี้ → ลด cd ทุกสกิล (ไฟล์ตัวละคร: 10/25/35/40 → 10/20/30/35%) */
-const CURSE_STEPS: [number, number][] = [[40, 0.35], [35, 0.3], [25, 0.2], [10, 0.1]];
+const CURSE_STEPS: [number, number][] = [
+  [40, 0.35],
+  [35, 0.3],
+  [25, 0.2],
+  [10, 0.1],
+];
 
 export function curseCdCut(u: Unit): number {
   const n = u.stacks.curse ?? 0;

@@ -16,8 +16,20 @@ import { yellowscape } from "./yellowscape";
 import { zuse } from "./zuse";
 
 const BUILDERS: Record<string, (variant?: number) => THREE.Group> = {
-  hiiro, pangko, mesu, bluescape, yellowscape, titanKay, godGenerator, elisha, ariana, harmStretch, harmChainsaw,
-  monsterMid, monsterSide, zuse,
+  hiiro,
+  pangko,
+  mesu,
+  bluescape,
+  yellowscape,
+  titanKay,
+  godGenerator,
+  elisha,
+  ariana,
+  harmStretch,
+  harmChainsaw,
+  monsterMid,
+  monsterSide,
+  zuse,
 };
 
 /** โมเดล 3D ของตัวละครนี้ · variant = หน้าแบบที่เท่าไหร่ 0-3 (มอนป่าเท่านั้น) (ยังไม่มี = null → ใช้รูปวงกลมแบบเดิม) */

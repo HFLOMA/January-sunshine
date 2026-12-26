@@ -49,14 +49,19 @@ test("Elisia S2: ตรึงศัตรู + ตรึงตัวเอง �
   assert.ok(hasStatus(unit(s, "A-elisha-0"), "rooted"));
   s = run(s, { type: "skill", uid: "A-elisha-0", skillId: "elisha.free", target: { x: 7, y: 10 } });
   assert.deepEqual(unit(s, "A-elisha-0").actionsUsed, ["skill"]);
-  assert.equal(tryRun(s, { type: "skill", uid: "A-elisha-0", skillId: "elisha.free", target: { x: 7, y: 10 } }).ok, false, "ใช้ได้ครั้งเดียว");
+  assert.equal(
+    tryRun(s, { type: "skill", uid: "A-elisha-0", skillId: "elisha.free", target: { x: 7, y: 10 } }).ok,
+    false,
+    "ใช้ได้ครั้งเดียว",
+  );
 });
 
 test("Elisia ult: snowflakes ไม่ใช้มานา ใช้แทนตีปกติได้ · ลดดาเมจ 20% · เทิร์น 3 โดนย้อนหลัง", () => {
   let s = game(["elisha"], ["hiiro"]);
   const e = place(s, "A-elisha-0", { x: 7, y: 12 });
   place(s, "B-hiiro-0", { x: 7, y: 10 });
-  e.hp = 40; e.maxHp = 40;
+  e.hp = 40;
+  e.maxHp = 40;
   s = run(s, { type: "skill", uid: "A-elisha-0", skillId: "elisha.ult" });
   const mana = unit(s, "A-elisha-0").mana;
   s = run(s, { type: "skill", uid: "A-elisha-0", skillId: "elisha.s1", target: { x: 7, y: 10 } });
@@ -106,7 +111,11 @@ test("Ariana S1: ตุ๊กตาทำดาเมจตอนร่ายแ
   s = run(s, { type: "skill", uid: "A-ariana-0", skillId: "ariana.s1", target: { x: 7, y: 10 } });
   const hp1 = unit(s, "B-pangko-0").hp;
   assert.ok(hp1 < 33);
-  assert.equal(tryRun(s, { type: "skill", uid: "A-ariana-0", skillId: "ariana.doll", target: { x: 7, y: 8 } }).ok, false, "รอบที่ร่ายยังเดินไม่ได้");
+  assert.equal(
+    tryRun(s, { type: "skill", uid: "A-ariana-0", skillId: "ariana.doll", target: { x: 7, y: 8 } }).ok,
+    false,
+    "รอบที่ร่ายยังเดินไม่ได้",
+  );
   s = skipRound(s);
   assert.ok(unit(s, "B-pangko-0").hp < hp1, "ต้นรอบโดนอีก");
   s = run(s, { type: "skill", uid: "A-ariana-0", skillId: "ariana.doll", target: { x: 7, y: 8 } });
@@ -161,11 +170,17 @@ test("Harm chainsaw: S1 ต้องตีตัวเดิม 2 เทิร�
   let s = game(["harmChainsaw"], ["pangko"]);
   place(s, "A-harmChainsaw-0", { x: 7, y: 10 });
   place(s, "B-pangko-0", { x: 7, y: 9 });
-  assert.equal(tryRun(s, { type: "skill", uid: "A-harmChainsaw-0", skillId: "harmChainsaw.s1", target: { x: 7, y: 9 } }).ok, false);
+  assert.equal(
+    tryRun(s, { type: "skill", uid: "A-harmChainsaw-0", skillId: "harmChainsaw.s1", target: { x: 7, y: 9 } }).ok,
+    false,
+  );
   s = run(s, { type: "attack", uid: "A-harmChainsaw-0", targetUid: "B-pangko-0" });
   s = skipRound(s);
   s = run(s, { type: "attack", uid: "A-harmChainsaw-0", targetUid: "B-pangko-0" });
-  assert.equal(tryRun(s, { type: "skill", uid: "A-harmChainsaw-0", skillId: "harmChainsaw.s1", target: { x: 7, y: 9 } }).ok, true);
+  assert.equal(
+    tryRun(s, { type: "skill", uid: "A-harmChainsaw-0", skillId: "harmChainsaw.s1", target: { x: 7, y: 9 } }).ok,
+    true,
+  );
   const hp = unit(s, "B-pangko-0").hp;
   const atk = stats(unit(s, "A-harmChainsaw-0")).atk;
   s = run(s, { type: "skill", uid: "A-harmChainsaw-0", skillId: "harmChainsaw.ult", target: { x: 7, y: 9 } });
@@ -247,7 +262,8 @@ test("27/12 Elisia ult: โล่ 10 ทุกเทิร์น ไม่ทบ
   let s = game(["elisha"], ["hiiro"]);
   const e = place(s, "A-elisha-0", { x: 7, y: 12 });
   place(s, "B-hiiro-0", { x: 7, y: 2 });
-  e.hp = 40; e.maxHp = 40;
+  e.hp = 40;
+  e.maxHp = 40;
   const shield = () => unit(s, "A-elisha-0").statuses.find((x) => x.kind === "shield")?.value;
   s = run(s, { type: "skill", uid: "A-elisha-0", skillId: "elisha.ult" });
   assert.equal(shield(), 10);
@@ -255,7 +271,8 @@ test("27/12 Elisia ult: โล่ 10 ทุกเทิร์น ไม่ทบ
   s = skipRound(s);
   assert.equal(shield(), 10);
   assert.equal(unit(s, "A-elisha-0").mana, mana + 1);
-  s = skipRound(s); s = skipRound(s); // จบเทิร์น 3
+  s = skipRound(s);
+  s = skipRound(s); // จบเทิร์น 3
   assert.equal(unit(s, "A-elisha-0").hp, 19);
   assert.equal(shield(), 10);
 });

@@ -15,9 +15,19 @@ import { KAY_WHIP } from "./titanKay";
 import { BEER, beerMug, mugMats } from "./yellowscape";
 
 /** แบบตีปกติ: ไกล = กระสุน · ใกล้ = ฟัน (ตามตัวละคร) */
-export type HitStyle = "bolt" | "panty" | "bite" | "ice" | "claw" | "petal" | "beer" | "coin" | "saw" | "stretch" | "whip" | "firewhip";
+export type HitStyle =
+  "bolt" | "panty" | "bite" | "ice" | "claw" | "petal" | "beer" | "coin" | "saw" | "stretch" | "whip" | "firewhip";
 
-export function basicHit(fx: FxLayer, from: Pos, to: Pos, color: string, hits: number, onTower: boolean, ranged: boolean, style: HitStyle = "bolt"): number {
+export function basicHit(
+  fx: FxLayer,
+  from: Pos,
+  to: Pos,
+  color: string,
+  hits: number,
+  onTower: boolean,
+  ranged: boolean,
+  style: HitStyle = "bolt",
+): number {
   const a = fx.host.world(from, CHEST);
   const b = fx.host.world(to, onTower ? TOP + 0.9 : CHEST);
   const dir = b.clone().sub(a).setY(0).normalize();
@@ -54,12 +64,24 @@ export function basicHit(fx: FxLayer, from: Pos, to: Pos, color: string, hits: n
   }
   const slow = style === "panty" || style === "beer" || style === "petal";
   const travel = ranged ? Math.min(slow ? 0.45 : 0.35, (slow ? 0.14 : 0.08) + a.distanceTo(b) * 0.05) : 0.09; // ประชิด: ฟันโดนตอนพุ่งไปสุด
-  const spark = style === "ice" ? ICE : style === "claw" ? CURSE : style === "petal" ? LOTUS : style === "beer" ? BEER : style === "saw" ? SAW : color;
+  const spark =
+    style === "ice"
+      ? ICE
+      : style === "claw"
+        ? CURSE
+        : style === "petal"
+          ? LOTUS
+          : style === "beer"
+            ? BEER
+            : style === "saw"
+              ? SAW
+              : color;
   for (let i = 0; i < hits; i++) {
     const d = i * gap;
     const start = a.clone().addScaledVector(dir, 0.3);
     if (ranged && style === "panty") pantyThrow(fx, start, b, travel, d, i);
-    else if (ranged && (style === "ice" || style === "petal" || style === "beer")) missile(fx, start, b, style, travel, d);
+    else if (ranged && (style === "ice" || style === "petal" || style === "beer"))
+      missile(fx, start, b, style, travel, d);
     else if (ranged) fx.bolt(start, b, color, travel, d);
     else if (style === "saw") {
       // เลื่อยยนต์: ฟันถี่ 3 ที สะเก็ดแดง/เหลือง
@@ -83,10 +105,19 @@ export function basicHit(fx: FxLayer, from: Pos, to: Pos, color: string, hits: n
 }
 
 /** กระสุนตีปกติแบบเฉพาะตัว: เกล็ดหิมะ (Elisia) · ลูกคำสาป (Ariana) · กลีบบัว (God:Generator) · แก้วเบียร์ (Yellowscape) */
-export function missile(fx: FxLayer, from: THREE.Vector3, to: THREE.Vector3, kind: "ice" | "petal" | "beer", dur: number, delay = 0): void {
+export function missile(
+  fx: FxLayer,
+  from: THREE.Vector3,
+  to: THREE.Vector3,
+  kind: "ice" | "petal" | "beer",
+  dur: number,
+  delay = 0,
+): void {
   const g = new THREE.Group();
   let mats: THREE.Material[] = [];
-  let spin = (t: number) => { g.rotation.y = t * 10; };
+  let spin = (t: number) => {
+    g.rotation.y = t * 10;
+  };
   if (kind === "ice") {
     const m = snowMats();
     const f = snowflake(m);
@@ -107,7 +138,9 @@ export function missile(fx: FxLayer, from: THREE.Vector3, to: THREE.Vector3, kin
       g.add(pt);
     }
     mats = [m, light, ink];
-    spin = (t) => { g.rotation.y = t * 14; };
+    spin = (t) => {
+      g.rotation.y = t * 14;
+    };
   } else {
     const m = mugMats();
     const mug = beerMug(m);
@@ -115,12 +148,20 @@ export function missile(fx: FxLayer, from: THREE.Vector3, to: THREE.Vector3, kin
     mug.scale.setScalar(0.8);
     g.add(mug);
     mats = m.all;
-    spin = (t) => { g.rotation.set(0, 0, t * 9); };
+    spin = (t) => {
+      g.rotation.set(0, 0, t * 9);
+    };
   }
   const lift = Math.min(0.7, from.distanceTo(to) * 0.16);
-  fx.add(g, dur, (t) => {
-    g.position.lerpVectors(from, to, t);
-    g.position.y += Math.sin(t * Math.PI) * lift;
-    spin(t);
-  }, mats, delay);
+  fx.add(
+    g,
+    dur,
+    (t) => {
+      g.position.lerpVectors(from, to, t);
+      g.position.y += Math.sin(t * Math.PI) * lift;
+      spin(t);
+    },
+    mats,
+    delay,
+  );
 }

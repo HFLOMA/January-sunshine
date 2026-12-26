@@ -7,9 +7,20 @@
 //        เลือกสกิล = เห็นช่องที่ถึง (ม่วง) → กดช่อง = เล็ง → กดช่องเดิมซ้ำ = ใช้จริง
 //        ชี้เมาส์ที่ตัวไหนก็ได้ = การ์ดสถานะ · มือถือ: กดค้าง
 import {
-  attackableTargets, attackableTower, buyPlan, canDoAction, freeSpawnTiles, isPending, plantTiles, reachableTiles,
-  shopBlocked, skillArea,
-  skillBlocked, skillTargets, towerAt, unitAt,
+  attackableTargets,
+  attackableTower,
+  buyPlan,
+  canDoAction,
+  freeSpawnTiles,
+  isPending,
+  plantTiles,
+  reachableTiles,
+  shopBlocked,
+  skillArea,
+  skillBlocked,
+  skillTargets,
+  towerAt,
+  unitAt,
 } from "../core/game";
 import { ITEMS, MAX_ITEM_SLOTS } from "../data/items";
 import { hasStatus, shieldOf, stats } from "../core/effects";
@@ -26,8 +37,15 @@ import type { HitStyle } from "./fx/basicAttack";
 
 /** ท่าตีปกติของแต่ละตัว (ไม่มี = กระสุน/ฟันสีประจำตัว) */
 const HIT_STYLE: Record<string, HitStyle> = {
-  hiiro: "panty", pangko: "coin", titanKay: "whip", yellowscape: "beer", godGenerator: "petal",
-  elisha: "ice", ariana: "claw", harmChainsaw: "saw", harmStretch: "stretch",
+  hiiro: "panty",
+  pangko: "coin",
+  titanKay: "whip",
+  yellowscape: "beer",
+  godGenerator: "petal",
+  elisha: "ice",
+  ariana: "claw",
+  harmChainsaw: "saw",
+  harmStretch: "stretch",
 };
 
 const VIEW_KEY = "js-board-view";
@@ -41,17 +59,38 @@ type Menu = null | "main" | "skills";
 
 // {i:ชื่อ} = ไอคอน (แปลงด้วย withIcons)
 const STATUS_TEXT_RAW: Record<Status["kind"], string> = {
-  stun: "{i:stun} stun", rooted: "{i:rooted} ถูกตรึง", slow: "{i:slow} ช้าลง", shield: "{i:shield} โล่", goldStack: "{i:goldStack} god of gold",
-  hiiroRapid: "{i:hiiroRapid} ตีเร็ว ×2", pantyMark: "{i:pantyMark} เครื่องหมาย", pangkoDominant: "{i:pangkoDominant} dominant",
-  pangkoAromatic: "{i:pangkoAromatic} aromatic", mesuMark: "{i:mesuMark} กลิ่นเทวา", mesuFrenzy: "{i:mesuFrenzy} อสุรา: ตีปกติแรง ×2 + ดูดเลือด 100% · S1 พุ่ง 4 ช่อง",
-  tripleNext: "{i:tripleNext} ตี 3 ครั้งเทิร์นหน้า", regenLost: "{i:regenLost} ฟื้นฟู", alcohol: "{i:alcohol} alcoholism",
-  taunted: "{i:taunted} โดนยั่วยุ", unstoppable: "{i:unstoppable} unstoppable", kayRage: "{i:kayRage} ล้างบาง",
+  stun: "{i:stun} stun",
+  rooted: "{i:rooted} ถูกตรึง",
+  slow: "{i:slow} ช้าลง",
+  shield: "{i:shield} โล่",
+  goldStack: "{i:goldStack} god of gold",
+  hiiroRapid: "{i:hiiroRapid} ตีเร็ว ×2",
+  pantyMark: "{i:pantyMark} เครื่องหมาย",
+  pangkoDominant: "{i:pangkoDominant} dominant",
+  pangkoAromatic: "{i:pangkoAromatic} aromatic",
+  mesuMark: "{i:mesuMark} กลิ่นเทวา",
+  mesuFrenzy: "{i:mesuFrenzy} อสุรา: ตีปกติแรง ×2 + ดูดเลือด 100% · S1 พุ่ง 4 ช่อง",
+  tripleNext: "{i:tripleNext} ตี 3 ครั้งเทิร์นหน้า",
+  regenLost: "{i:regenLost} ฟื้นฟู",
+  alcohol: "{i:alcohol} alcoholism",
+  taunted: "{i:taunted} โดนยั่วยุ",
+  unstoppable: "{i:unstoppable} unstoppable",
+  kayRage: "{i:kayRage} ล้างบาง",
   antiHeal: "{i:antiHeal} ฟื้นเลือดลด 35%",
-  frostCount: "{i:frostCount} ความเย็นสะสม", iceQueen: "{i:iceQueen} ราชินีเหมันต์: ลดดาเมจ 20% · snowflakes ฟรี",
-  charmed: "{i:charmed} โดนควบคุม", spdDown: "{i:spdDown} spd ลด", stretchFree: "{i:stretchFree} ระยะ +2 ตีทะลุ ดูดเลือด",
-  lingSpd: "{i:lingSpd} ลึงค์เร็วรวด", lingAtk: "{i:lingAtk} ลึงค์รุนแรง", lingHeal: "{i:lingHeal} ลึงค์ไร้ล้ม", lingPen: "{i:lingPen} ลึงค์เลาะโล่",
+  frostCount: "{i:frostCount} ความเย็นสะสม",
+  iceQueen: "{i:iceQueen} ราชินีเหมันต์: ลดดาเมจ 20% · snowflakes ฟรี",
+  charmed: "{i:charmed} โดนควบคุม",
+  spdDown: "{i:spdDown} spd ลด",
+  stretchFree: "{i:stretchFree} ระยะ +2 ตีทะลุ ดูดเลือด",
+  lingSpd: "{i:lingSpd} ลึงค์เร็วรวด",
+  lingAtk: "{i:lingAtk} ลึงค์รุนแรง",
+  lingHeal: "{i:lingHeal} ลึงค์ไร้ล้ม",
+  lingPen: "{i:lingPen} ลึงค์เลาะโล่",
 };
-const STATUS_TEXT = Object.fromEntries(Object.entries(STATUS_TEXT_RAW).map(([k, v]) => [k, withIcons(v)])) as Record<Status["kind"], string>;
+const STATUS_TEXT = Object.fromEntries(Object.entries(STATUS_TEXT_RAW).map(([k, v]) => [k, withIcons(v)])) as Record<
+  Status["kind"],
+  string
+>;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -120,21 +159,33 @@ export class App {
           this.held = true;
           const tile = this.view().pickTile(e.clientX, e.clientY);
           const u = tile && unitAt(this.transport.getState(), tile);
-          if (u) { this.inspectUid = u.uid; this.showHoverCard(u.uid, e.clientX, e.clientY); this.render(); }
+          if (u) {
+            this.inspectUid = u.uid;
+            this.showHoverCard(u.uid, e.clientX, e.clientY);
+            this.render();
+          }
         }, 450);
       });
       const release = (e: PointerEvent, click: boolean) => {
         pointers.delete(e.pointerId);
         clearTimeout(this.holdTimer);
         if (pointers.size > 0) return;
-        if (pinch) { pinch = 0; drag = null; return; }
+        if (pinch) {
+          pinch = 0;
+          drag = null;
+          return;
+        }
         if (click && drag && !drag.moved && !this.held) this.onClick(e.clientX, e.clientY);
         drag = null;
       };
       canvas.addEventListener("pointerup", (e) => release(e, true));
       canvas.addEventListener("pointercancel", (e) => release(e, false));
       canvas.addEventListener("pointerleave", (e) => {
-        if (e.pointerType === "mouse" && !pointers.size) { this.hoverTile = null; this.showHoverCard(null); this.renderBoard(); }
+        if (e.pointerType === "mouse" && !pointers.size) {
+          this.hoverTile = null;
+          this.showHoverCard(null);
+          this.renderBoard();
+        }
       });
       canvas.addEventListener("pointermove", (e) => {
         if (pointers.has(e.pointerId)) {
@@ -155,27 +206,46 @@ export class App {
           }
         }
         const t = this.view().pickTile(e.clientX, e.clientY);
-        if (e.pointerType === "mouse") this.showHoverCard(t && unitAt(this.state(), t) ? unitAt(this.state(), t)!.uid : null, e.clientX, e.clientY);
+        if (e.pointerType === "mouse")
+          this.showHoverCard(t && unitAt(this.state(), t) ? unitAt(this.state(), t)!.uid : null, e.clientX, e.clientY);
         if (t?.x === this.hoverTile?.x && t?.y === this.hoverTile?.y) return;
         this.hoverTile = t;
         if (this.aimingSkill) this.renderBoard();
       });
-      canvas.addEventListener("contextmenu", (e) => { e.preventDefault(); this.back(); });
+      canvas.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        this.back();
+      });
     }
-    window.addEventListener("keydown", (e) => { if (e.key === "Escape") this.back(); });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") this.back();
+    });
 
     $("minimap").addEventListener("click", (e) => {
       const p = this.board.pickMini(e.clientX, e.clientY);
-      if (p) { this.camera = p; this.render(); }
+      if (p) {
+        this.camera = p;
+        this.render();
+      }
     });
     $("end-turn").onclick = this.guard(() => this.endTurn());
-    $("shop").onclick = this.guard(() => { this.shopOpen = !this.shopOpen; this.render(); });
+    $("shop").onclick = this.guard(() => {
+      this.shopOpen = !this.shopOpen;
+      this.render();
+    });
     // ปุ่มเครื่องมือมุมจอ: แผนที่ย่อ / บันทึก / ลิ้นชักข้อมูล
     const toggle = (btn: string, panel: string, after?: () => void) => {
-      $(btn).onclick = () => { $(panel).hidden = !$(panel).hidden; $(btn).classList.toggle("on", !$(panel).hidden); after?.(); this.render(); };
+      $(btn).onclick = () => {
+        $(panel).hidden = !$(panel).hidden;
+        $(btn).classList.toggle("on", !$(panel).hidden);
+        after?.();
+        this.render();
+      };
     };
     // ปุ่มใน index.html ที่มี data-ico → ใส่ไอคอนนำหน้าข้อความเดิม
-    document.querySelectorAll<HTMLElement>("#game [data-ico]").forEach((b) => { if (!b.querySelector("svg")) b.insertAdjacentHTML("afterbegin", ico(b.dataset.ico!)); });
+    document.querySelectorAll<HTMLElement>("#game [data-ico]").forEach((b) => {
+      if (!b.querySelector("svg")) b.insertAdjacentHTML("afterbegin", ico(b.dataset.ico!));
+    });
     // ปุ่มสกิลแบบลัด (แบบแรกตาม Miro: ปุ่มสกิลอยู่บนจอตลอด) · จำค่าไว้ในเครื่อง · ค่าเริ่มต้น = ปิด (ใช้เมนูรอบตัว)
     $("btn-skillbar").classList.toggle("on", this.skillBar);
     $("btn-skillbar").onclick = () => {
@@ -213,10 +283,19 @@ export class App {
       const on = !$("btn-ambient").classList.contains("on");
       localStorage.setItem(AMBIENT_KEY, on ? "1" : "0");
       $("btn-ambient").classList.toggle("on", on);
-      this.boards().forEach((b) => { if ("setAmbient" in b) b.setAmbient(on); });
+      this.boards().forEach((b) => {
+        if ("setAmbient" in b) b.setAmbient(on);
+      });
     };
-    toggle("btn-info", "drawer", () => { if ($("drawer").hidden) this.shopOpen = false; });
-    $("drawer-close").onclick = () => { $("drawer").hidden = true; $("btn-info").classList.remove("on"); this.shopOpen = false; this.render(); };
+    toggle("btn-info", "drawer", () => {
+      if ($("drawer").hidden) this.shopOpen = false;
+    });
+    $("drawer-close").onclick = () => {
+      $("drawer").hidden = true;
+      $("btn-info").classList.remove("on");
+      this.shopOpen = false;
+      this.render();
+    };
     // ปุ่มที่กดแล้วไม่ค้างโฟกัส (กัน Enter/Space ค้างแล้วกดซ้ำรัว ๆ)
     document.addEventListener("click", (e) => {
       if ((e.target as HTMLElement).closest("#game button")) (document.activeElement as HTMLElement | null)?.blur();
@@ -229,7 +308,11 @@ export class App {
       after?.();
       this.render();
     });
-    transport.onError((reason) => { this.afterResult = null; this.message = reason; this.render(); });
+    transport.onError((reason) => {
+      this.afterResult = null;
+      this.message = reason;
+      this.render();
+    });
     this.render();
   }
 
@@ -247,18 +330,31 @@ export class App {
     };
   }
 
-  private state() { return this.transport.getState(); }
-  private viewer() { return this.transport.viewerTeam(); }
-  private unit(uid: string | null) { return uid ? this.state().units.find((u) => u.uid === uid) : undefined; }
-  private selected() { return this.unit(this.selectedUid); }
-  private nameOf(u: Unit) { return CHARACTERS[u.defId].name; }
+  private state() {
+    return this.transport.getState();
+  }
+  private viewer() {
+    return this.transport.viewerTeam();
+  }
+  private unit(uid: string | null) {
+    return uid ? this.state().units.find((u) => u.uid === uid) : undefined;
+  }
+  private selected() {
+    return this.unit(this.selectedUid);
+  }
+  private nameOf(u: Unit) {
+    return CHARACTERS[u.defId].name;
+  }
 
   /** ส่งคำสั่ง · after = ทำต่อเมื่อคำสั่งสำเร็จ (ตอนได้ state ใหม่) */
   private send(cmd: Parameters<Transport["send"]>[0], after?: () => void): void {
     this.message = "";
     this.afterResult = after ?? null;
     const err = this.transport.send(cmd);
-    if (err) { this.afterResult = null; this.message = err; }
+    if (err) {
+      this.afterResult = null;
+      this.message = err;
+    }
   }
 
   /** ส่งคำสั่งที่เป็น action แล้วปรับโหมดเมื่อได้ผล */
@@ -309,8 +405,15 @@ export class App {
     this.use3d = use3d;
     if (use3d && !this.board3d) {
       import("./BoardView3D")
-        .then((m) => { this.board3d = new m.BoardView3D($<HTMLCanvasElement>("board3d"), () => this.renderBoard()); this.setView(this.use3d); })
-        .catch((err) => { console.error(err); this.message = "เครื่องนี้เปิดกระดาน 3D ไม่ได้ ใช้ 2D แทน"; this.setView(false); });
+        .then((m) => {
+          this.board3d = new m.BoardView3D($<HTMLCanvasElement>("board3d"), () => this.renderBoard());
+          this.setView(this.use3d);
+        })
+        .catch((err) => {
+          console.error(err);
+          this.message = "เครื่องนี้เปิดกระดาน 3D ไม่ได้ ใช้ 2D แทน";
+          this.setView(false);
+        });
     }
     // ระหว่างรอโหลด 3D ไม่โชว์ 2D แทน (เคยทำให้จอแวบเป็น 2D)
     $("board").hidden = use3d;
@@ -352,13 +455,25 @@ export class App {
     this.lastTurnKey = this.turnKey();
     this.inspectUid = null;
     this.counterUid = null;
-    if (!this.myTurn()) { this.selectedUid = null; this.camera = null; this.aimingSkill = null; this.shopOpen = false; this.setMenu(null); return; }
+    if (!this.myTurn()) {
+      this.selectedUid = null;
+      this.camera = null;
+      this.aimingSkill = null;
+      this.shopOpen = false;
+      this.setMenu(null);
+      return;
+    }
     const mine = (u: Unit) => this.transport.controls(u.uid);
     const deploy = this.nextToDeploy();
-    const first = (deploy && mine(deploy) ? deploy : undefined)
-      ?? s.units.find((u) => isPending(s, u) && u.pos && mine(u)) ?? s.units.find((u) => isPending(s, u) && mine(u));
+    const first =
+      (deploy && mine(deploy) ? deploy : undefined) ??
+      s.units.find((u) => isPending(s, u) && u.pos && mine(u)) ??
+      s.units.find((u) => isPending(s, u) && mine(u));
     if (first) this.select(first);
-    else { this.selectedUid = null; this.camera = null; }
+    else {
+      this.selectedUid = null;
+      this.camera = null;
+    }
   }
 
   /** เล่นเอฟเฟกต์ตาม event ที่ได้จากกฎ */
@@ -372,7 +487,9 @@ export class App {
         const land = moved?.type === "moved" ? moved.to : undefined;
         // ตัวที่โดนสกิลนี้ (ถึง event สกิลถัดไป) · เมซูติด Ult = งูตาแดง
         const next = events.findIndex((x, j) => j > i && x.type === "skillCast");
-        const hits = events.slice(i + 1, next < 0 ? undefined : next).flatMap((x) => (x.type === "damaged" ? [x.at] : []));
+        const hits = events
+          .slice(i + 1, next < 0 ? undefined : next)
+          .flatMap((x) => (x.type === "damaged" ? [x.at] : []));
         const frenzy = !!caster?.statuses.some((x) => x.kind === "mesuFrenzy");
         this.boards().forEach((b) => {
           if ("skillFx" in b && b.skillFx(e, land, { hits, frenzy })) return;
@@ -384,16 +501,29 @@ export class App {
         // ระยะ 3+ = ยิง · ต่ำกว่า = พุ่งเข้าไปฟัน (Harm ยืดหด ยืดแขนชก)
         const ranged = u ? CHARACTERS[u.defId].range >= 3 : false;
         // ท่าตีปกติประจำตัว · เมซูติด Ult = หัวงูงับ
-        const style: HitStyle = u?.defId === "mesu" && u.statuses.some((x) => x.kind === "mesuFrenzy") ? "bite" : u?.defId === "titanKay" && u.statuses.some((x) => x.kind === "kayRage") ? "firewhip" : HIT_STYLE[u?.defId ?? ""] ?? "bolt";
-        this.boards().forEach((b) => { if ("attackFx" in b) b.attackFx(e, color, ranged, style, u ? stats(u).range : 1); });
+        const style: HitStyle =
+          u?.defId === "mesu" && u.statuses.some((x) => x.kind === "mesuFrenzy")
+            ? "bite"
+            : u?.defId === "titanKay" && u.statuses.some((x) => x.kind === "kayRage")
+              ? "firewhip"
+              : (HIT_STYLE[u?.defId ?? ""] ?? "bolt");
+        this.boards().forEach((b) => {
+          if ("attackFx" in b) b.attackFx(e, color, ranged, style, u ? stats(u).range : 1);
+        });
       } else if (e.type === "damaged") {
-        this.boards().forEach((b) => b.floatText(e.at, `-${e.amount}${e.crit ? "!" : ""}`, e.crit ? "#f77f00" : "#d62828", e.crit ? 20 : 16));
+        this.boards().forEach((b) =>
+          b.floatText(e.at, `-${e.amount}${e.crit ? "!" : ""}`, e.crit ? "#f77f00" : "#d62828", e.crit ? 20 : 16),
+        );
       } else if (e.type === "ringHit") {
-        this.boards().forEach((b) => { if ("ringHitFx" in b) b.ringHitFx(e.at); else b.flash([e.at], "#ffc533"); });
+        this.boards().forEach((b) => {
+          if ("ringHitFx" in b) b.ringHitFx(e.at);
+          else b.flash([e.at], "#ffc533");
+        });
       } else if (e.type === "healed") {
         this.boards().forEach((b) => b.floatText(e.at, `+${e.amount}`, "#2a9d8f"));
       } else if (e.type === "turnStarted") {
-        for (const u of s.units) if (u.pos && u.team !== "N") this.boards().forEach((b) => b.floatText(u.pos!, "+1 มานา", "#3a86ff", 13));
+        for (const u of s.units)
+          if (u.pos && u.team !== "N") this.boards().forEach((b) => b.floatText(u.pos!, "+1 มานา", "#3a86ff", 13));
       } else if (e.type === "towerDamaged") {
         this.boards().forEach((b) => b.floatText(s.towers[e.team].pos, `-${e.amount}`, "#d62828"));
       }
@@ -463,7 +593,10 @@ export class App {
         if (this.aimTarget && samePos(this.aimTarget, tile)) return this.confirmSkill();
         this.aimTarget = tile;
         this.message = "กดช่องเดิมอีกครั้งเพื่อใช้สกิล";
-      } else if (!skill.targets && (samePos(tile, sel.pos!) || skillArea(s, sel, skill).some((p) => samePos(p, tile)))) {
+      } else if (
+        !skill.targets &&
+        (samePos(tile, sel.pos!) || skillArea(s, sel, skill).some((p) => samePos(p, tile)))
+      ) {
         return this.confirmSkill();
       } else {
         this.message = skill.targets ? "กดช่องสีม่วง · คลิกขวา/Esc = ยกเลิก" : "กดในพื้นที่สกิลเพื่อใช้ · คลิกขวา/Esc = ยกเลิก";
@@ -489,16 +622,28 @@ export class App {
     }
     this.setMenu(null);
 
-    if (sel && this.mode === "act" && !clicked && canDoAction(s, sel, "move") && reachableTiles(s, sel).some((p) => samePos(p, tile))) {
+    if (
+      sel &&
+      this.mode === "act" &&
+      !clicked &&
+      canDoAction(s, sel, "move") &&
+      reachableTiles(s, sel).some((p) => samePos(p, tile))
+    ) {
       return this.sendAction({ type: "move", uid: sel.uid, to: tile });
     }
     if (sel && canDoAction(s, sel, "attack")) {
       const tower = towerAt(s, tile);
-      if (tower && tower.team !== sel.team && attackableTower(s, sel)) return this.sendAction({ type: "attackTower", uid: sel.uid, tower: tower.team });
-      if (clicked && attackableTargets(s, sel).includes(clicked)) return this.sendAction({ type: "attack", uid: sel.uid, targetUid: clicked.uid });
+      if (tower && tower.team !== sel.team && attackableTower(s, sel))
+        return this.sendAction({ type: "attackTower", uid: sel.uid, tower: tower.team });
+      if (clicked && attackableTargets(s, sel).includes(clicked))
+        return this.sendAction({ type: "attack", uid: sel.uid, targetUid: clicked.uid });
     }
-    if (this.mode === "attack") { this.mode = "act"; this.message = ""; } // กดที่อื่นตอนเล็งตี = ยกเลิก
-    if (clicked) this.inspectUid = clicked.uid; // คลิกตัวอื่น = ดูข้อมูล
+    if (this.mode === "attack") {
+      this.mode = "act";
+      this.message = "";
+    } // กดที่อื่นตอนเล็งตี = ยกเลิก
+    if (clicked)
+      this.inspectUid = clicked.uid; // คลิกตัวอื่น = ดูข้อมูล
     else if (sel && this.mode === "plant") this.mode = "act"; // กดที่อื่นระหว่างวางเมล็ด = กลับไปเดิน/ตี
     this.render();
   }
@@ -517,7 +662,7 @@ export class App {
   /** จุดที่กล้องมองอยู่ตอนนี้ */
   private currentCam(): Pos {
     const s = this.state();
-    const watch = this.myTurn() ? undefined : this.unit(s.activeUid)?.pos ?? undefined;
+    const watch = this.myTurn() ? undefined : (this.unit(s.activeUid)?.pos ?? undefined);
     return this.camera ?? this.selected()?.pos ?? watch ?? s.towers[this.viewer()].pos;
   }
 
@@ -539,7 +684,11 @@ export class App {
   private setMenu(m: Menu): void {
     this.menu = m;
     cancelAnimationFrame(this.menuRaf);
-    if (!m) { const el = document.getElementById("radial"); if (el) el.hidden = true; return; }
+    if (!m) {
+      const el = document.getElementById("radial");
+      if (el) el.hidden = true;
+      return;
+    }
     const follow = () => {
       this.placeMenu();
       if (this.menu) this.menuRaf = requestAnimationFrame(follow);
@@ -550,9 +699,19 @@ export class App {
   /** ปุ่มย้อน (↩ / คลิกขวา / Esc): ยกเลิกสกิล → ปิดรายการสกิล → ปิดเมนู */
   private back(): void {
     if (this.aimingSkill) return this.cancelSkill();
-    if (this.menu === "skills") { this.setMenu("main"); return this.render(); }
-    if (this.menu) { this.setMenu(null); return this.render(); }
-    if (this.mode === "plant" || this.mode === "attack") { this.mode = "act"; this.message = ""; this.render(); }
+    if (this.menu === "skills") {
+      this.setMenu("main");
+      return this.render();
+    }
+    if (this.menu) {
+      this.setMenu(null);
+      return this.render();
+    }
+    if (this.mode === "plant" || this.mode === "attack") {
+      this.mode = "act";
+      this.message = "";
+      this.render();
+    }
   }
 
   /** ปุ่มตีธรรมดา: ทำไมกดไม่ได้ (undefined = กดได้) */
@@ -581,7 +740,10 @@ export class App {
     const why = this.attackBlocked(sel);
     const st = stats(sel);
     const name = cls === "sb-btn" ? `<span class="sb-name">ตีธรรมดา</span>` : "ตีธรรมดา";
-    const info = cls === "sb-btn" ? `<span class="sb-short">ดาเมจ ${st.atk} · ระยะ ${st.range}</span>` : `<span class="r-short">ดาเมจ ${st.atk} · ระยะ ${st.range}</span>`;
+    const info =
+      cls === "sb-btn"
+        ? `<span class="sb-short">ดาเมจ ${st.atk} · ระยะ ${st.range}</span>`
+        : `<span class="r-short">ดาเมจ ${st.atk} · ระยะ ${st.range}</span>`;
     return `<button class="${cls} ${this.mode === "attack" ? "aiming" : ""}" data-attack ${why ? "disabled" : ""} title="${why ?? "ตีศัตรูในระยะ 1 ครั้ง"}">
       <b>${ico("attack")}</b> ${name} ${info}<small>ไม่ใช้มานา${why ? ` · ${why}` : ""}</small></button>`;
   }
@@ -632,7 +794,10 @@ export class App {
     const sel = this.selected();
     const skill = sel && this.aimingSkill ? findSkill(sel.defId, this.aimingSkill) : undefined;
     if (!sel || !skill) return;
-    if (skill.targets && !this.aimTarget) { this.message = "ยังไม่ได้เลือกเป้า"; return this.render(); }
+    if (skill.targets && !this.aimTarget) {
+      this.message = "ยังไม่ได้เลือกเป้า";
+      return this.render();
+    }
     const cmd = { type: "skill" as const, uid: sel.uid, skillId: skill.id, target: this.aimTarget ?? undefined };
     this.aimingSkill = null;
     this.aimTarget = null;
@@ -648,7 +813,10 @@ export class App {
   private cancelSkill(): void {
     if (!this.aimingSkill) return;
     this.aimingSkill = null;
-    if (this.counterUid) { this.counterUid = null; this.selectedUid = null; }
+    if (this.counterUid) {
+      this.counterUid = null;
+      this.selectedUid = null;
+    }
     this.aimTarget = null;
     this.message = "";
     this.render();
@@ -692,24 +860,48 @@ export class App {
       $(id).classList.toggle("folded", shut);
       return `<span class="fold" title="${shut ? "เปิดหลอดเลือด" : "พับเก็บ"}">${shut ? "▸" : "▾"}</span>`;
     };
-    $("team").innerHTML = `<h4 data-fold="team">${fold("team")} ทีมเรา (ฝั่ง ${viewer}) · ป้อม ${s.towers[viewer].hp}</h4>` +
-      s.units.filter((u) => u.team === viewer).map((u) => this.hpRow(u, u.uid === this.selectedUid)).join("");
-    $("enemy").innerHTML = `<h4 data-fold="enemy">${fold("enemy")} ศัตรู (ฝั่ง ${enemy}) · ป้อม ${s.towers[enemy].hp}</h4>` +
-      s.units.filter((u) => u.team === enemy).map((u) => this.hpRow(u, u.uid === this.inspectUid)).join("") +
+    $("team").innerHTML =
+      `<h4 data-fold="team">${fold("team")} ทีมเรา (ฝั่ง ${viewer}) · ป้อม ${s.towers[viewer].hp}</h4>` +
+      s.units
+        .filter((u) => u.team === viewer)
+        .map((u) => this.hpRow(u, u.uid === this.selectedUid))
+        .join("");
+    $("enemy").innerHTML =
+      `<h4 data-fold="enemy">${fold("enemy")} ศัตรู (ฝั่ง ${enemy}) · ป้อม ${s.towers[enemy].hp}</h4>` +
+      s.units
+        .filter((u) => u.team === enemy)
+        .map((u) => this.hpRow(u, u.uid === this.inspectUid))
+        .join("") +
       this.inspectCard();
     for (const id of ["team", "enemy"] as const) {
       const h = $(id).querySelector<HTMLElement>("[data-fold]");
-      if (h) h.onclick = () => {
-        localStorage.setItem(`js-fold-${id}`, $(id).classList.contains("folded") ? "0" : "1");
-        this.render();
-      };
+      if (h)
+        h.onclick = () => {
+          localStorage.setItem(`js-fold-${id}`, $(id).classList.contains("folded") ? "0" : "1");
+          this.render();
+        };
     }
-    $("team").querySelectorAll<HTMLElement>("[data-uid]").forEach((el) => {
-      el.onclick = () => { const u = this.unit(el.dataset.uid!); if (u && (u.pos || u.awaitingDeploy) && this.controls(u)) { this.select(u); this.render(); } };
-    });
-    $("enemy").querySelectorAll<HTMLElement>("[data-uid]").forEach((el) => {
-      el.onclick = () => { this.inspectUid = el.dataset.uid!; const u = this.unit(this.inspectUid); if (u?.pos) this.camera = u.pos; this.render(); };
-    });
+    $("team")
+      .querySelectorAll<HTMLElement>("[data-uid]")
+      .forEach((el) => {
+        el.onclick = () => {
+          const u = this.unit(el.dataset.uid!);
+          if (u && (u.pos || u.awaitingDeploy) && this.controls(u)) {
+            this.select(u);
+            this.render();
+          }
+        };
+      });
+    $("enemy")
+      .querySelectorAll<HTMLElement>("[data-uid]")
+      .forEach((el) => {
+        el.onclick = () => {
+          this.inspectUid = el.dataset.uid!;
+          const u = this.unit(this.inspectUid);
+          if (u?.pos) this.camera = u.pos;
+          this.render();
+        };
+      });
 
     $("unit").innerHTML = sel ? this.unitStats(sel) : `<small>เลือกตัวละคร</small>`;
 
@@ -720,58 +912,90 @@ export class App {
       sel && sel.pos && isPending(s, sel) && `${ico("tap")} กดตัวเองซ้ำ = เมนู (สกิล / ไอเทม / จบตา)`,
       this.mode === "plant" && `${ico("seed")} กดช่องที่มีรูปเมล็ด = วาง (${sel?.stacks.seeds ?? 0}) · คลิกขวา = ข้าม`,
     ].filter(Boolean);
-    $("actions").innerHTML = this.myTurn() && sel ? `<div class="tips">${tips.map((t) => `<div>${t}</div>`).join("")}</div>` : this.counterButtons();
-    $("actions").querySelectorAll<HTMLButtonElement>("[data-counter]").forEach((b) => {
-      b.onclick = () => this.startCounter(b.dataset.counter!, b.dataset.skill!);
-    });
+    $("actions").innerHTML =
+      this.myTurn() && sel
+        ? `<div class="tips">${tips.map((t) => `<div>${t}</div>`).join("")}</div>`
+        : this.counterButtons();
+    $("actions")
+      .querySelectorAll<HTMLButtonElement>("[data-counter]")
+      .forEach((b) => {
+        b.onclick = () => this.startCounter(b.dataset.counter!, b.dataset.skill!);
+      });
     this.renderSkillBar();
     const acting = this.actingUnit();
     $("end-turn").textContent = acting ? `จบตา: ${this.nameOf(acting)}` : "End turn";
 
     const aimSkill = sel && this.aimingSkill ? findSkill(sel.defId, this.aimingSkill) : undefined;
-    $("confirm").innerHTML = aimSkill ? `
+    $("confirm").innerHTML = aimSkill
+      ? `
       <span>${ico("skill")} <b>${aimSkill.name}</b>${aimSkill.targets ? (this.aimTarget ? " · กดช่องเดิมซ้ำ หรือปุ่มใช้สกิล" : " · เลือกช่องสีม่วง") : ""}</span>
       <button id="skill-ok" class="primary" ${aimSkill.targets && !this.aimTarget ? "disabled" : ""}>${ico("check")} ใช้สกิล</button>
-      <button id="skill-cancel">${ico("close")} ยกเลิก</button>` : "";
+      <button id="skill-cancel">${ico("close")} ยกเลิก</button>`
+      : "";
     $("confirm").hidden = !aimSkill;
     if (aimSkill) {
       $("skill-ok").onclick = () => this.confirmSkill();
       $("skill-cancel").onclick = () => this.cancelSkill();
     }
 
-    $("buffs").innerHTML = (sel ? this.stackChips(sel) : "") + (sel && sel.statuses.length
-      ? this.statusChips(sel)
-      : `<small class="muted">ไม่มีบัฟ/ดีบัฟ</small>`);
+    $("buffs").innerHTML =
+      (sel ? this.stackChips(sel) : "") +
+      (sel && sel.statuses.length ? this.statusChips(sel) : `<small class="muted">ไม่มีบัฟ/ดีบัฟ</small>`);
     if (sel?.awaitingDeploy && sel.team === s.activeTeam) {
-      $("buffs").innerHTML = `<span class="status deploy">${ico("pin")} เลือกช่องสีเขียวหน้าป้อมเพื่อให้ ${this.nameOf(sel)} ลงกระดาน</span>`;
+      $("buffs").innerHTML =
+        `<span class="status deploy">${ico("pin")} เลือกช่องสีเขียวหน้าป้อมเพื่อให้ ${this.nameOf(sel)} ลงกระดาน</span>`;
     }
     const left = sel ? RULES.actionsPerTurn - sel.actionsUsed.length : 0;
-    $("acts").innerHTML = `Act's left: <b>${left}</b>${sel?.actionsUsed.length ? ` <small>(ใช้: ${sel.actionsUsed.join(", ")})</small>` : ""}`;
+    $("acts").innerHTML =
+      `Act's left: <b>${left}</b>${sel?.actionsUsed.length ? ` <small>(ใช้: ${sel.actionsUsed.join(", ")})</small>` : ""}`;
     // พลัง zuse (patch v0.2): กดใช้ได้ในตาของเรา ไม่เสีย action
     const charge = s.zuseCharge?.[viewer];
     if (charge != null && this.myTurn()) {
       $("acts").innerHTML += `<div class="zuse">${ico("zuse")} พลัง zuse (ใช้ได้ถึงรอบ ${charge}) กันป้อม:
         ${LANE_NAMES.map((n, i) => `<button data-zuse="${i}">${n}</button>`).join("")}</div>`;
-      $("acts").querySelectorAll<HTMLButtonElement>("[data-zuse]").forEach((b) => {
-        b.onclick = () => { this.send({ type: "zuseShield", lane: Number(b.dataset.zuse) as 0 | 1 | 2 }); this.render(); };
-      });
+      $("acts")
+        .querySelectorAll<HTMLButtonElement>("[data-zuse]")
+        .forEach((b) => {
+          b.onclick = () => {
+            this.send({ type: "zuseShield", lane: Number(b.dataset.zuse) as 0 | 1 | 2 });
+            this.render();
+          };
+        });
     }
 
     $("shop").classList.toggle("on", this.shopOpen);
     $("btn-shop").classList.toggle("on", this.shopOpen && !$("drawer").hidden);
     $<HTMLButtonElement>("shop").disabled = !sel;
     $("skills").innerHTML = !sel ? "" : this.shopOpen ? this.shopPanel(sel) : this.skillList(sel);
-    $("skills").querySelectorAll<HTMLButtonElement>("[data-skill]").forEach((b) => {
-      b.onclick = () => this.onSkill(b.dataset.skill!);
-      b.onmouseenter = () => { this.hoverSkill = b.dataset.skill!; this.renderBoard(); };
-      b.onmouseleave = () => { this.hoverSkill = null; this.renderBoard(); };
-    });
-    $("skills").querySelectorAll<HTMLButtonElement>("[data-buy]").forEach((b) => {
-      b.onclick = () => { this.send({ type: "buy", uid: sel!.uid, itemId: b.dataset.buy! }); this.render(); };
-    });
-    $("skills").querySelectorAll<HTMLButtonElement>("[data-sell]").forEach((b) => {
-      b.onclick = () => { this.send({ type: "sell", uid: sel!.uid, index: Number(b.dataset.sell) }); this.render(); };
-    });
+    $("skills")
+      .querySelectorAll<HTMLButtonElement>("[data-skill]")
+      .forEach((b) => {
+        b.onclick = () => this.onSkill(b.dataset.skill!);
+        b.onmouseenter = () => {
+          this.hoverSkill = b.dataset.skill!;
+          this.renderBoard();
+        };
+        b.onmouseleave = () => {
+          this.hoverSkill = null;
+          this.renderBoard();
+        };
+      });
+    $("skills")
+      .querySelectorAll<HTMLButtonElement>("[data-buy]")
+      .forEach((b) => {
+        b.onclick = () => {
+          this.send({ type: "buy", uid: sel!.uid, itemId: b.dataset.buy! });
+          this.render();
+        };
+      });
+    $("skills")
+      .querySelectorAll<HTMLButtonElement>("[data-sell]")
+      .forEach((b) => {
+        b.onclick = () => {
+          this.send({ type: "sell", uid: sel!.uid, index: Number(b.dataset.sell) });
+          this.render();
+        };
+      });
     $("msg").textContent = this.message;
     $<HTMLButtonElement>("end-turn").disabled = !this.myTurn();
     if (!this.myTurn() && !s.winner) {
@@ -779,7 +1003,10 @@ export class App {
     }
     this.tickTimer();
 
-    $("log").innerHTML = s.log.slice(-8).map((l) => `<div>${withIcons(l)}</div>`).join("");
+    $("log").innerHTML = s.log
+      .slice(-8)
+      .map((l) => `<div>${withIcons(l)}</div>`)
+      .join("");
     this.renderMenu();
     if (this.hoverUid) this.showHoverCard(this.hoverUid);
   }
@@ -791,16 +1018,22 @@ export class App {
     const sel = this.selected();
     const show = this.skillBar && this.myTurn() && !!sel && !!sel.pos && isPending(s, sel);
     el.hidden = !show;
-    if (!show || !sel) { el.innerHTML = ""; return; }
+    if (!show || !sel) {
+      el.innerHTML = "";
+      return;
+    }
     const kit = KITS[sel.defId];
-    const rows = [this.attackButtonHtml(sel, "sb-btn"), ...(kit?.skills ?? []).map((sk, i) => {
-      const why = skillBlocked(s, sel, sk);
-      const cd = sel.cooldowns[cdKeyOf(sk)] ?? 0;
-      return `<button class="sb-btn ${this.aimingSkill === sk.id ? "aiming" : ""}" data-skill="${sk.id}" ${why ? "disabled" : ""} title="${why ?? sk.desc}">
+    const rows = [
+      this.attackButtonHtml(sel, "sb-btn"),
+      ...(kit?.skills ?? []).map((sk, i) => {
+        const why = skillBlocked(s, sel, sk);
+        const cd = sel.cooldowns[cdKeyOf(sk)] ?? 0;
+        return `<button class="sb-btn ${this.aimingSkill === sk.id ? "aiming" : ""}" data-skill="${sk.id}" ${why ? "disabled" : ""} title="${why ?? sk.desc}">
         <b>${skillLabel(sk, i)}</b> <span class="sb-name">${sk.name}</span>
         ${sk.short ? `<span class="sb-short">${sk.short}</span>` : ""}
         <small>${ico("mana")}${skillMana(sel, sk)}${cd ? ` · ${ico("cooldown")}${cd}` : ""}</small></button>`;
-    })];
+      }),
+    ];
     if (sel.defId === "godGenerator") {
       const n = plantTiles(s, sel).length;
       rows.push(`<button class="sb-btn" data-plant ${n ? "" : "disabled"}>${ico("seed")} <span class="sb-name">วางเมล็ด</span>
@@ -809,11 +1042,27 @@ export class App {
     el.innerHTML = rows.join("");
     el.querySelectorAll<HTMLButtonElement>("[data-skill]").forEach((b) => {
       b.onclick = this.guard(() => this.onSkill(b.dataset.skill!));
-      b.onmouseenter = () => { this.hoverSkill = b.dataset.skill!; this.renderBoard(); };
-      b.onmouseleave = () => { this.hoverSkill = null; this.renderBoard(); };
+      b.onmouseenter = () => {
+        this.hoverSkill = b.dataset.skill!;
+        this.renderBoard();
+      };
+      b.onmouseleave = () => {
+        this.hoverSkill = null;
+        this.renderBoard();
+      };
     });
-    el.querySelector<HTMLButtonElement>("[data-plant]")?.addEventListener("click", this.guard(() => { this.setMenu(null); this.mode = "plant"; this.render(); }));
-    el.querySelector<HTMLButtonElement>("[data-attack]")?.addEventListener("click", this.guard(() => this.onAttackButton()));
+    el.querySelector<HTMLButtonElement>("[data-plant]")?.addEventListener(
+      "click",
+      this.guard(() => {
+        this.setMenu(null);
+        this.mode = "plant";
+        this.render();
+      }),
+    );
+    el.querySelector<HTMLButtonElement>("[data-attack]")?.addEventListener(
+      "click",
+      this.guard(() => this.onAttackButton()),
+    );
   }
 
   // ---------- เมนูรอบตัว + การ์ดตอนชี้ ----------
@@ -827,7 +1076,10 @@ export class App {
     }
     const s = this.state();
     const sel = this.selected();
-    if (!this.menu || !sel?.pos || !this.myTurn()) { el.hidden = true; return; }
+    if (!this.menu || !sel?.pos || !this.myTurn()) {
+      el.hidden = true;
+      return;
+    }
     const canSkill = isPending(s, sel);
     if (this.menu === "main") {
       el.className = "radial";
@@ -839,17 +1091,22 @@ export class App {
     } else {
       el.className = "radial list";
       const kit = KITS[sel.defId];
-      const rows = [this.attackButtonHtml(sel, "r-row"), ...(kit?.skills ?? []).map((sk, i) => {
-        const why = skillBlocked(s, sel, sk);
-        const cd = sel.cooldowns[cdKeyOf(sk)] ?? 0;
-        return `<button class="r-row" data-skill="${sk.id}" ${why ? "disabled" : ""} title="${why ?? sk.desc}">
+      const rows = [
+        this.attackButtonHtml(sel, "r-row"),
+        ...(kit?.skills ?? []).map((sk, i) => {
+          const why = skillBlocked(s, sel, sk);
+          const cd = sel.cooldowns[cdKeyOf(sk)] ?? 0;
+          return `<button class="r-row" data-skill="${sk.id}" ${why ? "disabled" : ""} title="${why ?? sk.desc}">
           <b>${skillLabel(sk, i)}</b> ${sk.name}
           ${sk.short ? `<span class="r-short">${sk.short}</span>` : ""}
           <small>${ico("mana")}${skillMana(sel, sk)}${cd ? ` · ${ico("cooldown")}${cd}` : ""}${why ? ` · ${why}` : ""}</small></button>`;
-      })];
+        }),
+      ];
       if (sel.defId === "godGenerator") {
         const n = plantTiles(s, sel).length;
-        rows.push(`<button class="r-row" data-m="plant" ${n ? "" : "disabled"}>${ico("seed")} วางเมล็ด <small>เหลือ ${sel.stacks.seeds ?? 0}${n ? "" : " · ต้องเดินก่อน"}</small></button>`);
+        rows.push(
+          `<button class="r-row" data-m="plant" ${n ? "" : "disabled"}>${ico("seed")} วางเมล็ด <small>เหลือ ${sel.stacks.seeds ?? 0}${n ? "" : " · ต้องเดินก่อน"}</small></button>`,
+        );
       }
       el.innerHTML = `<div class="r-head">${ico("mana")} มานา ${sel.mana}</div>${rows.join("")}<button class="r-row r-back" data-m="back">${ico("back")} กลับ</button>`;
     }
@@ -857,19 +1114,38 @@ export class App {
     el.querySelectorAll<HTMLButtonElement>("[data-m]").forEach((b) => {
       b.onclick = this.guard(() => {
         const m = b.dataset.m;
-        if (m === "skills") { this.setMenu("skills"); this.render(); }
-        else if (m === "item") { this.setMenu(null); this.shopOpen = true; $("drawer").hidden = false; $("btn-info").classList.add("on"); this.render(); }
-        else if (m === "end") this.endTurn();
-        else if (m === "plant") { this.setMenu(null); this.mode = "plant"; this.render(); }
-        else this.back();
+        if (m === "skills") {
+          this.setMenu("skills");
+          this.render();
+        } else if (m === "item") {
+          this.setMenu(null);
+          this.shopOpen = true;
+          $("drawer").hidden = false;
+          $("btn-info").classList.add("on");
+          this.render();
+        } else if (m === "end") this.endTurn();
+        else if (m === "plant") {
+          this.setMenu(null);
+          this.mode = "plant";
+          this.render();
+        } else this.back();
       });
     });
     el.querySelectorAll<HTMLButtonElement>("[data-skill]").forEach((b) => {
       b.onclick = this.guard(() => this.onSkill(b.dataset.skill!));
-      b.onmouseenter = () => { this.hoverSkill = b.dataset.skill!; this.renderBoard(); };
-      b.onmouseleave = () => { this.hoverSkill = null; this.renderBoard(); };
+      b.onmouseenter = () => {
+        this.hoverSkill = b.dataset.skill!;
+        this.renderBoard();
+      };
+      b.onmouseleave = () => {
+        this.hoverSkill = null;
+        this.renderBoard();
+      };
     });
-    el.querySelector<HTMLButtonElement>("[data-attack]")?.addEventListener("click", this.guard(() => this.onAttackButton()));
+    el.querySelector<HTMLButtonElement>("[data-attack]")?.addEventListener(
+      "click",
+      this.guard(() => this.onAttackButton()),
+    );
     this.placeMenu();
   }
 
@@ -878,7 +1154,10 @@ export class App {
     const sel = this.selected();
     if (!el || !this.menu || !sel?.pos) return;
     const p = this.view().screenOf(sel.pos);
-    if (!p) { el.style.visibility = "hidden"; return; }
+    if (!p) {
+      el.style.visibility = "hidden";
+      return;
+    }
     el.style.visibility = "visible";
     el.style.left = `${p.x}px`;
     el.style.top = `${p.y}px`;
@@ -886,7 +1165,10 @@ export class App {
     if (el.classList.contains("list")) {
       el.classList.remove("below");
       let r = el.getBoundingClientRect();
-      if (r.top < 8) { el.classList.add("below"); r = el.getBoundingClientRect(); }
+      if (r.top < 8) {
+        el.classList.add("below");
+        r = el.getBoundingClientRect();
+      }
       const shift = r.left < 8 ? 8 - r.left : r.right > innerWidth - 8 ? innerWidth - 8 - r.right : 0;
       if (shift) el.style.left = `${p.x + shift}px`;
     }
@@ -901,7 +1183,11 @@ export class App {
       document.body.appendChild(el);
     }
     const u = this.unit(uid);
-    if (!u || !u.pos || this.menu) { this.hoverUid = null; el.hidden = true; return; }
+    if (!u || !u.pos || this.menu) {
+      this.hoverUid = null;
+      el.hidden = true;
+      return;
+    }
     if (uid !== this.hoverUid || x === undefined) {
       const def = CHARACTERS[u.defId];
       const st = stats(u);
@@ -930,7 +1216,10 @@ export class App {
     const el = document.getElementById("turn-timer");
     if (!el) return;
     const until = this.transport.deadline();
-    if (until === null) { el.textContent = ""; return; }
+    if (until === null) {
+      el.textContent = "";
+      return;
+    }
     const sec = Math.max(0, Math.ceil((until - Date.now()) / 1000));
     el.innerHTML = `${ico("cooldown")} ${sec} วิ`;
     el.classList.toggle("low", sec <= 10);
@@ -947,8 +1236,18 @@ export class App {
     const pct = Math.max(0, (u.hp / u.maxHp) * 100);
     const s = this.state();
     const mark = s.activeUid === u.uid ? ico("play") + " " : s.acted.includes(u.uid) ? ico("check") + " " : "";
-    const mate = this.transport.hasTeammate() && u.team === this.viewer() && !this.transport.controls(u.uid) ? `<small class="muted">(เพื่อน)</small> ` : "";
-    const status = mark + mate + (u.pos ? `${u.hp}/${u.maxHp}${shieldOf(u) ? ` <b class="shield-num">${ico("shield")}+${shieldOf(u)}</b>` : ""}` : u.awaitingDeploy ? `${ico("pin")} รอเลือกช่องเกิด` : `ตาย · เกิดใน ${u.respawnIn}`);
+    const mate =
+      this.transport.hasTeammate() && u.team === this.viewer() && !this.transport.controls(u.uid)
+        ? `<small class="muted">(เพื่อน)</small> `
+        : "";
+    const status =
+      mark +
+      mate +
+      (u.pos
+        ? `${u.hp}/${u.maxHp}${shieldOf(u) ? ` <b class="shield-num">${ico("shield")}+${shieldOf(u)}</b>` : ""}`
+        : u.awaitingDeploy
+          ? `${ico("pin")} รอเลือกช่องเกิด`
+          : `ตาย · เกิดใน ${u.respawnIn}`);
     return `
       <div class="hp-row ${active ? "active" : ""} ${u.pos ? "" : "dead"} ${s.acted.includes(u.uid) ? "done" : ""}" data-uid="${u.uid}" title="${s.acted.includes(u.uid) ? "เล่นไปแล้วในรอบนี้" : ""}">
         <div class="avatar" style="background:${def.color}">${def.art ? `<img src="${def.art}" alt="">` : def.name.slice(0, 2)}</div>
@@ -996,20 +1295,34 @@ export class App {
     const s = this.state();
     const why = shopBlocked(s, u);
     const gold = u.gold;
-    const group = (lv: 1 | 2 | 3) => Object.values(ITEMS).filter((it) => it.lv === lv).map((it) => {
-      const plan = buyPlan(u, it.id);
-      const full = plan.slotsAfter > MAX_ITEM_SLOTS;
-      const short = gold < plan.cost;
-      const reason = why ?? (full ? "ช่องไอเทมเต็ม" : short ? `เงินไม่พอ (ขาดอีก ${plan.cost - gold})` : "");
-      // เหตุผลสั้น ๆ ใต้ราคา (ถ้าห้ามซื้อทั้งร้าน เช่น ไม่ใช่ตาเรา บอกไว้ด้านบนแล้ว ไม่ต้องซ้ำทุกแถว)
-      const tag = why ? "" : full ? "ช่องเต็ม" : short ? `ขาด ${plan.cost - gold}` : plan.used.length ? "ใช้ของที่มี" : "";
-      const recipe = it.recipe.length ? `<small class="si-recipe">ประกอบจาก: ${it.recipe.map((r) => ITEMS[r].name).join(" + ")}</small>` : "";
-      return `<button class="shop-item ${reason ? "no" : "ok"}" data-buy="${it.id}" ${reason ? "disabled" : ""} title="${reason}">
+    const group = (lv: 1 | 2 | 3) =>
+      Object.values(ITEMS)
+        .filter((it) => it.lv === lv)
+        .map((it) => {
+          const plan = buyPlan(u, it.id);
+          const full = plan.slotsAfter > MAX_ITEM_SLOTS;
+          const short = gold < plan.cost;
+          const reason = why ?? (full ? "ช่องไอเทมเต็ม" : short ? `เงินไม่พอ (ขาดอีก ${plan.cost - gold})` : "");
+          // เหตุผลสั้น ๆ ใต้ราคา (ถ้าห้ามซื้อทั้งร้าน เช่น ไม่ใช่ตาเรา บอกไว้ด้านบนแล้ว ไม่ต้องซ้ำทุกแถว)
+          const tag = why
+            ? ""
+            : full
+              ? "ช่องเต็ม"
+              : short
+                ? `ขาด ${plan.cost - gold}`
+                : plan.used.length
+                  ? "ใช้ของที่มี"
+                  : "";
+          const recipe = it.recipe.length
+            ? `<small class="si-recipe">ประกอบจาก: ${it.recipe.map((r) => ITEMS[r].name).join(" + ")}</small>`
+            : "";
+          return `<button class="shop-item ${reason ? "no" : "ok"}" data-buy="${it.id}" ${reason ? "disabled" : ""} title="${reason}">
         <span class="icon">${ico(it.icon)}</span>
         <span class="si-body"><b>${it.name}</b><small class="si-desc">${it.desc}</small>${recipe}</span>
         <span class="si-price ${short && !why ? "short" : ""}"><span>${ico("gold")} ${plan.cost}</span>${tag ? `<em>${tag}</em>` : ""}</span>
       </button>`;
-    }).join("");
+        })
+        .join("");
     const slots = Array.from({ length: MAX_ITEM_SLOTS }, (_, i) => {
       const id = u.items[i];
       if (!id) return `<span class="slot empty" title="ช่องว่าง"></span>`;
@@ -1035,8 +1348,13 @@ export class App {
     if (u.defId === "bluescape") return chip("aura farming", u.stacks.aura ?? 0, 10);
     if (u.defId === "elisha") {
       // เกล็ดหิมะแต่ละวง: กี่ชั้น เหลือกี่เทิร์นก่อนหาย (ร่ายซ้ำ = นับใหม่)
-      return this.state().zones.filter((z) => z.kind === "snow" && z.ownerUid === u.uid)
-        .map((z) => `<span class="status stack${z.turnsLeft <= 2 ? " low" : ""}">${ico("snow")} เกล็ดหิมะ ${z.layers ?? 1}/8 ชั้น · เหลือ <b>${z.turnsLeft}</b> เทิร์น</span>`).join("");
+      return this.state()
+        .zones.filter((z) => z.kind === "snow" && z.ownerUid === u.uid)
+        .map(
+          (z) =>
+            `<span class="status stack${z.turnsLeft <= 2 ? " low" : ""}">${ico("snow")} เกล็ดหิมะ ${z.layers ?? 1}/8 ชั้น · เหลือ <b>${z.turnsLeft}</b> เทิร์น</span>`,
+        )
+        .join("");
     }
     if (u.defId === "titanKay") return chip("warmonger", u.stacks.war ?? 0, MAX_WAR);
     return "";
@@ -1046,10 +1364,16 @@ export class App {
   private statusChips(u: Unit): string {
     const turns = (t: number) => (t >= 99 ? "" : ` · เหลือ ${t} เทิร์น`);
     const gold = u.statuses.filter((x) => x.kind === "goldStack");
-    const chips = u.statuses.filter((x) => x.kind !== "goldStack")
-      .map((st) => `<span class="status">${st.source === "mesu.passive" ? `${ico("curse")} กลายเป็นหิน (stun)` : STATUS_TEXT[st.kind]}${this.statusValue(st)}${turns(st.turns)}</span>`);
+    const chips = u.statuses
+      .filter((x) => x.kind !== "goldStack")
+      .map(
+        (st) =>
+          `<span class="status">${st.source === "mesu.passive" ? `${ico("curse")} กลายเป็นหิน (stun)` : STATUS_TEXT[st.kind]}${this.statusValue(st)}${turns(st.turns)}</span>`,
+      );
     if (gold.length) {
-      chips.unshift(`<span class="status">${ico("goldStack")} god of gold ${gold.length} ชั้น (atk/def/spd +${gold.length})${turns(Math.max(...gold.map((g) => g.turns)))}</span>`);
+      chips.unshift(
+        `<span class="status">${ico("goldStack")} god of gold ${gold.length} ชั้น (atk/def/spd +${gold.length})${turns(Math.max(...gold.map((g) => g.turns)))}</span>`,
+      );
     }
     return chips.join("");
   }
@@ -1065,15 +1389,17 @@ export class App {
     if (!kit) return "";
     return `
       <div class="passive" title="${kit.passive.desc}">Passive: <b>${kit.passive.name}</b><br><small>${kit.passive.desc}</small></div>
-      ${kit.skills.map((sk, i) => {
-        const why = skillBlocked(s, u, sk);
-        const cd = u.cooldowns[cdKeyOf(sk)] ?? 0;
-        return `<button data-skill="${sk.id}" class="skill ${this.aimingSkill === sk.id ? "aiming" : ""}"
+      ${kit.skills
+        .map((sk, i) => {
+          const why = skillBlocked(s, u, sk);
+          const cd = u.cooldowns[cdKeyOf(sk)] ?? 0;
+          return `<button data-skill="${sk.id}" class="skill ${this.aimingSkill === sk.id ? "aiming" : ""}"
             ${why ? "disabled" : ""} title="${why ?? sk.desc}">
           <b>${({ S1: "Skill 1", S2: "Skill 2", Ult: "Ult" } as Record<string, string>)[skillLabel(sk, i)] ?? "เพิ่มเติม"} · ${sk.name}</b>
           <small>${sk.desc}</small>
           <small class="meta">มานา ${skillMana(u, sk)} · cd ${sk.cooldown}${cd ? ` · ${ico("cooldown")} ${cd}` : ""}${sk.actions === 0 ? " · ไม่ใช้ act" : ""}${why ? ` · ${why}` : ""}</small>
         </button>`;
-      }).join("")}`;
+        })
+        .join("")}`;
   }
 }

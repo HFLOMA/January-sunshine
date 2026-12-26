@@ -56,7 +56,10 @@ export class BoardView3D {
   private windTime: { value: number };
   private lastAmbient = 0;
 
-  constructor(private canvas: HTMLCanvasElement, onReady: () => void) {
+  constructor(
+    private canvas: HTMLCanvasElement,
+    onReady: () => void,
+  ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.renderer.shadowMap.enabled = true;
@@ -76,16 +79,23 @@ export class BoardView3D {
     this.fxl = new FxLayer({
       scene: this.scene,
       world,
-      shake: (power) => { this.camera.shake(power); this.loop(); },
+      shake: (power) => {
+        this.camera.shake(power);
+        this.loop();
+      },
       facing: () => new THREE.Vector3(Math.sin(this.camera.yawShown + 0.35), 0, Math.cos(this.camera.yawShown + 0.35)),
     });
     if (import.meta.env.DEV) (window as unknown as { __board: unknown }).__board = this; // ทดสอบเอฟเฟกต์จาก console
 
     this.loadPortraits(onReady);
-    canvas.addEventListener("wheel", (e) => {
-      e.preventDefault();
-      this.zoomBy(e.deltaY > 0 ? 0.9 : 1.1);
-    }, { passive: false });
+    canvas.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        this.zoomBy(e.deltaY > 0 ? 0.9 : 1.1);
+      },
+      { passive: false },
+    );
   }
 
   /** รูปหน้าตัวละครบนป้าย: โหลดเสร็จ = วาดป้ายใหม่ */
@@ -110,7 +120,12 @@ export class BoardView3D {
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     const s = sun.shadow.camera;
-    s.left = -20; s.right = 20; s.top = 22; s.bottom = -22; s.near = 1; s.far = 70;
+    s.left = -20;
+    s.right = 20;
+    s.top = 22;
+    s.bottom = -22;
+    s.near = 1;
+    s.far = 70;
     sun.shadow.bias = -0.0008;
     sun.shadow.normalBias = 0.02;
     this.scene.add(sun, sun.target);
@@ -154,7 +169,9 @@ export class BoardView3D {
       const p = u.sprite.userData.pos as Pos | undefined;
       if (!p) continue;
       const hit = u.sprite.userData.hit as { base: number; w: number; h: number } | undefined;
-      const foot = this.camera.toScreen(u.shown.clone().add(new THREE.Vector3(0, hit ? hit.base : u.sprite.position.y, 0)));
+      const foot = this.camera.toScreen(
+        u.shown.clone().add(new THREE.Vector3(0, hit ? hit.base : u.sprite.position.y, 0)),
+      );
       const w = (hit ? hit.w : u.sprite.scale.x) * this.camera.ppu;
       const h = (hit ? hit.h : u.sprite.scale.y) * this.camera.ppu;
       if (Math.abs(clientX - foot.x) <= w / 2 && clientY <= foot.y + 4 && clientY >= foot.y - h) {
@@ -204,10 +221,22 @@ export class BoardView3D {
     if (skill.move && land) this.skillMoves.set(e.uid, skill.move);
     skill.play(
       this.fxl,
-      { from, target: e.target, at: e.target ?? from, tiles: e.tiles, land, hits: opts.hits ?? [], frenzy: !!opts.frenzy },
       {
-        pose: (kind, dur, yaw) => { if (unit) setPose(unit, kind, dur, yaw); },
-        chug: () => { if (unit) unit.chug = performance.now(); },
+        from,
+        target: e.target,
+        at: e.target ?? from,
+        tiles: e.tiles,
+        land,
+        hits: opts.hits ?? [],
+        frenzy: !!opts.frenzy,
+      },
+      {
+        pose: (kind, dur, yaw) => {
+          if (unit) setPose(unit, kind, dur, yaw);
+        },
+        chug: () => {
+          if (unit) unit.chug = performance.now();
+        },
         bloomsNear: (c) => this.zones.bloomsNear(e.uid, c),
       },
     );
@@ -216,7 +245,13 @@ export class BoardView3D {
   }
 
   /** ตีปกติ: ตัวตีพุ่ง/ถอย · กระสุนหรือรอยฟัน · เป้าสะดุ้ง */
-  attackFx(e: { uid: string; from: Pos; to: Pos; hits: number; towerTeam?: string }, color: string, ranged: boolean, style: HitStyle = "bolt", range = 1): void {
+  attackFx(
+    e: { uid: string; from: Pos; to: Pos; hits: number; towerTeam?: string },
+    color: string,
+    ranged: boolean,
+    style: HitStyle = "bolt",
+    range = 1,
+  ): void {
     const atk = this.units.get(e.uid);
     const dir = new THREE.Vector3(e.to.x - e.from.x, 0, e.to.y - e.from.y);
     const dist = dir.length();
@@ -229,7 +264,8 @@ export class BoardView3D {
       if (atk) {
         atk.jolt = undefined;
         const fire = style === "firewhip";
-        if (!atk.whipT0 || now - atk.whipT0 > 100) kayWhip(this.fxl, e.from, Math.max(range + 0.15, e.towerTeam ? dist : 0), fire);
+        if (!atk.whipT0 || now - atk.whipT0 > 100)
+          kayWhip(this.fxl, e.from, Math.max(range + 0.15, e.towerTeam ? dist : 0), fire);
         atk.whipT0 = now;
       }
     }
@@ -314,7 +350,9 @@ export class BoardView3D {
   private syncBadge(obj: UnitObj, u: Unit, hl: Highlights): void {
     const selected = hl.selected?.uid === u.uid;
     const targeted = hl.targets.some((t) => t.uid === u.uid);
-    const icons = BOARD_STATUS.filter(([k]) => hasStatus(u, k as never)).map(([k]) => k).join(",");
+    const icons = BOARD_STATUS.filter(([k]) => hasStatus(u, k as never))
+      .map(([k]) => k)
+      .join(",");
     const key = [u.defId, u.team, u.hp, u.maxHp, shieldOf(u), icons, selected, targeted].join("|");
     obj.selected = selected;
     if (obj.key === key) return;

@@ -32,9 +32,17 @@ function drawMonsterHp(ctx: CanvasRenderingContext2D, hp: number, targeted: bool
 }
 
 /** ป้ายหน้า: วงกลมรูปตัวละคร + กรอบสีทีม (เหลือง = เลือกอยู่ · แดง = ตีได้) */
-function drawBadge(ctx: CanvasRenderingContext2D, u: Unit, img: HTMLImageElement | undefined, selected: boolean, targeted: boolean): void {
+function drawBadge(
+  ctx: CanvasRenderingContext2D,
+  u: Unit,
+  img: HTMLImageElement | undefined,
+  selected: boolean,
+  targeted: boolean,
+): void {
   const def = CHARACTERS[u.defId];
-  const cx = 82, cy = 82, r = 66;
+  const cx = 82,
+    cy = 82,
+    r = 66;
   // ป้ายตั้งบนฐาน: วงกลมรูปตัวละคร + กรอบสีทีม
   ctx.fillStyle = "rgba(0,0,0,.25)";
   ctx.fillRect(cx - 5, cy + r, 10, 30);
@@ -61,7 +69,9 @@ function drawBadge(ctx: CanvasRenderingContext2D, u: Unit, img: HTMLImageElement
 
 /** แถบเลือด + โล่ (แถบฟ้าทับด้านล่าง + ตัวเลข) */
 function drawHpBar(ctx: CanvasRenderingContext2D, u: Unit): void {
-  const bw = 130, bx = 82 - bw / 2, by = 172;
+  const bw = 130,
+    bx = 82 - bw / 2,
+    by = 172;
   ctx.fillStyle = "#1d1d1f";
   ctx.fillRect(bx - 3, by - 3, bw + 6, 20);
   ctx.fillStyle = "#555";
@@ -84,16 +94,25 @@ function drawHpBar(ctx: CanvasRenderingContext2D, u: Unit): void {
 }
 
 /** ป้ายลอยเหนือตัว: ตัวละคร = หน้า + เลือด + ไอคอนสถานะ · มอนป่า = เลขเลือด */
-export function unitTexture(u: Unit, img: HTMLImageElement | undefined, icons: string, selected: boolean, targeted: boolean): THREE.CanvasTexture {
+export function unitTexture(
+  u: Unit,
+  img: HTMLImageElement | undefined,
+  icons: string,
+  selected: boolean,
+  targeted: boolean,
+): THREE.CanvasTexture {
   const monster = CHARACTERS[u.defId].monster;
   const [c, ctx] = monster ? canvas2d(100, 60) : canvas2d(164, 200);
   if (monster) drawMonsterHp(ctx, u.hp, targeted);
   else {
     drawBadge(ctx, u, img, selected, targeted);
     drawHpBar(ctx, u);
-    icons.split(",").filter(Boolean).forEach((k, i) => {
-      drawIcon(ctx, k, 18 + i * 34, 18, 32, BOARD_STATUS.find(([n]) => n === k)![1], "#fff");
-    });
+    icons
+      .split(",")
+      .filter(Boolean)
+      .forEach((k, i) => {
+        drawIcon(ctx, k, 18 + i * 34, 18, 32, BOARD_STATUS.find(([n]) => n === k)![1], "#fff");
+      });
   }
   const tex = toTexture(c);
   tex.anisotropy = 4;
@@ -121,15 +140,27 @@ export function towerBarTexture(text: string, frac: number, danger: boolean): TH
 }
 
 /** ป้ายเลือดป้อมแบบธีมพิกเซล: กรอบไม้มุมแหว่ง + หลอดเลือดเป็นช่อง (สีเดียวกับ ui-pixel.css) */
-function pixelBarTexture(c: HTMLCanvasElement, ctx: CanvasRenderingContext2D, text: string, frac: number, danger: boolean): THREE.CanvasTexture {
+function pixelBarTexture(
+  c: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  frac: number,
+  danger: boolean,
+): THREE.CanvasTexture {
   const u = 4; // 1 พิกเซลของ UI
-  const box = (x: number, y: number, w: number, h: number, color: string) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+  const box = (x: number, y: number, w: number, h: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  };
   /** สี่เหลี่ยมมุมแหว่ง (ตัดมุมละ 1 พิกเซล) */
   const notched = (x: number, y: number, w: number, h: number, color: string) => {
     box(x + u, y, w - 2 * u, h, color);
     box(x, y + u, w, h - 2 * u, color);
   };
-  const X = 8, Y = 4, W = 240, H = 70;
+  const X = 8,
+    Y = 4,
+    W = 240,
+    H = 70;
   notched(X, Y + u, W, H, "rgba(42,22,8,.45)"); // เงาแข็งด้านล่าง
   notched(X, Y, W, H - u, "#2a1608"); // ขอบดำ
   box(X + u, Y + u, W - 2 * u, H - 3 * u, danger ? "#e9c46a" : "#c96f2c"); // ขอบไม้ (อันตราย = ทอง)
@@ -141,7 +172,10 @@ function pixelBarTexture(c: HTMLCanvasElement, ctx: CanvasRenderingContext2D, te
   fillIconText(ctx, "tower", text, 130, 30, 30, "#2a1608"); // เงาตัวหนังสือ
   fillIconText(ctx, "tower", text, 128, 28, 30, "#fbe8c8");
   // หลอดเลือดเป็นช่อง
-  const bx = 30, by = 50, bw = 196, bh = 10;
+  const bx = 30,
+    by = 50,
+    bw = 196,
+    bh = 10;
   box(bx - u / 2, by - u / 2, bw + u, bh + u, "#2a1608");
   box(bx, by, bw, bh, "#351e0f");
   const fill = Math.round(bw * Math.max(0, Math.min(1, frac)));

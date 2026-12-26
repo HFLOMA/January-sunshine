@@ -26,7 +26,10 @@ export const bluescape: Kit = {
   },
   skills: [
     {
-      id: "bluescape.s1", name: "คนเก่งออกแรงน้อย", mana: 1, cooldown: 0,
+      id: "bluescape.s1",
+      name: "คนเก่งออกแรงน้อย",
+      mana: 1,
+      cooldown: 0,
       short: "+3 stack แล้วจบเทิร์น",
       desc: "ได้ 3 stack แล้วจบเทิร์นของตัวนี้ทันที",
       cast(ctx) {
@@ -36,12 +39,17 @@ export const bluescape: Kit = {
       },
     },
     {
-      id: "bluescape.s2", name: "เมื่อครูพี่เท่หรือไม่", mana: 1, cooldown: 3, moves: true, // v0.3: มานา 1
+      id: "bluescape.s2",
+      name: "เมื่อครูพี่เท่หรือไม่",
+      mana: 1,
+      cooldown: 3,
+      moves: true, // v0.3: มานา 1
       // ผู้ใช้ยืนยัน: ใช้ stack เฉพาะตอน counter (ใช้ในเทิร์นคู่ต่อสู้ ใช้ 2 stack)
       short: "กระโดดไปช่องว่าง · ระยะ 2",
       desc: "กระโดดไปช่องไหนก็ได้ในระยะ 5×5 · Counter: ใช้ในเทิร์นศัตรูได้ เสีย aura 2 stack",
       counterStacks: 2,
-      canUse: (ctx) => (ctx.unit.team !== ctx.state.activeTeam && aura(ctx.unit) < 2 ? "counter ต้องมี aura 2 stack" : null),
+      canUse: (ctx) =>
+        ctx.unit.team !== ctx.state.activeTeam && aura(ctx.unit) < 2 ? "counter ต้องมี aura 2 stack" : null,
       targets: (ctx) => tilesWithin(ctx, 2, (p) => isFree(ctx.state, p)),
       cast(ctx, target) {
         if (ctx.unit.team !== ctx.state.activeTeam) {
@@ -52,7 +60,10 @@ export const bluescape: Kit = {
       },
     },
     {
-      id: "bluescape.ult", name: "ความภาคภูมิใจของวงศ์ตระกูล", mana: 3, cooldown: 2, // v0.3: มานา 6 → 3
+      id: "bluescape.ult",
+      name: "ความภาคภูมิใจของวงศ์ตระกูล",
+      mana: 3,
+      cooldown: 2, // v0.3: มานา 6 → 3
       targets: (ctx) => dirTiles(ctx),
       area: (ctx, t) => (t ? beam(ctx, t, ultLen(ctx.unit)) : []),
       short: "ลำแสงตรง ดาเมจตาม stack · 6+ ช่อง",

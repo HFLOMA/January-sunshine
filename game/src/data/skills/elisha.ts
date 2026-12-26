@@ -1,12 +1,32 @@
 // Elisia (เอกสารตัวละครของเพื่อน · docs/characters/elisia.md)
-import { addStatus, dealDamage, footprint, getStatus, hasStatus, inBounds, log, nameOf, removeStatus, stats } from "../../core/effects";
+import {
+  addStatus,
+  dealDamage,
+  footprint,
+  getStatus,
+  hasStatus,
+  inBounds,
+  log,
+  nameOf,
+  removeStatus,
+  stats,
+} from "../../core/effects";
 import { RULES } from "../../core/rules";
 import type { Pos, Unit, Zone } from "../../core/types";
 import { addZone, enemiesIn, pointsWithin, square } from "./area";
 import type { Kit, SkillCtx } from "./kit";
 
 /** ขนาดเกล็ดหิมะตามจำนวนชั้น (ครึ่งกว้าง, ครึ่งสูง): 3×3 → 3×5 → 5×5 → 5×7 → 7×7 → 7×9 → 9×9 */
-const SNOW_SIZE: [number, number][] = [[1, 1], [1, 2], [2, 2], [2, 3], [3, 3], [3, 4], [4, 4], [4, 4]];
+const SNOW_SIZE: [number, number][] = [
+  [1, 1],
+  [1, 2],
+  [2, 2],
+  [2, 3],
+  [3, 3],
+  [3, 4],
+  [4, 4],
+  [4, 4],
+];
 const MAX_SNOW = 8;
 export const SNOW_TURNS = 5;
 
@@ -65,7 +85,9 @@ export function snowCast(ctx: SkillCtx, target: Pos): void {
   // ⚠️ คิดเป็นชั้นละ +(16% + 6% ต่อ atk) ของดาเมจครั้งแรก (บวกแบบเส้นตรง ไม่ทบต้น)
   const atk = stats(ctx.unit).atk;
   const raw = (2 + 0.1 * atk) * (1 + (0.16 + 0.06 * atk) * ((z.layers ?? 1) - 1));
-  const hit = ctx.state.units.filter((u) => u.pos && u.team !== ctx.unit.team && footprint(u).some((q) => zoneHas(z!, q)));
+  const hit = ctx.state.units.filter(
+    (u) => u.pos && u.team !== ctx.unit.team && footprint(u).some((q) => zoneHas(z!, q)),
+  );
   for (const e of hit) {
     dealDamage(ctx, ctx.unit, e, raw);
     frostHit(ctx, e);
@@ -109,15 +131,23 @@ export const elisha: Kit = {
   },
   skills: [
     {
-      id: "elisha.s1", name: "snowflakes", mana: 1, cooldown: 0, ...snowSkill,
+      id: "elisha.s1",
+      name: "snowflakes",
+      mana: 1,
+      cooldown: 0,
+      ...snowSkill,
       // ult: ตีปกติกลายเป็น snowflakes → ใช้ act "สกิล" ไปแล้วก็ใช้ act "ตี" ร่ายได้อีกครั้ง
-      actionFor: (ctx) => (hasStatus(ctx.unit, "iceQueen") && ctx.unit.actionsUsed.includes("skill") ? "attack" : "skill"),
+      actionFor: (ctx) =>
+        hasStatus(ctx.unit, "iceQueen") && ctx.unit.actionsUsed.includes("skill") ? "attack" : "skill",
       short: "เกล็ดหิมะ 3×3 · ร่ายซ้ำรวมกันขยาย · ไกล 3",
       desc: "วงเวทย์เกล็ดหิมะ 3×3 ไกลไม่เกิน 3 ช่อง ดาเมจ 2 (+10% atk) · ร่ายซ้ำทับพื้นที่เดิม รวมกันขยาย 3×5 → 5×5 → … → 9×9 (สูงสุด 8 ชั้น) แรงขึ้นชั้นละ 16% (+6% ต่อ atk) · ไม่เติม 5 เทิร์นหายไป (เลขบนวง = เหลือกี่เทิร์น · ร่ายซ้ำนับใหม่)",
       cast: (ctx, target) => snowCast(ctx, target!),
     },
     {
-      id: "elisha.s2", name: "rough", mana: 2, cooldown: 4,
+      id: "elisha.s2",
+      name: "rough",
+      mana: 2,
+      cooldown: 4,
       targets: (ctx) => pointsWithin(ctx, 2),
       area: (ctx, t) => (t ? square(ctx, t, 2) : []),
       short: "ตรึงศัตรู 5×5 + ตรึงตัวเอง 2 เทิร์น · ไกล 2",
@@ -134,7 +164,10 @@ export const elisha: Kit = {
       },
     },
     {
-      id: "elisha.ult", name: "ราชินีเหมันต์แห่งวันสิ้นโลก", mana: 4, cooldown: 0,
+      id: "elisha.ult",
+      name: "ราชินีเหมันต์แห่งวันสิ้นโลก",
+      mana: 4,
+      cooldown: 0,
       short: "สภาวะราชินี: โล่ 10 · ลดดาเมจ 20% · snowflakes ฟรี",
       desc: "เข้าสภาวะราชินีเหมันต์: ได้โล่ 10 ทุกเทิร์น, รับดาเมจลด 20%, ตีปกติกลายเป็น snowflakes ลงที่เป้า และ snowflakes ไม่ใช้มานา · 2 เทิร์นแรกปลอดภัย ตั้งแต่เทิร์นที่ 3 โดน true damage 7 ทุกเทิร์น (เทิร์น 3 โดนย้อนหลังรวม 21) · cd 5 นับหลังยกเลิก",
       canUse: (ctx) => (hasStatus(ctx.unit, "iceQueen") ? "อยู่ในสภาวะราชินีแล้ว" : null),
@@ -145,7 +178,12 @@ export const elisha: Kit = {
       },
     },
     {
-      id: "elisha.free", name: "snowflakes (ต่อจาก rough)", mana: 1, cooldown: 0, actions: 0, ...snowSkill,
+      id: "elisha.free",
+      name: "snowflakes (ต่อจาก rough)",
+      mana: 1,
+      cooldown: 0,
+      actions: 0,
+      ...snowSkill,
       short: "snowflakes ไม่ใช้ act · หลัง rough",
       desc: "หลังใช้ rough ในเทิร์นนี้: ร่าย snowflakes ได้ 1 ครั้งโดยไม่ใช้ act",
       canUse: (ctx) => (ctx.unit.stacks.freeSnow === ctx.state.turn ? null : "ใช้ได้ทันทีหลัง rough"),
@@ -155,7 +193,11 @@ export const elisha: Kit = {
       },
     },
     {
-      id: "elisha.cancel", name: "ยกเลิกราชินีเหมันต์", mana: 0, cooldown: 0, actions: 0,
+      id: "elisha.cancel",
+      name: "ยกเลิกราชินีเหมันต์",
+      mana: 0,
+      cooldown: 0,
+      actions: 0,
       short: "ออกจากสภาวะราชินี · ไม่ใช้ act",
       desc: "ออกจากสภาวะราชินีเหมันต์ · ult ติดคูลดาวน์ 5 เทิร์นนับจากนี้",
       canUse: (ctx) => (hasStatus(ctx.unit, "iceQueen") ? null : "ยังไม่ได้อยู่ในสภาวะราชินี"),

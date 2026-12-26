@@ -20,14 +20,19 @@ export const titanKay: Kit = {
   },
   skills: [
     {
-      id: "titanKay.s1", name: "ภัยพิบัติระดับเก่", mana: 0, cooldown: 5,
+      id: "titanKay.s1",
+      name: "ภัยพิบัติระดับเก่",
+      mana: 0,
+      cooldown: 5,
       targets: (ctx) => dirTiles(ctx),
       area: (ctx, t) => (t ? beam(ctx, t, 3) : []),
       short: "บังคับศัตรูมาตีเรา · แนว 2×3",
       desc: "ศัตรูในระยะ 2×3 เลือกทิศได้ ถูกบังคับให้เข้ามาตีเก่ 2 เทิร์น (เดินหนี/ใช้สกิลพุ่งไม่ได้)",
       cast(ctx, target) {
         const tiles = beam(ctx, target!, 3);
-        const hit = ctx.state.units.filter((u) => u.pos && u.team !== ctx.unit.team && u.team !== "N" && inTiles(tiles, u.pos));
+        const hit = ctx.state.units.filter(
+          (u) => u.pos && u.team !== ctx.unit.team && u.team !== "N" && inTiles(tiles, u.pos),
+        );
         if (!hit.length) log(ctx, `  ไม่มีศัตรูในพื้นที่`);
         for (const e of hit) {
           addStatus(ctx, e, "taunted", 2, { source: ctx.unit.uid });
@@ -36,7 +41,11 @@ export const titanKay: Kit = {
       },
     },
     {
-      id: "titanKay.s2", name: "unstoppable", mana: 0, cooldown: 5, actions: 0,
+      id: "titanKay.s2",
+      name: "unstoppable",
+      mana: 0,
+      cooldown: 5,
+      actions: 0,
       short: "กันสโลว์/ผลัก/ดึง · 3 เทิร์น",
       desc: "3 เทิร์น: ต้านทาน slow และสกิลควบคุมตำแหน่ง · ไม่ใช้ act",
       cast(ctx) {
@@ -46,7 +55,10 @@ export const titanKay: Kit = {
       },
     },
     {
-      id: "titanKay.ult", name: "ล้างบางมวลมนุษย์", mana: 0, cooldown: 7,
+      id: "titanKay.ult",
+      name: "ล้างบางมวลมนุษย์",
+      mana: 0,
+      cooldown: 7,
       short: "ดูดเลือด ระยะ +1 ตีซ้ำได้ · 4 เทิร์น",
       desc: "4 เทิร์น: ดูดเลือด 35% (+25% ต่อศัตรูที่โดนตี), ระยะตี +1, ตีปกติ +1 true damage, เดิน/ตีซ้ำในเทิร์นได้ · ได้ +1 stack ทันที",
       cast(ctx) {

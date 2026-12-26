@@ -66,7 +66,10 @@ test("v0.4: Harm chainsaw ult ล็อคทั้งคู่ 3 เทิร�
 });
 
 test("v0.4: พุ่งทะลุตัวละครได้ แต่ลงทับไม่ได้ (God S2 · Ariana S2) · น้ำยังกั้น · chainsaw S2 ชนแล้วหยุด", () => {
-  for (const [id, sk] of [["godGenerator", "godGenerator.s2"], ["ariana", "ariana.s2"]]) {
+  for (const [id, sk] of [
+    ["godGenerator", "godGenerator.s2"],
+    ["ariana", "ariana.s2"],
+  ]) {
     let s = game([id, "mesu"], ["pangko"]);
     const u = place(s, `A-${id}-0`, { x: 7, y: 12 });
     place(s, "B-pangko-0", { x: 7, y: 11 }); // ศัตรูช่อง 1

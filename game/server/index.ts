@@ -13,8 +13,16 @@ import { RULES } from "../src/core/rules";
 import { PLAYABLE } from "../src/data/characters";
 import type { Command, GameEvent, GameState, TeamId, Unit } from "../src/core/types";
 import {
-  MAX_PER_PLAYER_2V2, MAX_TEAM_SIZE, SEATS, teamOfSeat, viewFor,
-  type ClientMsg, type RoomInfo, type RoomMode, type SeatId, type ServerMsg,
+  MAX_PER_PLAYER_2V2,
+  MAX_TEAM_SIZE,
+  SEATS,
+  teamOfSeat,
+  viewFor,
+  type ClientMsg,
+  type RoomInfo,
+  type RoomMode,
+  type SeatId,
+  type ServerMsg,
 } from "../src/net/protocol";
 
 const PORT = Number(process.env.PORT) || 8787;
@@ -22,7 +30,18 @@ const ROOM_IDLE_MS = 3 * 60 * 60 * 1000; // ห้องที่ไม่มี
 const MAX_MSG_BYTES = 16 * 1024;
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // ตัด I O 0 1 ที่อ่านสับสน
 const PLAYABLE_IDS = new Set(PLAYABLE.map((c) => c.id));
-const COMMAND_TYPES = new Set<Command["type"]>(["move", "attack", "attackTower", "skill", "deploy", "plantSeed", "buy", "sell", "zuseShield", "endTurn"]);
+const COMMAND_TYPES = new Set<Command["type"]>([
+  "move",
+  "attack",
+  "attackTower",
+  "skill",
+  "deploy",
+  "plantSeed",
+  "buy",
+  "sell",
+  "zuseShield",
+  "endTurn",
+]);
 
 interface Player {
   token: string;
@@ -80,13 +99,22 @@ function roomInfo(room: Room, viewer?: SeatId): RoomInfo {
   for (const s of seatsOf(room)) {
     const p = room.players[s];
     const mate = viewer && room.mode === "2v2" && teamOfSeat(s) === teamOfSeat(viewer);
-    players[s] = { joined: !!p, connected: !!p?.socket, picked: !!p?.picks, rematch: !!p?.rematch, ...(mate && p?.picks ? { picks: p.picks } : {}) };
+    players[s] = {
+      joined: !!p,
+      connected: !!p?.socket,
+      picked: !!p?.picks,
+      rematch: !!p?.rematch,
+      ...(mate && p?.picks ? { picks: p.picks } : {}),
+    };
   }
   return { code: room.code, mode: room.mode, size: room.size, phase: phaseOf(room), players };
 }
 
 function eachSocket(room: Room, fn: (ws: WebSocket, seat: SeatId) => void): void {
-  for (const s of seatsOf(room)) { const ws = room.players[s]?.socket; if (ws) fn(ws, s); }
+  for (const s of seatsOf(room)) {
+    const ws = room.players[s]?.socket;
+    if (ws) fn(ws, s);
+  }
 }
 
 function broadcastRoom(room: Room): void {
@@ -113,7 +141,11 @@ function sendState(room: Room, events: GameEvent[], only?: SeatId): void {
 /** เริ่มนับ 60 วิใหม่เมื่อเปลี่ยนตา · หมดเวลาแล้วจบตาให้ */
 function syncTimer(room: Room): void {
   const s = room.state;
-  if (!s || s.winner) { if (room.timer) clearTimeout(room.timer); room.timer = null; return; }
+  if (!s || s.winner) {
+    if (room.timer) clearTimeout(room.timer);
+    room.timer = null;
+    return;
+  }
   const key = turnKey(s);
   if (key === room.turnKey && room.timer) return;
   room.turnKey = key;
@@ -126,7 +158,10 @@ function onTimeout(room: Room, key: string): void {
   room.timer = null;
   if (!room.state || turnKey(room.state) !== key || !rooms.has(room.code)) return;
   const r = timeoutTurn(room.state);
-  if (!r.ok) { console.error(`[room ${room.code}] จบตาอัตโนมัติไม่ได้: ${r.reason}`); return; }
+  if (!r.ok) {
+    console.error(`[room ${room.code}] จบตาอัตโนมัติไม่ได้: ${r.reason}`);
+    return;
+  }
   commit(room, r.state, r.events);
 }
 
@@ -168,7 +203,12 @@ function commandAllowed(room: Room, cmd: Command, seatId: SeatId): string | null
     }
   }
   if (state.activeTeam !== teamOfSeat(seatId)) return "ยังไม่ถึงตาของคุณ";
-  const uid = ("uid" in cmd && cmd.uid !== undefined) ? cmd.uid : cmd.type === "endTurn" ? state.activeUid ?? undefined : undefined;
+  const uid =
+    "uid" in cmd && cmd.uid !== undefined
+      ? cmd.uid
+      : cmd.type === "endTurn"
+        ? (state.activeUid ?? undefined)
+        : undefined;
   if (uid !== undefined) {
     const unit = state.units.find((u) => u.uid === uid);
     if (!unit || unit.team !== teamOfSeat(seatId)) return "สั่งได้เฉพาะตัวละครของตัวเอง";
@@ -216,8 +256,17 @@ function handle(ws: WebSocket, msg: ClientMsg): void {
       const size = mode === "2v2" ? MAX_PER_PLAYER_2V2 : Math.trunc(Number(msg.size));
       if (!(size >= 1 && size <= MAX_TEAM_SIZE)) return send(ws, { t: "error", reason: "จำนวนตัวต้องเป็น 1–4" });
       const room: Room = {
-        code: newCode(), mode, size, players: { A: newPlayer() }, state: null, owner: {}, seq: 0,
-        lastActive: Date.now(), turnKey: "", deadline: 0, timer: null,
+        code: newCode(),
+        mode,
+        size,
+        players: { A: newPlayer() },
+        state: null,
+        owner: {},
+        seq: 0,
+        lastActive: Date.now(),
+        turnKey: "",
+        deadline: 0,
+        timer: null,
       };
       rooms.set(room.code, room);
       console.log(`[room ${room.code}] สร้างห้อง ${mode} (${size} ตัว)`);
@@ -225,11 +274,17 @@ function handle(ws: WebSocket, msg: ClientMsg): void {
     }
 
     case "join": {
-      const room = rooms.get(String(msg.code ?? "").trim().toUpperCase());
+      const room = rooms.get(
+        String(msg.code ?? "")
+          .trim()
+          .toUpperCase(),
+      );
       if (!room) return send(ws, { t: "error", reason: "ไม่พบห้องนี้" });
-      if (room.state || seatsOf(room).every((s) => room.players[s])) return send(ws, { t: "error", reason: "ห้องเต็มแล้ว" });
+      if (room.state || seatsOf(room).every((s) => room.players[s]))
+        return send(ws, { t: "error", reason: "ห้องเต็มแล้ว" });
       // 2v2: ให้เลือกฝั่งเองก่อน
-      if (room.mode === "2v2" && msg.team !== "A" && msg.team !== "B") return send(ws, { t: "choose", room: roomInfo(room) });
+      if (room.mode === "2v2" && msg.team !== "A" && msg.team !== "B")
+        return send(ws, { t: "choose", room: roomInfo(room) });
       const free = seatsOf(room).find((s) => !room.players[s] && (room.mode === "1v1" || teamOfSeat(s) === msg.team));
       if (!free) return send(ws, { t: "error", reason: `ฝั่ง ${msg.team} เต็มแล้ว เลือกอีกฝั่ง` });
       room.players[free] = newPlayer();
@@ -240,7 +295,12 @@ function handle(ws: WebSocket, msg: ClientMsg): void {
     case "rejoin": {
       const room = rooms.get(String(msg.code ?? ""));
       const s = room && seatsOf(room).find((x) => room.players[x]?.token === msg.token);
-      if (!room || !s) return send(ws, { t: "error", reason: "กลับเข้าห้องเดิมไม่ได้: ห้องนี้ปิดไปแล้ว (จบเกม / มีคนออก / ร้างเกิน 3 ชม. / เซิร์ฟเวอร์เพิ่งรีสตาร์ท)", fatal: true });
+      if (!room || !s)
+        return send(ws, {
+          t: "error",
+          reason: "กลับเข้าห้องเดิมไม่ได้: ห้องนี้ปิดไปแล้ว (จบเกม / มีคนออก / ร้างเกิน 3 ชม. / เซิร์ฟเวอร์เพิ่งรีสตาร์ท)",
+          fatal: true,
+        });
       return seat(ws, room, s, room.players[s]!);
     }
 
@@ -286,7 +346,8 @@ function handle(ws: WebSocket, msg: ClientMsg): void {
     case "cmd": {
       if (!room.state) return send(ws, { t: "error", reason: "เกมยังไม่เริ่ม" });
       const cmd = msg.cmd;
-      if (!cmd || typeof cmd !== "object" || !COMMAND_TYPES.has(cmd.type)) return send(ws, { t: "error", reason: "คำสั่งไม่ถูกต้อง" });
+      if (!cmd || typeof cmd !== "object" || !COMMAND_TYPES.has(cmd.type))
+        return send(ws, { t: "error", reason: "คำสั่งไม่ถูกต้อง" });
       const why = commandAllowed(room, cmd, seatId);
       if (why) return send(ws, { t: "error", reason: why });
       let result;
@@ -318,7 +379,10 @@ function handle(ws: WebSocket, msg: ClientMsg): void {
 function closeRoom(room: Room, reason: string): void {
   if (room.timer) clearTimeout(room.timer);
   room.timer = null;
-  eachSocket(room, (s) => { send(s, { t: "error", reason, fatal: true }); seats.delete(s); });
+  eachSocket(room, (s) => {
+    send(s, { t: "error", reason, fatal: true });
+    seats.delete(s);
+  });
   rooms.delete(room.code);
   console.log(`[room ${room.code}] ปิดห้อง: ${reason}`);
 }
@@ -327,16 +391,33 @@ function closeRoom(room: Room, reason: string): void {
 
 const DIST = resolve(fileURLToPath(new URL("../dist", import.meta.url)));
 const MIME: Record<string, string> = {
-  ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css",
-  ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".json": "application/json", ".ico": "image/x-icon",
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".svg": "image/svg+xml",
+  ".json": "application/json",
+  ".ico": "image/x-icon",
 };
 
 function serveStatic(req: IncomingMessage, res: ServerResponse): void {
   const url = new URL(req.url ?? "/", "http://x");
-  if (url.pathname === "/health") { res.writeHead(200).end("ok"); return; }
-  if (!existsSync(DIST)) { res.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end("เซิร์ฟเวอร์เกมทำงานอยู่ · ตอนพัฒนาให้เปิดหน้าเว็บจาก npm run dev"); return; }
+  if (url.pathname === "/health") {
+    res.writeHead(200).end("ok");
+    return;
+  }
+  if (!existsSync(DIST)) {
+    res
+      .writeHead(200, { "content-type": "text/plain; charset=utf-8" })
+      .end("เซิร์ฟเวอร์เกมทำงานอยู่ · ตอนพัฒนาให้เปิดหน้าเว็บจาก npm run dev");
+    return;
+  }
   let file = normalize(join(DIST, decodeURIComponent(url.pathname)));
-  if (!file.startsWith(DIST + sep) && file !== DIST) { res.writeHead(403).end(); return; }
+  if (!file.startsWith(DIST + sep) && file !== DIST) {
+    res.writeHead(403).end();
+    return;
+  }
   if (!existsSync(file) || statSync(file).isDirectory()) file = join(DIST, "index.html");
   res.writeHead(200, { "content-type": MIME[extname(file)] ?? "application/octet-stream" });
   res.end(readFileSync(file));
@@ -352,12 +433,18 @@ wss.on("connection", (ws) => {
   alive.add(ws);
   ws.on("pong", () => alive.add(ws));
   let tokens = 20; // กันส่งรัว: 20 ข้อความ เติม 10 ต่อวินาที
-  const refill = setInterval(() => { tokens = Math.min(20, tokens + 10); }, 1000);
+  const refill = setInterval(() => {
+    tokens = Math.min(20, tokens + 10);
+  }, 1000);
 
   ws.on("message", (data) => {
     if (--tokens < 0) return;
     let msg: ClientMsg;
-    try { msg = JSON.parse(String(data)); } catch { return; }
+    try {
+      msg = JSON.parse(String(data));
+    } catch {
+      return;
+    }
     if (!msg || typeof msg !== "object") return;
     handle(ws, msg);
   });
@@ -376,12 +463,18 @@ wss.on("connection", (ws) => {
 // เช็กว่ายังต่ออยู่ไหม + ลบห้องที่ร้าง
 setInterval(() => {
   for (const ws of wss.clients) {
-    if (!alive.has(ws)) { ws.terminate(); continue; }
+    if (!alive.has(ws)) {
+      ws.terminate();
+      continue;
+    }
     alive.delete(ws);
     ws.ping();
   }
   const now = Date.now();
-  for (const room of rooms.values()) if (now - room.lastActive > ROOM_IDLE_MS) closeRoom(room, "ห้องไม่มีความเคลื่อนไหวนานเกินไป");
+  for (const room of rooms.values())
+    if (now - room.lastActive > ROOM_IDLE_MS) closeRoom(room, "ห้องไม่มีความเคลื่อนไหวนานเกินไป");
 }, 30_000);
 
-http.listen(PORT, () => console.log(`January sunshine server: http://localhost:${PORT}  (ห้องเกม ws://localhost:${PORT}/ws)`));
+http.listen(PORT, () =>
+  console.log(`January sunshine server: http://localhost:${PORT}  (ห้องเกม ws://localhost:${PORT}/ws)`),
+);

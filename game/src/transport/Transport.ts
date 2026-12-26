@@ -41,7 +41,10 @@ export class LocalTransport implements Transport {
   private botTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** bot = ฝั่งที่บอตเล่น (ไม่ใส่ = 2 คนผลัดกันเล่นจอเดียว) */
-  constructor(teams: Teams, private bot?: TeamId) {
+  constructor(
+    teams: Teams,
+    private bot?: TeamId,
+  ) {
     this.state = createGame(teams);
     this.syncTimer();
     this.scheduleBot();
@@ -67,7 +70,11 @@ export class LocalTransport implements Transport {
 
   /** จอเดียวก็จำกัดเวลา 60 วิต่อตาเหมือนออนไลน์ */
   private syncTimer(): void {
-    if (this.state.winner) { if (this.timer) clearTimeout(this.timer); this.timer = null; return; }
+    if (this.state.winner) {
+      if (this.timer) clearTimeout(this.timer);
+      this.timer = null;
+      return;
+    }
     const key = turnKey(this.state);
     if (key === this.key) return;
     this.key = key;
@@ -145,8 +152,11 @@ export class NetworkTransport implements Transport {
   private until: number | null = null;
 
   constructor(
-    private client: OnlineClient, private team: TeamId, private state: GameState,
-    init: { mine: string[]; msLeft: number | null }, private teammate = false,
+    private client: OnlineClient,
+    private team: TeamId,
+    private state: GameState,
+    init: { mine: string[]; msLeft: number | null },
+    private teammate = false,
   ) {
     this.mine = new Set(init.mine);
     this.until = init.msLeft === null ? null : Date.now() + init.msLeft;
@@ -162,7 +172,9 @@ export class NetworkTransport implements Transport {
         this.errorListeners.forEach((l) => l(msg.reason));
       }
     });
-    client.onStatus((s) => { if (s !== "online") this.waiting = false; });
+    client.onStatus((s) => {
+      if (s !== "online") this.waiting = false;
+    });
   }
 
   viewerTeam(): TeamId {

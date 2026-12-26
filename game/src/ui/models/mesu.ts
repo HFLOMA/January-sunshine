@@ -3,7 +3,9 @@ import { body, box } from "./voxel";
 
 export function mesu(): THREE.Group {
   const g = new THREE.Group();
-  const hair = "#3f9b3a", dark = "#2d6e29", skin = "#f8e1d0";
+  const hair = "#3f9b3a",
+    dark = "#2d6e29",
+    skin = "#f8e1d0";
   body(g, { skin, top: "#ffffff", pants: "#f1f1f1", shoe: "#5a4632" });
   box(g, -3.3, 1.0, -1.6, 6.6, 2.6, 3.2, "#f6f6f6"); // กระโปรงชุด
   // ผม: หมวกผม หลัง ข้าง หน้าม้า
@@ -22,7 +24,11 @@ export function mesu(): THREE.Group {
     box(g, x - 0.2, 13.9 + h, z - 0.1, 1.2, 0.9, 1.6, dark);
     box(g, x - 0.1, 14.3 + h, z + 1.4, 0.3, 0.3, 0.2, "#e63946");
   };
-  snake(-2.6, -1.0, 1.6); snake(-0.4, -2.2, 2.4); snake(1.8, -1.0, 1.8); snake(-1.4, 1.0, 1.0); snake(0.9, 1.2, 1.2);
+  snake(-2.6, -1.0, 1.6);
+  snake(-0.4, -2.2, 2.4);
+  snake(1.8, -1.0, 1.8);
+  snake(-1.4, 1.0, 1.0);
+  snake(0.9, 1.2, 1.2);
   // ตาแดงข้างหนึ่ง อีกข้างหลับ (ขยิบตา)
   box(g, -2.0, 9.6, 3.0, 1.1, 1.3, 0.2, "#c1121f");
   box(g, -1.7, 10.4, 3.1, 0.4, 0.4, 0.1, "#ffffff");

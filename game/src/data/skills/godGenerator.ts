@@ -7,17 +7,14 @@ const SEED_GROW = 3;
 export const FLOWER_TURNS = 4;
 
 export function plantSeed(ctx: SkillCtx, at: Pos): void {
-  const here = ctx.state.zones.filter(
-    (z) => z.ownerUid === ctx.unit.uid && z.center.x === at.x && z.center.y === at.y,
-  );
+  const here = ctx.state.zones.filter((z) => z.ownerUid === ctx.unit.uid && z.center.x === at.x && z.center.y === at.y);
   if (here.length >= 2) return; // ซ้อนได้สูงสุด 2 ชั้น
   addZone(ctx, { kind: "seed", center: at, radius: 1, turnsLeft: 99, growIn: SEED_GROW });
 }
 
 /** ดอกไม้ทำงาน 1 ครั้ง: ดาเมจศัตรู 1 (+100% atk) ฮีลฝั่งเรา 1 */
 export function flowerTick(ctx: SkillCtx, zone: Zone): void {
-  for (const e of enemiesIn(ctx, zone.center, zone.radius))
-    dealDamage(ctx, ctx.unit, e, 1 + stats(ctx.unit).atk * 1.0);
+  for (const e of enemiesIn(ctx, zone.center, zone.radius)) dealDamage(ctx, ctx.unit, e, 1 + stats(ctx.unit).atk * 1.0);
   for (const a of unitsInArea(ctx.state, zone.center, zone.radius, ctx.unit.team)) heal(ctx, a, 1);
 }
 
@@ -28,7 +25,10 @@ export const godGenerator: Kit = {
   },
   skills: [
     {
-      id: "godGenerator.s1", name: "เกสรแห่งการถือกำเนิด", mana: 0, cooldown: 0,
+      id: "godGenerator.s1",
+      name: "เกสรแห่งการถือกำเนิด",
+      mana: 0,
+      cooldown: 0,
       area: (ctx, t) => (t ? square(ctx, t, 1) : []),
       short: "วางเมล็ด · ระยะ 2",
       desc: "ปล่อยเมล็ดลงช่องรอบตัวไม่เกิน 2 ช่อง",
@@ -38,7 +38,11 @@ export const godGenerator: Kit = {
       },
     },
     {
-      id: "godGenerator.s2", name: "กำเนิดจักรวาล", mana: 0, cooldown: 3, moves: true,
+      id: "godGenerator.s2",
+      name: "กำเนิดจักรวาล",
+      mana: 0,
+      cooldown: 3,
+      moves: true,
       targets: (ctx) => dashTiles(ctx, 3),
       area: (ctx, t) => (t ? line(ctx, t) : []),
       short: "พุ่ง ทำเมล็ดโตเร็ว · 3 ช่อง",
@@ -53,7 +57,10 @@ export const godGenerator: Kit = {
       },
     },
     {
-      id: "godGenerator.ult", name: "เห็นกงจักรเป็นดอกบัว", mana: 0, cooldown: 5,
+      id: "godGenerator.ult",
+      name: "เห็นกงจักรเป็นดอกบัว",
+      mana: 0,
+      cooldown: 5,
       targets: (ctx) => pointsWithin(ctx, 3),
       area: (ctx, t) => (t ? square(ctx, t, 3) : []),
       short: "ระเบิดเมล็ด/ดอกไม้ 7×7 · ไกล 3 ช่อง",
@@ -61,7 +68,8 @@ export const godGenerator: Kit = {
       cast(ctx, target) {
         const center = target!;
         const blow = ctx.state.zones.filter(
-          (z) => z.ownerUid === ctx.unit.uid && (z.kind === "seed" || z.kind === "flower") && cheb(z.center, center) <= 3,
+          (z) =>
+            z.ownerUid === ctx.unit.uid && (z.kind === "seed" || z.kind === "flower") && cheb(z.center, center) <= 3,
         );
         log(ctx, `  {i:bloom} ระเบิด ${blow.length} จุด`);
         for (const z of blow) flowerTick(ctx, z);

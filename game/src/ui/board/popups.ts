@@ -5,13 +5,32 @@ import { TOP, world } from "./layout";
 import { TILE } from "./markers";
 import type { LabelTextures } from "./textures";
 
-interface Flash { kind: "flash"; tiles: Pos[]; color: string; t0: number; dur: number; obj?: THREE.Group }
-interface Text { kind: "text"; at: Pos; text: string; color: string; size: number; t0: number; dur: number; obj?: THREE.Sprite }
+interface Flash {
+  kind: "flash";
+  tiles: Pos[];
+  color: string;
+  t0: number;
+  dur: number;
+  obj?: THREE.Group;
+}
+interface Text {
+  kind: "text";
+  at: Pos;
+  text: string;
+  color: string;
+  size: number;
+  t0: number;
+  dur: number;
+  obj?: THREE.Sprite;
+}
 
 export class Popups {
   private list: (Flash | Text)[] = [];
 
-  constructor(private scene: THREE.Scene, private labels: LabelTextures) {}
+  constructor(
+    private scene: THREE.Scene,
+    private labels: LabelTextures,
+  ) {}
 
   get busy(): boolean {
     return this.list.length > 0;
@@ -47,7 +66,10 @@ export class Popups {
     if (!f.obj) {
       f.obj = new THREE.Group();
       for (const p of f.tiles) {
-        const m = new THREE.Mesh(TILE, new THREE.MeshBasicMaterial({ color: f.color, transparent: true, depthWrite: false }));
+        const m = new THREE.Mesh(
+          TILE,
+          new THREE.MeshBasicMaterial({ color: f.color, transparent: true, depthWrite: false }),
+        );
         m.position.copy(world(p, TOP + 0.05));
         f.obj.add(m);
       }
@@ -60,7 +82,9 @@ export class Popups {
 
   private drawText(f: Text, t: number): void {
     if (!f.obj) {
-      f.obj = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.labels.text(f.text, f.color, 64), depthTest: false, transparent: true }));
+      f.obj = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: this.labels.text(f.text, f.color, 64), depthTest: false, transparent: true }),
+      );
       const s = f.size / 40;
       f.obj.scale.set(s * 2, s * 1.3, 1);
       f.obj.renderOrder = 10;

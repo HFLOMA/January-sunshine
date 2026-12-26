@@ -38,7 +38,16 @@ function archBridge(width: number, height: number, stone: string, z: number, cx:
   return [make(body, 0.8, stone), make(band, 0.84, shade(stone, -0.14))];
 }
 
-function box(g: THREE.Group, x: number, y: number, z: number, sx: number, sy: number, sz: number, color: THREE.ColorRepresentation): void {
+function box(
+  g: THREE.Group,
+  x: number,
+  y: number,
+  z: number,
+  sx: number,
+  sy: number,
+  sz: number,
+  color: THREE.ColorRepresentation,
+): void {
   const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshLambertMaterial({ color }));
   m.position.set(x, y, z);
   m.castShadow = m.receiveShadow = true;
@@ -62,7 +71,15 @@ function addWall(g: THREE.Group, x0: number, w: number, z: number, h: number, st
 }
 
 /** หอ 1 หลังต่อเลน (ป้อมยาวเต็มแถว: เลนซ้าย/กลาง/ขวา) + หลังคาสีทีม + ธงที่หอกลาง */
-function addLaneTowers(g: THREE.Group, t: Tower, state: GameState, z: number, h: number, stone: string, main: string): void {
+function addLaneTowers(
+  g: THREE.Group,
+  t: Tower,
+  state: GameState,
+  z: number,
+  h: number,
+  stone: string,
+  main: string,
+): void {
   const front = t.team === "A" ? -0.41 : 0.41;
   for (const lane of [0, 1, 2]) {
     const lx = t.tiles.filter((p) => laneOf(p.x) === lane && isWalkable(p)).map((p) => p.x);
@@ -78,7 +95,10 @@ function addLaneTowers(g: THREE.Group, t: Tower, state: GameState, z: number, h:
     // พลัง zuse กันเลนนี้อยู่: กำแพงเรืองสีเหลือง
     if ((state.laneShield?.[t.team]?.[lane] ?? 0) >= state.turn) {
       const lw = Math.max(...lx) - Math.min(...lx) + 1;
-      const glow = new THREE.Mesh(new THREE.BoxGeometry(lw + 0.1, h + 0.5, 1), new THREE.MeshBasicMaterial({ color: "#ffd60a", transparent: true, opacity: 0.35, depthWrite: false }));
+      const glow = new THREE.Mesh(
+        new THREE.BoxGeometry(lw + 0.1, h + 0.5, 1),
+        new THREE.MeshBasicMaterial({ color: "#ffd60a", transparent: true, opacity: 0.35, depthWrite: false }),
+      );
       glow.position.set(tx, TOP + (h + 0.5) / 2, z);
       g.add(glow);
     }
@@ -121,7 +141,10 @@ function buildTower(t: Tower, state: GameState, aimed: boolean): THREE.Group {
   }
   addHpLabels(g, t, z, aimed);
   if (aimed) {
-    const ring = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.06, 1.05), new THREE.MeshBasicMaterial({ color: "#ff3b30", transparent: true, opacity: 0.7 }));
+    const ring = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.1, 0.06, 1.05),
+      new THREE.MeshBasicMaterial({ color: "#ff3b30", transparent: true, opacity: 0.7 }),
+    );
     ring.position.set(cx, TOP + 0.04, z);
     g.add(ring);
   }
@@ -139,7 +162,9 @@ export class TowerModels {
     const key = towers.map((t) => `${t.team}${t.hp}${shield(t.team)}`).join("|") + `|${hl.tower ?? ""}`;
     if (key === this.key) return;
     this.key = key;
-    this.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    this.group.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.geometry.dispose();
+    });
     this.group.clear();
     for (const t of towers) this.group.add(buildTower(t, state, hl.tower === t.team));
   }

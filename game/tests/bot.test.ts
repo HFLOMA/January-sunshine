@@ -12,7 +12,13 @@ function play(s: GameState, bots: TeamId[], maxSteps = 6000): { s: GameState; ba
     if (bots.includes(s.activeTeam)) {
       const cmd = botCommand(s, s.activeTeam)!;
       const r = applyCommand(s, cmd);
-      if (!r.ok) { bad.push(`${cmd.type}: ${r.reason}`); const t = timeoutTurn(s); if (!t.ok) break; s = t.state; continue; }
+      if (!r.ok) {
+        bad.push(`${cmd.type}: ${r.reason}`);
+        const t = timeoutTurn(s);
+        if (!t.ok) break;
+        s = t.state;
+        continue;
+      }
       s = r.state;
     } else {
       const r = timeoutTurn(s); // คนที่ไม่ทำอะไรเลย
@@ -32,7 +38,11 @@ test("บอตชนะคนที่ยืนเฉย ๆ และไม่
 test("บอตสู้บอต ทุกตัวละคร: ไม่พัง ไม่ส่งคำสั่งผิดกฎ", () => {
   const ids = PLAYABLE.map((c) => c.id);
   for (let seed = 1; seed <= 4; seed++) {
-    const pick = (o: number) => [ids[(seed + o) % ids.length], ids[(seed + o + 3) % ids.length], ids[(seed + o + 5) % ids.length]];
+    const pick = (o: number) => [
+      ids[(seed + o) % ids.length],
+      ids[(seed + o + 3) % ids.length],
+      ids[(seed + o + 5) % ids.length],
+    ];
     const { s, bad } = play(createGame({ A: pick(0), B: pick(1) }, seed), ["A", "B"]);
     assert.deepEqual(bad, [], `seed ${seed}`);
     assert.ok(s.turn > 1, `seed ${seed} เล่นได้หลายรอบ`);

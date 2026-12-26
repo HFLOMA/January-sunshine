@@ -1,4 +1,14 @@
-import { addStatus, dealDamage, getStatus, isFree, log, nameOf, removeStatus, stats, teleport } from "../../core/effects";
+import {
+  addStatus,
+  dealDamage,
+  getStatus,
+  isFree,
+  log,
+  nameOf,
+  removeStatus,
+  stats,
+  teleport,
+} from "../../core/effects";
 import type { Pos, Unit, Zone } from "../../core/types";
 import { addZone, enemiesIn, landingNear, pointsWithin, square } from "./area";
 import type { Kit, SkillCtx } from "./kit";
@@ -13,7 +23,10 @@ export const hiiro: Kit = {
   },
   skills: [
     {
-      id: "hiiro.s1", name: "จิตวิญญาณของมืออาชีพ", mana: 0, cooldown: 6,
+      id: "hiiro.s1",
+      name: "จิตวิญญาณของมืออาชีพ",
+      mana: 0,
+      cooldown: 6,
       short: "ตี 2 ครั้ง ดาเมจ -60% · 4 เทิร์น",
       desc: "4 เทิร์น: ตีปกติ 2 ครั้งต่อการตี แต่ดาเมจลด 60% (cd 2 หลังผลหมด)",
       cast(ctx) {
@@ -22,7 +35,11 @@ export const hiiro: Kit = {
       },
     },
     {
-      id: "hiiro.s2", name: "all panties is mine", mana: 0, cooldown: 1, moves: true,
+      id: "hiiro.s2",
+      name: "all panties is mine",
+      mana: 0,
+      cooldown: 1,
+      moves: true,
       area: (ctx, t) => (t ? square(ctx, t, 2) : []),
       short: "กระโดดเข้าพายุ ดาเมจรอบตัว 5×5",
       desc: "กระโดดไปกลางพายุกางเกงใน (ต้องมีพายุอยู่) ศัตรูในระยะ 5×5 โดนดาเมจ 1 (+10% atk) และติดเครื่องหมาย 1",
@@ -34,7 +51,8 @@ export const hiiro: Kit = {
       },
       canUse(ctx) {
         return ctx.state.zones.some((z) => z.kind === "storm" && z.ownerUid === ctx.unit.uid)
-          ? null : "ยังไม่มีพายุกางเกงใน (ใช้ Ult ก่อน)";
+          ? null
+          : "ยังไม่มีพายุกางเกงใน (ใช้ Ult ก่อน)";
       },
       cast(ctx, target) {
         teleport(ctx, ctx.unit, target!);
@@ -46,7 +64,10 @@ export const hiiro: Kit = {
       },
     },
     {
-      id: "hiiro.ult", name: "storm of panties", mana: 0, cooldown: 6,
+      id: "hiiro.ult",
+      name: "storm of panties",
+      mana: 0,
+      cooldown: 6,
       targets: (ctx) => pointsWithin(ctx, 4),
       area: (ctx, t) => (t ? square(ctx, t, 2) : []),
       short: "วางพายุ 5×5 ดาเมจ+ช้า · ไกล 4 ช่อง",
@@ -62,7 +83,11 @@ export const hiiro: Kit = {
       },
     },
     {
-      id: "hiiro.move", name: "ขยับพายุ", mana: 0, cooldown: 0, actions: 0,
+      id: "hiiro.move",
+      name: "ขยับพายุ",
+      mana: 0,
+      cooldown: 0,
+      actions: 0,
       short: "ย้ายพายุ · ไกล 4 ช่อง",
       desc: "หลังใช้ Ult: ตั้งแต่เทิร์นถัดไป ขยับพายุได้เทิร์นละ 1 ครั้งจนพายุหมด (ไม่มีดาเมจ) · ไม่ใช้ act",
       targets: (ctx) => pointsWithin(ctx, 4),
@@ -84,8 +109,7 @@ export const hiiro: Kit = {
 
 /** พายุของตัวนี้ที่ยังอยู่ (moveFrom = รอบที่ร่าย/ขยับล่าสุด ขยับได้อีกในรอบถัดไป) */
 function movableStorm(ctx: SkillCtx): Zone | undefined {
-  return ctx.state.zones.find((z) => z.kind === "storm" && z.ownerUid === ctx.unit.uid
-    && z.moveFrom !== undefined);
+  return ctx.state.zones.find((z) => z.kind === "storm" && z.ownerUid === ctx.unit.uid && z.moveFrom !== undefined);
 }
 
 function pantyMark(ctx: SkillCtx, target: Unit): void {

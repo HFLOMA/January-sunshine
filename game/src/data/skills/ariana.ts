@@ -1,5 +1,16 @@
 // Ariana (อาริน่า · หน้า 16 · docs/characters/ariana.md)
-import { addStatus, type Ctx, dealDamage, hasStatus, isFree, log, nameOf, removeStatus, stats, teleport } from "../../core/effects";
+import {
+  addStatus,
+  type Ctx,
+  dealDamage,
+  hasStatus,
+  isFree,
+  log,
+  nameOf,
+  removeStatus,
+  stats,
+  teleport,
+} from "../../core/effects";
 import { distance } from "../../core/rules";
 import type { Status, Unit, Zone } from "../../core/types";
 import { addZone, dashTiles, enemiesIn, line, pointsWithin, square, tilesWithin, unitOn } from "./area";
@@ -31,7 +42,10 @@ export const ariana: Kit = {
   },
   skills: [
     {
-      id: "ariana.s1", name: "มาปั้นตุ๊กตาต้องคำสาปด้วยกันมั้ย", mana: 0, cooldown: 6,
+      id: "ariana.s1",
+      name: "มาปั้นตุ๊กตาต้องคำสาปด้วยกันมั้ย",
+      mana: 0,
+      cooldown: 6,
       targets: (ctx) => pointsWithin(ctx, 2),
       area: (ctx, t) => (t ? square(ctx, t, 1) : []),
       short: "ตุ๊กตาคำสาป 3×3 อยู่ 4 เทิร์น · ไกล 2",
@@ -43,7 +57,11 @@ export const ariana: Kit = {
       },
     },
     {
-      id: "ariana.s2", name: "shadow illusion", mana: 2, cooldown: 3, moves: true,
+      id: "ariana.s2",
+      name: "shadow illusion",
+      mana: 2,
+      cooldown: 3,
+      moves: true,
       targets: (ctx) => dashTiles(ctx, 3),
       area: (ctx, t) => (t ? [...line(ctx, t), ...square(ctx, t, 1)] : []),
       short: "ทิ้งเงาข้างหลัง พุ่ง 3 ช่อง ดาเมจรอบตัว",
@@ -52,7 +70,8 @@ export const ariana: Kit = {
         const from = ctx.unit.pos!;
         const dx = Math.sign(target!.x - from.x);
         const dy = Math.sign(target!.y - from.y);
-        const back = [2, 1, 0].map((i) => ({ x: from.x - dx * i, y: from.y - dy * i }))
+        const back = [2, 1, 0]
+          .map((i) => ({ x: from.x - dx * i, y: from.y - dy * i }))
           .find((p) => (p.x === from.x && p.y === from.y) || isFree(ctx.state, p))!;
         ctx.state.zones = ctx.state.zones.filter((z) => !(z.kind === "shadow" && z.ownerUid === ctx.unit.uid));
         addZone(ctx, { kind: "shadow", center: back, radius: 0, turnsLeft: 2 });
@@ -61,11 +80,21 @@ export const ariana: Kit = {
       },
     },
     {
-      id: "ariana.ult", name: "you are mine", mana: 10, cooldown: 9,
-      targets: (ctx) => ctx.state.units
-        .filter((u) => u.pos && u.team !== ctx.unit.team && u.team !== "N" && !hasStatus(u, "charmed")
-          && distance(ctx.unit.pos!, u.pos) <= 4)
-        .map((u) => u.pos!),
+      id: "ariana.ult",
+      name: "you are mine",
+      mana: 10,
+      cooldown: 9,
+      targets: (ctx) =>
+        ctx.state.units
+          .filter(
+            (u) =>
+              u.pos &&
+              u.team !== ctx.unit.team &&
+              u.team !== "N" &&
+              !hasStatus(u, "charmed") &&
+              distance(ctx.unit.pos!, u.pos) <= 4,
+          )
+          .map((u) => u.pos!),
       short: "ควบคุมศัตรู 1 ตัวมาเป็นพวก 2 เทิร์น · ระยะ 4",
       desc: "ควบคุมศัตรู 1 ตัวในระยะ 4 ช่อง ให้มาเป็นพวกเรา 2 เทิร์น (ฝั่งเราสั่งเดิน/ตีได้) · หมดเวลาโดนดาเมจ 4 (+10% ต่อคำสาป ⚠️)",
       cast(ctx, target) {
@@ -77,7 +106,11 @@ export const ariana: Kit = {
       },
     },
     {
-      id: "ariana.doll", name: "สั่งตุ๊กตาเดิน", mana: 0, cooldown: 0, actions: 0,
+      id: "ariana.doll",
+      name: "สั่งตุ๊กตาเดิน",
+      mana: 0,
+      cooldown: 0,
+      actions: 0,
       short: "ย้ายตุ๊กตา 2 ช่อง · ไม่ใช้ act",
       desc: "สั่งตุ๊กตาคำสาปเดินได้ 2 ช่อง รอบละครั้ง (ไม่มีดาเมจตอนเดิน) · ไม่ใช้ act",
       targets(ctx) {
@@ -98,7 +131,12 @@ export const ariana: Kit = {
       },
     },
     {
-      id: "ariana.return", name: "กลับไปที่เงา", mana: 0, cooldown: 0, actions: 0, moves: true,
+      id: "ariana.return",
+      name: "กลับไปที่เงา",
+      mana: 0,
+      cooldown: 0,
+      actions: 0,
+      moves: true,
       short: "วาร์ปกลับเงา · ไม่ใช้ act",
       desc: "กลับไปที่เงาของ shadow illusion · โดนควบคุม (stun/ตรึง) กลับไม่ได้ · ไม่ใช้ act",
       canUse(ctx) {

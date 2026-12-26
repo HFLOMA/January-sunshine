@@ -5,21 +5,36 @@ import type { FxLayer } from "./layer";
 import { CHEST, clamp01, cubeGeo, DASH, deco, type Deco, ease, flat, inkMat, outlined, TAU, toon, TOP } from "./shared";
 
 /** เส้นข่วนแหลมหัวท้าย: ปลายบนอยู่ที่ 0 ยืดลงล่าง 1 หน่วย */
-const BLADE = new THREE.ShapeGeometry(new THREE.Shape([[0, 0], [0.5, -0.4], [0, -1], [-0.5, -0.4]].map(([x, y]) => new THREE.Vector2(x, y))));
+const BLADE = new THREE.ShapeGeometry(
+  new THREE.Shape(
+    [
+      [0, 0],
+      [0.5, -0.4],
+      [0, -1],
+      [-0.5, -0.4],
+    ].map(([x, y]) => new THREE.Vector2(x, y)),
+  ),
+);
 export const CURSE = "#8e5cc4";
 const CURSE_LIGHT = "#d6b8f5";
 
 /** Ariana ตีปกติ: รอยข่วนม่วงเข้ม 2 รอยไขว้กัน (เส้นแหลมบาง ๆ รวมเป็นมัด) หันเข้าหากล้อง */
 export function claw(fx: FxLayer, at: THREE.Vector3, delay = 0): void {
   const mats = ["#2b1146", "#3f1d66", "#5a2f8a"].map((c) => flat(c, 0.95));
-  for (const m of mats) { m.depthTest = false; m.side = THREE.DoubleSide; }
+  for (const m of mats) {
+    m.depthTest = false;
+    m.side = THREE.DoubleSide;
+  }
   const root = new THREE.Group();
   const n = (fx.host.facing?.() ?? new THREE.Vector3(0, 0, 1)).clone().multiplyScalar(0.6).setY(0.8);
   root.position.copy(at);
   root.lookAt(at.clone().add(n));
   const blades: { m: THREE.Mesh; s: number; len: number; w: number }[] = [];
   // [มุมเอียง, ยาว, กว้างของมัด, จำนวนเส้น, เริ่มที่]
-  const strokes: [number, number, number, number, number][] = [[-1.0, 2.1, 0.36, 19, 0], [0.2, 1.45, 0.55, 13, 0.25]];
+  const strokes: [number, number, number, number, number][] = [
+    [-1.0, 2.1, 0.36, 19, 0],
+    [0.2, 1.45, 0.55, 13, 0.25],
+  ];
   strokes.forEach(([ang, len, wide, count, s], k) => {
     const g = new THREE.Group();
     g.rotation.z = ang;
@@ -30,19 +45,30 @@ export function claw(fx: FxLayer, at: THREE.Vector3, delay = 0): void {
       m.rotation.z = u * 0.07 + (Math.random() - 0.5) * 0.06;
       m.renderOrder = 9 + k;
       g.add(m);
-      blades.push({ m, s, len: len * (1 - Math.abs(u) * 0.35) * (0.8 + Math.random() * 0.3), w: (0.034 + Math.random() * 0.036) * (1 - Math.abs(u) * 0.4) });
+      blades.push({
+        m,
+        s,
+        len: len * (1 - Math.abs(u) * 0.35) * (0.8 + Math.random() * 0.3),
+        w: (0.034 + Math.random() * 0.036) * (1 - Math.abs(u) * 0.4),
+      });
     }
     root.add(g);
   });
-  fx.add(root, 0.42, (t) => {
-    const out = clamp01((t - 0.6) / 0.4);
-    for (const b of blades) {
-      const e = ease(clamp01((t - b.s) / 0.25));
-      b.m.visible = e > 0;
-      b.m.scale.set(Math.max(0.001, b.w * (1 - out * 0.7)), Math.max(0.001, b.len * e), 1);
-    }
-    for (const m of mats) m.opacity = 0.95 * (1 - out);
-  }, mats, delay);
+  fx.add(
+    root,
+    0.42,
+    (t) => {
+      const out = clamp01((t - 0.6) / 0.4);
+      for (const b of blades) {
+        const e = ease(clamp01((t - b.s) / 0.25));
+        b.m.visible = e > 0;
+        b.m.scale.set(Math.max(0.001, b.w * (1 - out * 0.7)), Math.max(0.001, b.len * e), 1);
+      }
+      for (const m of mats) m.opacity = 0.95 * (1 - out);
+    },
+    mats,
+    delay,
+  );
 }
 
 /** S1 Ariana: ควันม่วงพวยพุ่ง → ตุ๊กตาร่วงลงกลางวง (ตัวตุ๊กตาที่ค้างคือ dollDeco) */
@@ -61,7 +87,13 @@ export function arianaShadow(fx: FxLayer, from: Pos, land: Pos, tiles: Pos[]): v
   const b = fx.host.world(land, TOP);
   fx.smoke(a, 6);
   const T = DASH.time;
-  fx.tileFlash(land, tiles.filter((p) => Math.max(Math.abs(p.x - land.x), Math.abs(p.y - land.y)) <= 1), [CURSE, CURSE_LIGHT], 0.5, T);
+  fx.tileFlash(
+    land,
+    tiles.filter((p) => Math.max(Math.abs(p.x - land.x), Math.abs(p.y - land.y)) <= 1),
+    [CURSE, CURSE_LIGHT],
+    0.5,
+    T,
+  );
   for (let i = 0; i < 4; i++) {
     const ang = (i / 4) * TAU;
     const dir = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang));
@@ -127,12 +159,16 @@ export function dollDeco(): Deco {
   floor.position.y = 0.01;
   g.add(floor);
   g.position.y = TOP + 0.02;
-  return deco(g, (sec) => {
-    doll.position.y = 0.12 + Math.sin(sec * 2.2) * 0.06;
-    doll.rotation.z = Math.sin(sec * 1.7) * 0.15;
-    doll.rotation.y = Math.sin(sec * 0.6) * 0.5;
-    glowM.opacity = 0.18 + Math.sin(sec * 2.5) * 0.07;
-  }, [cloth, dark, btn, red, ink, glowM]);
+  return deco(
+    g,
+    (sec) => {
+      doll.position.y = 0.12 + Math.sin(sec * 2.2) * 0.06;
+      doll.rotation.z = Math.sin(sec * 1.7) * 0.15;
+      doll.rotation.y = Math.sin(sec * 0.6) * 0.5;
+      glowM.opacity = 0.18 + Math.sin(sec * 2.5) * 0.07;
+    },
+    [cloth, dark, btn, red, ink, glowM],
+  );
 }
 
 /** เงาของ Ariana (S2): ร่างเดียวกับตัวจริงแต่เป็นม่วงดำทั้งตัว + ควันม่วงลอยขึ้น (body = โมเดลที่ตั้งขนาด/เอนแล้ว) */
@@ -141,7 +177,12 @@ export function shadowDeco(body: THREE.Object3D): Deco {
   const poolM = flat("#241038", 0.5);
   const wispM = flat("#4a2470", 0.7);
   const g = new THREE.Group();
-  body.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = m; o.castShadow = false; } });
+  body.traverse((o) => {
+    if (o instanceof THREE.Mesh) {
+      o.material = m;
+      o.castShadow = false;
+    }
+  });
   const pool = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24).rotateX(-Math.PI / 2), poolM);
   pool.position.y = 0.02;
   g.add(body, pool);
@@ -152,15 +193,19 @@ export function shadowDeco(body: THREE.Object3D): Deco {
   });
   g.position.y = TOP;
   g.userData.body = body; // BoardView3D หมุนให้หันหน้าทางเดียวกับตัวละคร
-  return deco(g, (sec) => {
-    m.opacity = 0.88 + Math.sin(sec * 4) * 0.07;
-    for (const q of wisps) {
-      const u = (sec * 0.45 + q.ph) % 1;
-      q.w.position.set(Math.cos(q.a + u) * 0.5, 0.05 + u * 1.2, Math.sin(q.a + u) * 0.4);
-      q.w.scale.setScalar(0.11 * Math.sin(u * Math.PI) + 0.001);
-      q.w.rotation.y = sec + q.a;
-    }
-  }, [m, poolM, wispM]);
+  return deco(
+    g,
+    (sec) => {
+      m.opacity = 0.88 + Math.sin(sec * 4) * 0.07;
+      for (const q of wisps) {
+        const u = (sec * 0.45 + q.ph) % 1;
+        q.w.position.set(Math.cos(q.a + u) * 0.5, 0.05 + u * 1.2, Math.sin(q.a + u) * 0.4);
+        q.w.scale.setScalar(0.11 * Math.sin(u * Math.PI) + 0.001);
+        q.w.rotation.y = sec + q.a;
+      }
+    },
+    [m, poolM, wispM],
+  );
 }
 
 /** โดน Ariana ควบคุม: วงม่วงหมุนเหนือหัว + ตาแดงตรงกลาง */
@@ -174,9 +219,13 @@ export function charmHalo(h: number): Deco {
   eye.position.y = 0.12;
   g.add(ring, eye);
   g.position.y = h + 0.1;
-  return deco(g, (sec) => {
-    ring.rotation.y = sec * 2;
-    eye.position.y = 0.12 + Math.sin(sec * 4) * 0.03;
-    eye.rotation.y = sec * 3;
-  }, [ringM, eyeM, ink]);
+  return deco(
+    g,
+    (sec) => {
+      ring.rotation.y = sec * 2;
+      eye.position.y = 0.12 + Math.sin(sec * 4) * 0.03;
+      eye.rotation.y = sec * 3;
+    },
+    [ringM, eyeM, ink],
+  );
 }

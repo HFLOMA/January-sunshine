@@ -198,6 +198,4 @@ export type GameEvent =
   | { type: "turnStarted"; team: TeamId; turn: number }
   | { type: "gameOver"; winner: TeamId };
 
-export type CommandResult =
-  | { ok: true; state: GameState; events: GameEvent[] }
-  | { ok: false; reason: string };
+export type CommandResult = { ok: true; state: GameState; events: GameEvent[] } | { ok: false; reason: string };
