@@ -2,6 +2,7 @@
 // ธีม: ทางเดินหินกลางทุ่งหญ้า · ระหว่างเลนเป็นแม่น้ำ มีสะพานไม้ · มอนกลางอยู่บนเกาะหิน · แดดเช้าอุ่น ๆ
 // ตัวละครยังเป็นรูป 2D ตั้งบนกระดาน (ทำโมเดล voxel ทีหลัง)
 // กล้องมองจากหลังป้อมฝั่งเราไปตามเลน (ฝั่งเราอยู่ล่างจอเสมอ) เอียงข้างนิดเดียวให้เห็นด้านข้างบล็อก
+import { SNOW_TURNS } from "../data/skills";
 import * as THREE from "three";
 import { CHARACTERS } from "../data/characters";
 import { spawnTiles } from "../core/game";
@@ -1026,34 +1027,30 @@ export class BoardView3D {
     this.dynamic.add(line);
   }
 
-  /** ป้ายนับถอยหลังกลางวง: ไอคอน + เหลืออีกกี่เทิร์น · 2 ลงไป = แดง (ใกล้หาย) */
-  private turnBadge(p: Pos, icon: "snow", left: number): void {
-    const key = `badge|${icon}|${left}`;
+  /** เลขนับถอยหลังกลางวง: เหลืออีกกี่เทิร์น · 2 ลงไป = แดง (ใกล้หาย) */
+  private turnNumber(p: Pos, left: number): void {
+    const key = `turns|${left}`;
     let tex = this.texCache.get(key);
     if (!tex) {
       const c = document.createElement("canvas");
-      c.width = 176; c.height = 96;
+      c.width = c.height = 128;
       const ctx = c.getContext("2d")!;
-      ctx.fillStyle = left <= 2 ? "#c1121f" : "#12486b";
-      ctx.strokeStyle = "#fff";
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.roundRect(6, 6, 164, 84, 20);
-      ctx.fill();
-      ctx.stroke();
-      drawIcon(ctx, icon, 54, 48, 56, "#fff");
-      ctx.font = "bold 66px sans-serif";
+      ctx.font = "bold 100px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 20;
+      ctx.strokeStyle = left <= 2 ? "#c1121f" : "#0b3a66";
+      ctx.strokeText(String(left), 64, 70);
       ctx.fillStyle = "#fff";
-      ctx.fillText(String(left), 118, 52);
+      ctx.fillText(String(left), 64, 70);
       tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
       this.texCache.set(key, tex);
     }
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
     s.position.copy(this.world(p, TOP + 0.12));
-    s.scale.set(0.62, 0.34, 1);
+    s.scale.setScalar(0.55);
     s.renderOrder = 5; // ใต้รูปหน้า/เลือด (6)
     this.dynamic.add(s);
   }
@@ -1095,13 +1092,13 @@ export class BoardView3D {
       }
       if (z.kind === "shadow" || z.kind === "ring") continue; // วาดเป็นโมเดลข้างล่าง
       // ดอกไม้ = ชมพูบัว (ตามม็อกอัป) · เกล็ดหิมะ = ฟ้าน้ำแข็ง · ตุ๊กตา = ม่วงคำสาป
-      const color = z.kind === "storm" ? "#f08cbc" : z.kind === "snow" ? "#9fd8f5" : z.kind === "doll" ? "#a884d6" : "#ff8fc8";
+      const color = z.kind === "storm" ? "#f08cbc" : z.kind === "snow" ? "#2b8fe0" : z.kind === "doll" ? "#a884d6" : "#ff8fc8";
       const rx = z.rx ?? z.radius;
       const ry = z.ry ?? z.radius;
       for (let dy = -ry; dy <= ry; dy++)
         for (let dx = -rx; dx <= rx; dx++) {
           const p = { x: z.center.x + dx, y: z.center.y + dy };
-          if (p.x >= 0 && p.y >= 0 && p.x < state.width && p.y < state.height) this.mark(p, color, 0.32);
+          if (p.x >= 0 && p.y >= 0 && p.x < state.width && p.y < state.height) this.mark(p, color, z.kind === "snow" ? 0.5 : 0.32);
         }
     }
 
@@ -1143,7 +1140,10 @@ export class BoardView3D {
       }
       rec.d.userData.to = to;
       rec.d.userData.armed = !!z.armed;
-      if (z.kind === "snow") this.turnBadge(z.center, "snow", z.turnsLeft);
+      if (z.kind === "snow") {
+        rec.d.userData.life = Math.min(1, z.turnsLeft / SNOW_TURNS);
+        this.turnNumber(z.center, z.turnsLeft);
+      }
     }
     for (const [id, r] of this.zoneDecos) if (!zAlive.has(id)) { this.scene.remove(r.d); r.d.userData.dispose(); this.zoneDecos.delete(id); }
     for (const [id, d] of this.lotuses) if (!flowers.has(id)) { this.scene.remove(d); d.userData.dispose(); this.lotuses.delete(id); }

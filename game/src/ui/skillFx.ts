@@ -321,8 +321,8 @@ const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 
 // ---------- 4 ตัวใหม่ ----------
 
-const ICE = "#7cc8f2";
-const ICE_LIGHT = "#d4f0ff";
+const ICE = "#1f7fd1";
+const ICE_LIGHT = "#6cc0f7";
 const CURSE = "#8e5cc4";
 const CURSE_LIGHT = "#d6b8f5";
 const SAW = "#e2483d";
@@ -2404,15 +2404,18 @@ export function lotusDeco(radius: number): Deco {
 
 // ---------- ของค้างของ 4 ตัวใหม่ ----------
 
-/** เกล็ดหิมะของ Elisia บนกระดาน: เกล็ดใหญ่โปร่งหมุนช้า ๆ กลางวง + หิมะร่วงทั่วพื้นที่ (rx/ry = ครึ่งกว้าง/สูงเป็นช่อง) */
+/** เกล็ดหิมะของ Elisia บนกระดาน: เกล็ดใหญ่โปร่งหมุนช้า ๆ กลางวง + หิมะร่วงทั่วพื้นที่ (rx/ry = ครึ่งกว้าง/สูงเป็นช่อง)
+ *  userData.life 0-1 = เวลาที่เหลือ: เต็ม = เกล็ดเต็มวง → เล็กลงทุกเทิร์นจนหาย */
 export function snowFieldDeco(rx: number, ry: number): Deco {
   const m = snowMats();
   const g = new THREE.Group();
   const flake = snowflake(m);
-  flake.scale.setScalar(0.9 + Math.min(rx, ry) * 0.25);
+  const full = (Math.min(rx, ry) + 0.4) / 0.62; // แขนยาว 0.62 → เกือบถึงขอบวง
+  let size = 0.3;
+  let last = 0;
   flake.position.y = 0.1;
   g.add(flake);
-  const fm = toon("#ffffff");
+  const fm = toon(ICE_LIGHT);
   const bits = Array.from({ length: 8 + (rx + ry) * 3 }, () => {
     const b = new THREE.Mesh(cubeGeo, fm);
     g.add(b);
@@ -2420,12 +2423,16 @@ export function snowFieldDeco(rx: number, ry: number): Deco {
   });
   g.position.y = TOP + 0.02;
   return deco(g, (sec) => {
+    const want = full * (0.06 + 0.94 * ((g.userData.life as number | undefined) ?? 1));
+    size += (want - size) * Math.min(1, Math.max(0, sec - last) * 4); // ย่อ/ขยายแบบนุ่ม
+    last = sec;
+    flake.scale.set(size, Math.min(1.4, size), size);
     flake.rotation.y = sec * 0.3;
     flake.position.y = 0.1 + Math.sin(sec * 1.4) * 0.03;
     for (const q of bits) {
       const u = (sec * q.sp + q.ph) % 1;
       q.b.position.set(q.x + Math.sin(sec + q.ph * 6) * 0.08, 1.1 * (1 - u), q.z);
-      q.b.scale.setScalar(0.045 * Math.sin(u * Math.PI));
+      q.b.scale.setScalar(0.07 * Math.sin(u * Math.PI));
     }
   }, [...m.all, fm]);
 }

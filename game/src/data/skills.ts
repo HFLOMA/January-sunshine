@@ -687,7 +687,7 @@ export const titanKay: Kit = {
 /** ขนาดเกล็ดหิมะตามจำนวนชั้น (ครึ่งกว้าง, ครึ่งสูง): 3×3 → 3×5 → 5×5 → 5×7 → 7×7 → 7×9 → 9×9 */
 const SNOW_SIZE: [number, number][] = [[1, 1], [1, 2], [2, 2], [2, 3], [3, 3], [3, 4], [4, 4], [4, 4]];
 const MAX_SNOW = 8;
-const SNOW_TURNS = 5;
+export const SNOW_TURNS = 5;
 
 /** ช่องนี้อยู่ในพื้นที่ไหม (รองรับสี่เหลี่ยมผืนผ้า rx/ry) */
 export function zoneHas(z: Zone, p: Pos): boolean {
