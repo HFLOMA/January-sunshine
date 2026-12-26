@@ -6,7 +6,7 @@ export function previewModel(id: string): void {
   document.body.innerHTML = "";
   document.body.style.cssText = "margin:0;background:#cfe8c4;display:flex;gap:8px;flex-wrap:wrap;padding:8px;font-family:sans-serif";
   // /?model=all → ทุกตัว มุม 3/4 · /?model=hiiro → ตัวเดียว 3 มุม
-  const ALL = ["hiiro", "pangko", "mesu", "bluescape", "yellowscape", "titanKay", "godGenerator", "elisha", "ariana", "harmStretch", "harmChainsaw"];
+  const ALL = ["hiiro", "pangko", "mesu", "bluescape", "yellowscape", "titanKay", "godGenerator", "elisha", "ariana", "harmStretch", "harmChainsaw", "monsterMid", "monsterSide", "zuse"];
   const views: [string, number, number, string][] = id === "all"
     ? ALL.map((c) => [c, 0.35, 0.5, c])
     : [["หน้า 3/4 (มุมในเกม)", 0.35, 0.5, id], ["ตรงหน้า", 0, 0.25, id], ["ด้านหลัง", Math.PI + 0.4, 0.4, id]];
@@ -29,7 +29,7 @@ export function previewModel(id: string): void {
     const tile = new THREE.Mesh(new THREE.BoxGeometry(1, 0.1, 1), new THREE.MeshLambertMaterial({ color: "#f3dfb8" }));
     tile.position.y = -0.05;
     scene.add(tile);
-    const cam = new THREE.OrthographicCamera(-0.9, 0.9, 1.25, -0.85, 0.1, 50);
+    const cam = who === "zuse" ? new THREE.OrthographicCamera(-1.35, 1.35, 1.75, -1.4, 0.1, 50) : new THREE.OrthographicCamera(-0.9, 0.9, 1.25, -0.85, 0.1, 50);
     cam.position.set(Math.sin(yaw) * 5 * Math.cos(pitch), 0.7 + Math.sin(pitch) * 5, Math.cos(yaw) * 5 * Math.cos(pitch));
     cam.lookAt(0, 0.7, 0);
     r.render(scene, cam);

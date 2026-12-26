@@ -155,6 +155,9 @@ interface UnitObj {
   jolt?: { dir: THREE.Vector3; t0: number; hits: number; amp: number; delay: number };
   /** เงยหน้ากระดกเบียร์ (เยลโลว์สเคป S1/S2): เวลาเริ่ม */
   chug?: number;
+  /** โมเดลมอนป่า (ปูหิน/เห็ด/zuse): หายใจ ขยับก้าม/หมวก สะดุ้งตอนโดนตี */
+  beast?: THREE.Group;
+  wide?: boolean;
   /** Titan Kay ฟาดแส้: เวลาเริ่ม (ซ่อนสายแส้ในมือระหว่างหมุน) */
   whipT0?: number;
   /** ท่าใช้สกิลของ Bluescape: พิมพ์โน้ตบุ๊ก / หันจอยิง / ขี่จรวด */
@@ -1379,26 +1382,11 @@ export class BoardView3D {
       shadow.scale.set(2.8, 1, 1.4);
       ring.scale.set(2.2, 1, 1.2);
     }
-    if (def.monster) {
-      const mg = new THREE.Group();
-      group.add(mg);
-      if (big > 1) mg.scale.set(3.4, 2, 1.7);
-      // มอนสเตอร์ป่า: ก้อน voxel มีตา
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.5), new THREE.MeshLambertMaterial({ color: def.color }));
-      body.position.y = 0.21;
-      body.castShadow = true;
-      mg.add(body);
-      for (const sx of [-0.11, 0.11]) {
-        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.02), new THREE.MeshBasicMaterial({ color: "#1d1d1f" }));
-        eye.position.set(sx, 0.27, 0.26);
-        mg.add(eye);
-        const eye2 = eye.clone();
-        eye2.position.z = -0.26;
-        mg.add(eye2);
-      }
-      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), new THREE.MeshLambertMaterial({ color: shade(def.color, -0.12) }));
-      ear.position.set(-0.17, 0.48, 0);
-      mg.add(ear, ear.clone().translateX(0.34));
+    const beast = def.monster ? buildModel(u.defId) : null; // ปูหิน / เห็ด / zuse เทพสายฟ้า
+    if (beast) {
+      beast.rotation.order = "YXZ";
+      group.add(beast);
+      if (big === 1) shadow.scale.setScalar(1.25);
     }
 
     // ตัวที่มีโมเดล 3D แล้ว: โมเดลยืนบนช่อง + ป้ายหน้าเล็ก ๆ ลอยเหนือหัว
@@ -1422,14 +1410,14 @@ export class BoardView3D {
       sprite.userData.hit = { base: 0, w: 0.9, h: 0.9 }; // แค่ลำตัว: ส่วนบนจอทับช่องข้างหน้า (กดช่องนั้นต้องได้)
     } else if (def.monster) {
       sprite.scale.set(0.5 * (big > 1 ? 1.8 : 1), 0.3 * (big > 1 ? 1.8 : 1), 1);
-      sprite.position.y = big > 1 ? 1.0 : 0.62;
+      sprite.position.y = beast ? new THREE.Box3().setFromObject(beast).max.y + (big > 1 ? 0.45 : 0.12) : 0.62;
     } else {
       sprite.scale.set(1.15, 1.4, 1);
       sprite.position.y = 0.04;
     }
     sprite.renderOrder = 6;
     group.add(sprite);
-    return { group, sprite, model: model ?? undefined, key: "", shown: new THREE.Vector3(), target: new THREE.Vector3(),
+    return { group, sprite, beast: beast ?? undefined, wide: big > 1, model: model ?? undefined, key: "", shown: new THREE.Vector3(), target: new THREE.Vector3(),
       hops: [], hopFrom: new THREE.Vector3(), hopT: 0, land: 0, hopTime: HOP_TIME, hopHeight: HOP_HEIGHT, decos: new Map(), headY };
   }
 
@@ -1690,6 +1678,22 @@ export class BoardView3D {
           u.group.position.addScaledVector(u.jolt.dir, off);
         }
         moving = true;
+      }
+      if (u.beast) {
+        const sec = performance.now() / 1000 + u.target.x * 1.7 + u.target.z; // แต่ละตัวจังหวะไม่ตรงกัน
+        const hurt = u.jolt ? Math.max(0, 1 - Math.max(0, performance.now() - u.jolt.t0 - u.jolt.delay) / 250) : 0;
+        const sy = 1 + 0.03 * Math.sin(sec * 2.2) - (hurt < 1 ? 0.25 * hurt : 0);
+        const sx = 1 / Math.sqrt(sy);
+        u.beast.scale.set(sx, sy, sx);
+        // zuse กว้าง 2 ช่อง: หันตรงตามแนวช่อง (0 หรือ 180°) เมฆจะได้ไม่ล้ำช่องอื่น
+        u.beast.rotation.set(-0.45, u.wide ? Math.round(this.yawShown / Math.PI) * Math.PI : this.yawShown + 0.3, 0);
+        const snap = Math.max(0, Math.sin(sec * 1.1)) ** 8; // นาน ๆ ยกก้าม/กำปั้นที
+        for (const o of u.beast.children) {
+          if (o.name === "clawL") o.rotation.set(-0.35 * snap, 0, 0.06 * Math.sin(sec * 2.2) - 0.25 * snap);
+          else if (o.name === "clawR") o.rotation.set(-0.35 * snap, 0, -0.06 * Math.sin(sec * 2.2) + 0.25 * snap);
+          else if (o.name === "spark") o.visible = (Math.floor(sec * 9) * 7 + Math.round(o.position.x * 40)) % 4 === 0;
+          else if (o.name === "cap") o.rotation.z = 0.05 * Math.sin(sec * 1.6);
+        }
       }
       if (u.model) {
         // กระดกเบียร์: เงยหน้าขึ้นแล้วกลับ
