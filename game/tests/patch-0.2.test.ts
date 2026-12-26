@@ -50,7 +50,7 @@ test("คนเฝ้าหลายตัว ลดได้สูงสุด 
 
 test("ตีป้อมจริง: ดาเมจลดตามกฎ", () => {
   let s = game(["titanKay"], ["hiiro"]);
-  place(s, "A-titanKay-0", { x: 7, y: 2 }); // ระยะ 2 ถึงป้อม B
+  place(s, "A-titanKay-0", { x: 7, y: 1 }); // ระยะ 1 ถึงป้อม B
   place(s, "B-hiiro-0", { x: 13, y: 10 });
   s = run(s, { type: "attackTower", uid: "A-titanKay-0", tower: "B" });
   assert.equal(s.towers.B.hp, 45 - 1); // atk 2 × 50% ช่วงต้นเกม

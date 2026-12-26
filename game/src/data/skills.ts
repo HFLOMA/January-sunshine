@@ -680,9 +680,9 @@ export const titanKay: Kit = {
       },
     },
     {
-      id: "titanKay.ult", name: "ล้างบางมวลมนุษย์", mana: 0, cooldown: 6,
-      short: "ดูดเลือด +def ตีซ้ำได้ · 4 เทิร์น",
-      desc: "4 เทิร์น: ดูดเลือด 35% (+25% ต่อศัตรูที่โดนตี), +1 def, ตีปกติ +1 true damage, เดิน/ตีซ้ำในเทิร์นได้ · ได้ +1 stack ทันที",
+      id: "titanKay.ult", name: "ล้างบางมวลมนุษย์", mana: 0, cooldown: 7,
+      short: "ดูดเลือด ระยะ +1 ตีซ้ำได้ · 4 เทิร์น",
+      desc: "4 เทิร์น: ดูดเลือด 35% (+25% ต่อศัตรูที่โดนตี), ระยะตี +1, ตีปกติ +1 true damage, เดิน/ตีซ้ำในเทิร์นได้ · ได้ +1 stack ทันที",
       cast(ctx) {
         addStatus(ctx, ctx.unit, "kayRage", 4);
         ctx.unit.stacks.war = Math.min(MAX_WAR, (ctx.unit.stacks.war ?? 0) + 1);

@@ -64,7 +64,7 @@ CHARACTERS.titanKay = {
   name: "Titan Kay",
   roles: ["fighter"],
   species: ["titan", "god", "evil"],
-  hp: 29, atk: 2, def: 1, spd: 2, range: 2,
+  hp: 25, atk: 2, def: 0, spd: 2, range: 1, // ไฟล์ตัวละคร 2569-12-27 (เดิม hp 29 def 1 ระยะ 2)
   art: "/art/portraits/titan-kay.png",
   color: "#9b2226",
 };

@@ -157,7 +157,7 @@ export function stats(u: Unit): Stats {
   if (war >= 2) range += 1;
   if (war >= 3) spd += 1;
   if (war >= 4) atk += 1;
-  if (hasStatus(u, "kayRage")) def += 1; // ไฟล์ตัวละคร 2569-12-27 (patch v0.3 เคยเป็น +2)
+  if (hasStatus(u, "kayRage")) range += 1; // ไฟล์ตัวละคร 2569-12-27: ระยะตี +1 แทน def (patch v0.3 เคยเป็น +2 def)
 
   // Harm: chainsaw passive เสียงเลื่อยคลั่ง: มีสถานะใด ๆ ติดตัว (บัฟหรือดีบัฟ) → spd +2 atk +1 def +1 ดูดเลือด 20%
   let lifesteal = it.lifesteal;

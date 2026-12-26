@@ -138,15 +138,18 @@ test("v0.3: เกิดใหม่ ผู้เล่น 5 · ครีปป�
   assert.equal(RULES.monsterRespawnTurns, 4);
 });
 
-test("Titan Kay ult def +1 (ไฟล์ตัวละคร 27/12) · v0.3: ปังโกะ S2 ลด def 50% ระยะ +1", () => {
+test("Titan Kay ult ระยะตี +1 ไม่เพิ่ม def (ไฟล์ตัวละคร 27/12) · v0.3: ปังโกะ S2 ลด def 50% ระยะ +1", () => {
   let s = game(["titanKay", "pangko"], ["hiiro"]);
   const k = place(s, "A-titanKay-0", { x: 7, y: 16 });
   const p = place(s, "A-pangko-1", { x: 2, y: 16 });
   place(s, "B-hiiro-0", { x: 7, y: 2 });
-  const kDef = stats(k).def;
+  const kBase = stats(k);
+  assert.deepEqual([k.maxHp, kBase.def, kBase.range], [25, 0, 1]);
   const pBase = stats(p);
   s = run(s, { type: "skill", uid: "A-titanKay-0", skillId: "titanKay.ult" });
-  assert.equal(stats(unit(s, "A-titanKay-0")).def, kDef + 1);
+  const kUlt = stats(unit(s, "A-titanKay-0")); // ได้แค่ 1 stack = +1 spd
+  assert.deepEqual([kUlt.def, kUlt.range], [0, 2]);
+  assert.equal(unit(s, "A-titanKay-0").cooldowns["titanKay.ult"], 7);
   let s2 = game(["pangko"], ["hiiro"]);
   place(s2, "A-pangko-0", { x: 7, y: 12 });
   place(s2, "B-hiiro-0", { x: 7, y: 9 });
